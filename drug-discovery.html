@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Drug Discovery — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html" class=active>Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 14 / 14</div><h1 data-zh="深度學習在藥物開發" data-en="DL for Drug Discovery">深度學習在藥物開發</h1><p class="subtitle" data-lang="zh">GNN 預測性質、Transformer/Diffusion 設計分子、AlphaFold 3 看結合——AI 藥物設計全圖。</p><p class="subtitle" data-lang="en">GNN for property, Transformer/Diffusion for design, AlphaFold 3 for binding — a full picture of AI-driven drug discovery.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="任務地圖" data-en="TASK MAP">任務地圖</div><h2 data-zh="藥物開發中的 DL 任務" data-en="DL Tasks in Drug Discovery">DL 任務地圖</h2>
+<div class="workflow">
+<div class="workflow-step" data-step="1"><h4 data-zh="分子表示" data-en="Molecular Representation">分子表示</h4><p data-lang="zh">SMILES 字串、分子圖 (atom 為節點、bond 為邊)、3D 構象、ECFP fingerprint、量子化學描述子。</p><p data-lang="en">SMILES strings, molecular graphs (atoms=nodes, bonds=edges), 3D conformers, ECFP fingerprints, QM descriptors.</p></div>
+<div class="workflow-step" data-step="2"><h4 data-zh="性質預測" data-en="Property Prediction">性質預測</h4><p data-lang="zh">ADMET（吸收、分布、代謝、排泄、毒性）、溶解度、BBB 通透性、毒性 (Tox21)。</p><p data-lang="en">ADMET, solubility, BBB permeability, toxicity (Tox21).</p></div>
+<div class="workflow-step" data-step="3"><h4 data-zh="藥物-標靶相互作用" data-en="Drug-Target Interaction">藥物-標靶</h4><p data-lang="zh">給定 (drug, protein) 對，預測結合親和力（K<sub>d</sub>, IC₅₀）或結合位姿。AF3、DiffDock、EquiBind。</p><p data-lang="en">Given (drug, protein), predict binding affinity (K<sub>d</sub>, IC₅₀) or pose. AF3, DiffDock, EquiBind.</p></div>
+<div class="workflow-step" data-step="4"><h4 data-zh="分子生成" data-en="Molecule Generation">分子生成</h4><p data-lang="zh">VAE、Transformer (chemBERTa, MoLFormer)、Diffusion (EDM, MiDi)、流模型 (GFlowNet)。常結合<strong>強化學習</strong>優化多目標。</p><p data-lang="en">VAE, Transformer (chemBERTa, MoLFormer), Diffusion (EDM, MiDi), flow models (GFlowNet). Often combined with <strong>RL</strong> for multi-objective optimization.</p></div>
+<div class="workflow-step" data-step="5"><h4 data-zh="逆合成 / 反應預測" data-en="Retrosynthesis">逆合成</h4><p data-lang="zh">Seq2Seq Transformer 把目標分子 SMILES 翻譯成前驅物 SMILES（IBM RXN, Molecular Transformer）。</p><p data-lang="en">Seq2Seq Transformer translates target SMILES to precursor SMILES (IBM RXN, Molecular Transformer).</p></div>
+</div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="GNN" data-en="GNN">GNN</div><h2 data-zh="圖神經網路 (GNN) 基礎" data-en="Graph Neural Networks">GNN 基礎</h2>
+<div data-lang="zh"><p>把分子表示成圖 G=(V, E)，每個原子是節點 v，每根鍵是邊 e。GNN 在圖上做<strong>消息傳遞 (message passing)</strong>：每個節點從鄰居收集訊息、更新自身表示，多輪後得到全圖 embedding。</p></div>
+<div data-lang="en"><p>Represent a molecule as graph G=(V, E) with atoms as nodes and bonds as edges. GNN performs <strong>message passing</strong>: each node gathers messages from neighbors, updates its representation; after K rounds we get a whole-graph embedding.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 14.1 · Message Passing</span>
+<div style="font-size:1rem;text-align:left;padding:8px 0;line-height:1.95;font-family:var(--font-mono)">
+m<sub>v</sub><sup>(k)</sup> = AGG<sub>k</sub>( { φ(h<sub>v</sub><sup>(k−1)</sup>, h<sub>u</sub><sup>(k−1)</sup>, e<sub>vu</sub>) : u ∈ N(v) } )<br>
+h<sub>v</sub><sup>(k)</sup> = UPD<sub>k</sub>( h<sub>v</sub><sup>(k−1)</sup>, m<sub>v</sub><sup>(k)</sup> )<br>
+h<sub>G</sub> = READOUT( { h<sub>v</sub><sup>(K)</sup> : v ∈ V } )
+</div>
+<div class="math-note" data-lang="zh">不同 GNN 差別在 AGG (sum/mean/max/attention)、UPD (MLP/GRU)、READOUT (sum/mean/attention-pooling)。常見變體：GCN、GAT (graph attention)、GIN (最大表達力)、MPNN、SchNet (3D 等變)、Equivariant GNN (E(3) 對稱性)。</div>
+<div class="math-note" data-lang="en">Variants differ in AGG (sum/mean/max/attention), UPD (MLP/GRU), READOUT (sum/mean/attention pooling). Examples: GCN, GAT (graph attention), GIN (max expressive), MPNN, SchNet (3D-equivariant), Equivariant GNNs (E(3) symmetry).</div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>等變性 (Equivariance)：</strong>分子是 3D 物體，做平移/旋轉後性質不變。Equivariant GNN（EGNN、E(n)-GNN、Allegro、NequIP）內建 E(3) 對稱性，物理一致且資料效率高。</div><div data-lang="en"><strong>Equivariance:</strong> molecules are 3D objects; properties are invariant to translation/rotation. Equivariant GNNs (EGNN, E(n)-GNN, Allegro, NequIP) encode E(3) symmetry — physically consistent and data-efficient.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="代表作" data-en="LANDMARK">代表作</div><h2 data-zh="領域代表作" data-en="Landmark Models">領域代表作</h2>
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">💊</div><h4>Chemprop / D-MPNN (2019)</h4><p data-lang="zh">Stokes et al. (Cell 2020) 用 Chemprop 從 ZINC 篩出 <strong>halicin</strong>——對多重抗藥性 E. coli 有效的新抗生素。</p><p data-lang="en">Stokes et al. (Cell 2020) used Chemprop to screen ZINC and discover <strong>halicin</strong>, a new antibiotic effective against multi-drug-resistant E. coli.</p></div>
+<div class="card"><div class="card-icon">🎨</div><h4>JT-VAE / MoFlow</h4><p data-lang="zh">分子的連續潛在空間，可用梯度搜尋最佳化 logP/QED 等性質。</p><p data-lang="en">Continuous latent space of molecules; gradient-search optimizes logP / QED.</p></div>
+<div class="card"><div class="card-icon">🧪</div><h4>DiffDock (2023, ICLR)</h4><p data-lang="zh">用 SE(3) equivariant diffusion 在小分子的平移、旋轉、扭轉自由度上採樣，預測 docking 位姿，PDBBind blind test 上勝過所有商業軟體。</p><p data-lang="en">SE(3)-equivariant diffusion over translation/rotation/torsion of ligand; beats all commercial docking on PDBBind blind test.</p></div>
+<div class="card"><div class="card-icon">🤖</div><h4>MolFormer / MoLFormer-XL</h4><p data-lang="zh">IBM 的化學 Transformer，1.1B SMILES 上預訓練，下游 ADMET 性質預測 SOTA。</p><p data-lang="en">IBM's chemistry Transformer pretrained on 1.1B SMILES; SOTA on ADMET prediction.</p></div>
+<div class="card"><div class="card-icon">🧬</div><h4>AlphaFold 3 (drug context)</h4><p data-lang="zh">直接預測蛋白-小分子複合物結構，把「結構生物學 + docking」一次完成。</p><p data-lang="en">Predicts protein–ligand complexes directly, unifying structural biology + docking.</p></div>
+<div class="card"><div class="card-icon">🎯</div><h4>GFlowNet (Bengio 2021)</h4><p data-lang="zh">把分子當作生成序列，學「依機率比例採樣」高獎勵分子，避免 RL 模式坍塌。</p><p data-lang="en">Treat molecule as a generative sequence; learn to sample high-reward molecules proportionally — avoids RL mode collapse.</p></div>
+</div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="GNN 消息傳遞輪數 vs. 圖覆蓋範圍" data-en="GNN Message-passing rounds vs. Coverage">消息傳遞範圍</h2>
+<div data-lang="zh"><p>K 輪 message passing 後，每個節點能「看見」k-hop 鄰居。觀察一個 9 原子小分子的訊號傳播。</p></div>
+<div data-lang="en"><p>After K message-passing rounds each node sees its K-hop neighborhood. Watch signal propagate on a 9-atom toy molecule.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>K (rounds) <span id="valK">2</span></label><input type="range" id="sliderK" min="0" max="6" value="2" step="1"></div>
+<div id="gnnDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
+<div class="arch-diagram"><svg id="molSvg" viewBox="0 0 500 220" xmlns="http://www.w3.org/2000/svg"></svg></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'h1')">PyG (PyTorch Geometric)</button><button class="code-tab-btn" onclick="switchTab(this,'h2')">Chemprop CLI</button><button class="code-tab-btn" onclick="switchTab(this,'h3')">DiffDock</button></div>
+<div class="code-tab-content active" id="h1"><pre><span class="kw">import</span> torch
+<span class="kw">from</span> torch_geometric.nn <span class="kw">import</span> GCNConv, global_mean_pool
+<span class="kw">from</span> torch_geometric.data <span class="kw">import</span> Data
+
+<span class="kw">class</span> <span class="func">MolGCN</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, in_dim=<span class="num">9</span>, hidden=<span class="num">128</span>, out=<span class="num">1</span>):
+        <span class="func">super</span>().__init__()
+        self.c1 = <span class="func">GCNConv</span>(in_dim, hidden)
+        self.c2 = <span class="func">GCNConv</span>(hidden, hidden)
+        self.c3 = <span class="func">GCNConv</span>(hidden, hidden)
+        self.fc = nn.<span class="func">Linear</span>(hidden, out)
+    <span class="kw">def</span> <span class="func">forward</span>(self, data):
+        x, ei, b = data.x, data.edge_index, data.batch
+        x = torch.<span class="func">relu</span>(self.<span class="func">c1</span>(x, ei))
+        x = torch.<span class="func">relu</span>(self.<span class="func">c2</span>(x, ei))
+        x = torch.<span class="func">relu</span>(self.<span class="func">c3</span>(x, ei))
+        g = <span class="func">global_mean_pool</span>(x, b)
+        <span class="kw">return</span> self.<span class="func">fc</span>(g)</pre></div>
+<div class="code-tab-content" id="h2"><pre><span class="comment"># Chemprop (D-MPNN)：適合 ADMET 性質預測</span>
+<span class="comment"># 安裝：pip install chemprop</span>
+<span class="comment"># 訓練：</span>
+$ chemprop_train \
+    --data_path data/tox21.csv \
+    --dataset_type classification \
+    --save_dir tox21_ckpts \
+    --epochs 30 --num_folds 5
+
+<span class="comment"># 預測：</span>
+$ chemprop_predict \
+    --test_path new_mols.csv \
+    --checkpoint_dir tox21_ckpts \
+    --preds_path preds.csv</pre></div>
+<div class="code-tab-content" id="h3"><pre><span class="comment"># DiffDock: SE(3) equivariant diffusion for protein-ligand docking</span>
+$ git clone https://github.com/gcorso/DiffDock
+$ cd DiffDock
+$ pip install -r requirements.txt
+$ python -m inference \
+    --protein_path 7nn8.pdb \
+    --ligand_smiles  <span class="str">"Cc1ccc2nc(N3CCN(CC3)C(=O)c4ccccc4)nc(N)c2c1"</span> \
+    --inference_steps <span class="num">20</span> \
+    --samples_per_complex <span class="num">40</span></pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">為什麼 3D 分子建模偏好「等變 GNN (Equivariant GNN)」？</p><p data-lang="en">Why are equivariant GNNs preferred for 3D molecules?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 計算更快</span><span data-lang="en">A. They run faster</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 不需要鄰接矩陣</span><span data-lang="en">B. They don't need adjacency matrices</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 預測對平移/旋轉一致，物理上合理且資料效率高</span><span data-lang="en">C. Predictions are consistent under translation/rotation — physical + data-efficient</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 它們不需要訓練</span><span data-lang="en">D. They need no training</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">給定 K=3 輪 message passing，一個節點能「看見」幾跳？</p><p data-lang="en">After K=3 rounds of message passing, a node sees neighbors up to how many hops?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 1 跳</span><span data-lang="en">A. 1 hop</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 3 跳</span><span data-lang="en">B. 3 hops</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 整張圖</span><span data-lang="en">C. The whole graph</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 6 跳</span><span data-lang="en">D. 6 hops</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="single-cell-dl.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.13 單細胞 DL" data-en="Ch.13 Single-cell DL">Ch.13 單細胞 DL</span></a><a href="references.html"><span class="nav-dir" data-zh="參考資料 →" data-en="References →">參考資料 →</span><span class="nav-title" data-zh="References" data-en="References">References</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// Toy 9-atom molecule graph (positions + edges)
+const nodes=[{x:60,y:110},{x:130,y:80},{x:130,y:140},{x:200,y:60},{x:200,y:160},{x:270,y:110},{x:340,y:80},{x:340,y:140},{x:410,y:110}];
+const edges=[[0,1],[0,2],[1,3],[2,4],[3,5],[4,5],[5,6],[5,7],[6,8],[7,8]];
+const adj={};nodes.forEach((_,i)=>adj[i]=[]);edges.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a);});
+const root=0;
+function bfsHop(){const dist=Array(nodes.length).fill(Infinity);dist[root]=0;let q=[root];while(q.length){const u=q.shift();<!---->for(const v of adj[u])if(dist[v]===Infinity){dist[v]=dist[u]+1;q.push(v);}}return dist;}
+const hops=bfsHop();
+function drawMol(K){const svg=document.getElementById('molSvg');svg.innerHTML='';edges.forEach(([a,b])=>{const e=document.createElementNS('http://www.w3.org/2000/svg','line');e.setAttribute('x1',nodes[a].x);e.setAttribute('y1',nodes[a].y);e.setAttribute('x2',nodes[b].x);e.setAttribute('y2',nodes[b].y);e.setAttribute('stroke','#bbb');e.setAttribute('stroke-width','2');svg.appendChild(e);});nodes.forEach((p,i)=>{const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',16);const reached=hops[i]<=K;c.setAttribute('fill',i===root?'#c0392b':(reached?'#1a6b5a':'#ddd'));c.setAttribute('stroke','#333');c.setAttribute('stroke-width','1');svg.appendChild(c);const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.setAttribute('x',p.x);t.setAttribute('y',p.y+4);t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff');t.setAttribute('font-size','11');t.setAttribute('font-weight','700');t.textContent=i===root?'★':(reached?hops[i]:'');svg.appendChild(t);});}
+function upGNN(){const K=+document.getElementById('sliderK').value;document.getElementById('valK').textContent=K;drawMol(K);const reached=hops.filter(h=>h<=K).length;const L=I18n.get();document.getElementById('gnnDesc').innerHTML=(L==='zh'?'從 ★ 節點出發，K='+K+' 輪後可達 ':'From ★ node, after K='+K+' rounds: ')+'<strong>'+reached+'/9</strong>'+(L==='zh'?' 個原子':' atoms reached');}
+document.getElementById('sliderK').addEventListener('input',upGNN);document.addEventListener('langchange',upGNN);upGNN();
+
+window._QF={zh:{q1_y:'正確！等變 GNN 內建幾何對稱性，不需資料增強就能學到一致預測。',q1_n:'答案是 C。等變性保證物理一致並提升資料效率。',q2_y:'正確！每輪傳播範圍 +1 hop，K 輪 = K hop。',q2_n:'答案是 B。message passing 每輪向外擴 1 跳，K 輪 = K 跳。'},en:{q1_y:'Correct — equivariant GNNs bake in geometric symmetry, achieving consistent predictions without augmentation.',q1_n:'Answer: C. Equivariance ensures physical consistency and data efficiency.',q2_y:'Correct — each round extends 1 hop, K rounds = K hops.',q2_n:'Answer: B. Message passing reaches K-hop neighbors after K rounds.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

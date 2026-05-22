@@ -1,0 +1,129 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Autoencoder / VAE — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html" class=active>VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 9 / 14</div><h1 data-zh="Autoencoder 與 VAE" data-en="Autoencoder & VAE">Autoencoder 與 VAE</h1><p class="subtitle" data-lang="zh">從重構到生成——ELBO、KL 散度與 reparameterization trick 完整推導。</p><p class="subtitle" data-lang="en">From reconstruction to generation — full derivation of ELBO, KL, and the reparameterization trick.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="核心" data-en="CORE">核心</div><h2 data-zh="Autoencoder：自我重構的網路" data-en="Autoencoder">Autoencoder</h2>
+<div data-lang="zh"><p>Autoencoder (AE) 是一個對稱結構：<strong>encoder</strong> f<sub>φ</sub> 把高維輸入 x 壓到低維 z = f<sub>φ</sub>(x)，<strong>decoder</strong> g<sub>θ</sub> 從 z 重構 x̂ = g<sub>θ</sub>(z)。訓練目標是最小化重構誤差 ‖x − x̂‖²。</p><p>類型：<strong>Undercomplete AE</strong>（z 維度 &lt; x，學壓縮）；<strong>Denoising AE</strong>（輸入加噪，輸出去噪）；<strong>Sparse AE</strong>（z 上加稀疏正則）。</p></div>
+<div data-lang="en"><p>An autoencoder has a symmetric structure: an <strong>encoder</strong> f<sub>φ</sub> maps high-dim x to a low-dim code z = f<sub>φ</sub>(x); a <strong>decoder</strong> g<sub>θ</sub> reconstructs x̂ = g<sub>θ</sub>(z). Train to minimize reconstruction error ‖x − x̂‖².</p><p>Types: <strong>undercomplete</strong> (z smaller than x — learns compression); <strong>denoising</strong> (noisy input, clean target); <strong>sparse</strong> (penalty on z).</p></div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh">純 AE 的潛在空間 z 沒有結構：取兩個 z 內插得到的 x̂ 通常不合理。要做<strong>生成</strong>，得用 VAE。</div><div data-lang="en">Plain AE's latent space has no structure — interpolating two z's gives nonsense. For <strong>generation</strong> use a VAE.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="VAE 數學" data-en="VAE MATH">VAE 數學</div><h2 data-zh="VAE：機率視角的 Autoencoder" data-en="VAE: Probabilistic Autoencoder">VAE 推導</h2>
+<div data-lang="zh"><p>Kingma & Welling 2014 把 AE 重新解釋為<strong>潛在變數模型</strong>：假設資料 x 由先驗 p(z) (通常 N(0,I)) 經 likelihood p<sub>θ</sub>(x|z) (decoder) 生成。目標是最大化邊際似然 log p<sub>θ</sub>(x) = log ∫ p<sub>θ</sub>(x|z) p(z) dz——但這個積分難解。</p></div>
+<div data-lang="en"><p>Kingma & Welling 2014 reinterpret AE as a <strong>latent variable model</strong>: assume data x is generated from prior p(z) (usually N(0,I)) via a likelihood p<sub>θ</sub>(x|z) (the decoder). Goal: maximize marginal likelihood log p<sub>θ</sub>(x) = log ∫ p<sub>θ</sub>(x|z) p(z) dz — intractable integral.</p></div>
+
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh"><strong>變分下界：</strong> 引入近似後驗 q<sub>φ</sub>(z|x)（encoder），由 Jensen 不等式得 <code>log p(x) ≥ E<sub>q</sub>[log p(x|z)] − KL[q(z|x) ‖ p(z)]</code>，稱為 ELBO。</div><div class="ds-body" data-lang="en"><strong>Variational lower bound:</strong> introduce approximate posterior q<sub>φ</sub>(z|x) (encoder); Jensen's inequality gives <code>log p(x) ≥ E<sub>q</sub>[log p(x|z)] − KL[q(z|x) ‖ p(z)]</code>, the ELBO.</div></div>
+
+<div class="math-block"><span class="math-label">EQ 9.1 · ELBO</span>
+<div style="font-size:1rem;text-align:center;padding:8px 0;line-height:1.9">
+ℒ(θ, φ; x) = <span style="color:#1a6b5a">E<sub>q<sub>φ</sub>(z|x)</sub>[ log p<sub>θ</sub>(x|z) ]</span> − <span style="color:#c0392b">KL[ q<sub>φ</sub>(z|x) ‖ p(z) ]</span>
+</div>
+<div class="math-note" data-lang="zh"><strong>第一項（重構）：</strong>讓 decoder 還原 x。<br><strong>第二項（正則）：</strong>讓 encoder 的後驗接近先驗 N(0,I)，使潛在空間有「結構」可生成。</div>
+<div class="math-note" data-lang="en"><strong>First term (reconstruction):</strong> decoder must reconstruct x.<br><strong>Second term (regularization):</strong> push encoder's posterior toward prior N(0,I) so the latent space is structured for generation.</div>
+</div>
+
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh"><strong>高斯後驗：</strong> 設 q<sub>φ</sub>(z|x) = N(μ<sub>φ</sub>(x), diag(σ²<sub>φ</sub>(x)))。encoder 輸出兩個向量 μ 與 log σ²。</div><div class="ds-body" data-lang="en"><strong>Gaussian posterior:</strong> q<sub>φ</sub>(z|x) = N(μ<sub>φ</sub>(x), diag(σ²<sub>φ</sub>(x))). Encoder outputs μ and log σ².</div></div>
+
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh"><strong>KL 解析解：</strong> 對 N(μ, σ²I) vs. N(0, I)，<code>KL = ½ Σ ( μ² + σ² − log σ² − 1 )</code>。免去蒙地卡羅估計。</div><div class="ds-body" data-lang="en"><strong>Closed-form KL:</strong> for N(μ, σ²I) vs. N(0, I), <code>KL = ½ Σ ( μ² + σ² − log σ² − 1 )</code>. No MC estimation needed.</div></div>
+
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh"><strong>Reparameterization trick：</strong> 直接從 q<sub>φ</sub> 取樣 z 不可微分；改寫成 <code>z = μ + σ ⊙ ε , ε ~ N(0, I)</code>。如此 z 對 (μ, σ) 可微，<strong>梯度能穿過取樣</strong>。</div><div class="ds-body" data-lang="en"><strong>Reparameterization trick:</strong> sampling z directly from q<sub>φ</sub> is non-differentiable. Rewrite as <code>z = μ + σ ⊙ ε , ε ~ N(0, I)</code>. Now z is differentiable in (μ, σ) — <strong>gradients flow through sampling</strong>.</div></div>
+
+<div class="callout tip"><span class="callout-icon">🧠</span><div data-lang="zh"><strong>VAE 訓練 loss</strong> = MSE/BCE reconstruction loss + β · KL loss。β-VAE (β&gt;1) 強迫 disentangled representation。</div><div data-lang="en"><strong>VAE training loss</strong> = MSE/BCE reconstruction loss + β · KL loss. β-VAE (β&gt;1) encourages disentangled representations.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="ELBO 兩項的拉扯" data-en="ELBO Tug-of-war">ELBO 兩項拉扯</h2>
+<div data-lang="zh"><p>調整 β 觀察重構品質與潛在空間連續性的取捨。</p></div>
+<div data-lang="en"><p>Tune β to see the trade-off between reconstruction and latent continuity.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>β <span id="valB">1.0</span></label><input type="range" id="sliderB" min="0" max="10" value="1" step="0.1"></div>
+<div id="vaeDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
+<div class="chart-container" style="height:280px;"><canvas id="vaeChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="生物應用" data-en="BIO">生物應用</div><h2 data-zh="VAE 在生命科學的代表作" data-en="VAE in Life Sciences">VAE 在生命科學</h2>
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">🔬</div><h4>scVI (2018)</h4><p data-lang="zh">單細胞 RNA-seq 的 VAE，用 zero-inflated negative binomial 作 likelihood，學潛在空間做整合、去噪、差異表達。<br>Lopez et al., Nat. Methods.</p><p data-lang="en">VAE for scRNA-seq with zero-inflated NB likelihood; latent space supports integration, denoising, DE.<br>Lopez et al., Nat. Methods.</p></div>
+<div class="card"><div class="card-icon">💊</div><h4>JT-VAE (2018)</h4><p data-lang="zh">分子的圖 VAE，把連續潛在空間用於藥物分子生成與優化。</p><p data-lang="en">Junction Tree VAE for molecules — continuous latent space for drug generation/optimization.</p></div>
+<div class="card"><div class="card-icon">🧬</div><h4>scGen (2019)</h4><p data-lang="zh">用 VAE 潛在空間做擾動預測（perturbation prediction），潛在向量算術。</p><p data-lang="en">Use VAE latent space for perturbation prediction via latent vector arithmetic.</p></div>
+<div class="card"><div class="card-icon">🧫</div><h4>totalVI / scANVI</h4><p data-lang="zh">scVI 延伸：多模態（RNA + protein）、半監督細胞註釋。</p><p data-lang="en">scVI extensions: multimodal (RNA + protein), semi-supervised cell typing.</p></div>
+</div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="kw">class</span> <span class="func">VAE</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, in_dim=<span class="num">784</span>, h=<span class="num">256</span>, z_dim=<span class="num">20</span>):
+        <span class="func">super</span>().__init__()
+        self.enc = nn.<span class="func">Sequential</span>(nn.<span class="func">Linear</span>(in_dim, h), nn.<span class="func">ReLU</span>())
+        self.mu  = nn.<span class="func">Linear</span>(h, z_dim)
+        self.lv  = nn.<span class="func">Linear</span>(h, z_dim)
+        self.dec = nn.<span class="func">Sequential</span>(nn.<span class="func">Linear</span>(z_dim, h), nn.<span class="func">ReLU</span>(),
+                                 nn.<span class="func">Linear</span>(h, in_dim), nn.<span class="func">Sigmoid</span>())
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):
+        h = self.<span class="func">enc</span>(x)
+        mu, logvar = self.<span class="func">mu</span>(h), self.<span class="func">lv</span>(h)
+        std = (<span class="num">0.5</span>*logvar).<span class="func">exp</span>()
+        eps = torch.<span class="func">randn_like</span>(std)
+        z = mu + std * eps                          <span class="comment"># reparam</span>
+        <span class="kw">return</span> self.<span class="func">dec</span>(z), mu, logvar
+
+<span class="kw">def</span> <span class="func">vae_loss</span>(x_hat, x, mu, logvar, beta=<span class="num">1.0</span>):
+    rec = F.<span class="func">binary_cross_entropy</span>(x_hat, x, reduction=<span class="str">'sum'</span>)
+    kl  = -<span class="num">0.5</span> * torch.<span class="func">sum</span>(<span class="num">1</span> + logvar - mu.<span class="func">pow</span>(<span class="num">2</span>) - logvar.<span class="func">exp</span>())
+    <span class="kw">return</span> rec + beta * kl</pre></div>
+<div class="code-tab-content" id="tf1"><pre><span class="kw">class</span> <span class="func">Sampling</span>(layers.Layer):
+    <span class="kw">def</span> <span class="func">call</span>(self, args):
+        mu, lv = args
+        eps = tf.<span class="func">random</span>.normal(tf.<span class="func">shape</span>(mu))
+        <span class="kw">return</span> mu + tf.<span class="func">exp</span>(<span class="num">0.5</span>*lv) * eps
+
+inputs = tf.keras.<span class="func">Input</span>((<span class="num">784</span>,))
+h  = layers.<span class="func">Dense</span>(<span class="num">256</span>, activation=<span class="str">'relu'</span>)(inputs)
+mu = layers.<span class="func">Dense</span>(<span class="num">20</span>)(h); lv = layers.<span class="func">Dense</span>(<span class="num">20</span>)(h)
+z  = <span class="func">Sampling</span>()([mu, lv])
+out= layers.<span class="func">Dense</span>(<span class="num">784</span>, activation=<span class="str">'sigmoid'</span>)(layers.<span class="func">Dense</span>(<span class="num">256</span>, activation=<span class="str">'relu'</span>)(z))
+vae = tf.keras.<span class="func">Model</span>(inputs, out)
+<span class="comment"># 加入 KL 作為 layer loss</span>
+kl = -<span class="num">0.5</span> * tf.<span class="func">reduce_sum</span>(<span class="num">1</span>+lv-tf.<span class="func">square</span>(mu)-tf.<span class="func">exp</span>(lv), <span class="num">1</span>)
+vae.<span class="func">add_loss</span>(tf.<span class="func">reduce_mean</span>(kl))</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Reparameterization trick 解決什麼問題？</p><p data-lang="en">The reparameterization trick solves?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 過擬合</span><span data-lang="en">A. Overfitting</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. KL 散度數值不穩定</span><span data-lang="en">B. KL numerical instability</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 從 q<sub>φ</sub> 取樣 z 本來不可微分，trick 讓梯度能穿過取樣</span><span data-lang="en">C. Sampling z is non-differentiable; the trick lets gradients pass through</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. encoder 和 decoder 維度不匹配</span><span data-lang="en">D. Encoder–decoder dimension mismatch</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">為什麼 plain Autoencoder 不適合做「生成」？</p><p data-lang="en">Why is a plain Autoencoder bad at generation?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 潛在空間沒結構，z 之間內插無意義</span><span data-lang="en">A. Latent space lacks structure; interpolations are meaningless</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 缺乏激活函數</span><span data-lang="en">B. Lacks activation functions</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 無法反向傳播</span><span data-lang="en">C. Can't backpropagate</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 訓練資料太少</span><span data-lang="en">D. Insufficient training data</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="transformer.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.8 Transformer" data-en="Ch.8 Transformer">Ch.8 Transformer</span></a><a href="gan-diffusion.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.10 GAN & Diffusion" data-en="Ch.10 GAN & Diffusion">Ch.10 GAN & Diffusion</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// VAE beta-tradeoff
+const vaeChart=new Chart(document.getElementById('vaeChart'),{type:'line',data:{labels:Array.from({length:50},(_,i)=>(i*0.2).toFixed(1)),datasets:[{label:'Reconstruction loss',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.3,fill:false,pointRadius:0},{label:'KL divergence',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.3,fill:false,pointRadius:0},{label:'Total ELBO loss',data:[],borderColor:'#d4a03c',borderDash:[6,4],tension:0.3,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'β'}},y:{title:{display:true,text:'loss (a.u.)'}}}}});
+function upVAE(){const b=+document.getElementById('sliderB').value;document.getElementById('valB').textContent=b.toFixed(1);const betas=Array.from({length:50},(_,i)=>i*0.2);const rec=betas.map(beta=>30+25*beta/(beta+1));const kl=betas.map(beta=>40/(1+beta*0.6));const tot=rec.map((r,i)=>r+betas[i]*kl[i]);vaeChart.data.datasets[0].data=rec;vaeChart.data.datasets[1].data=kl;vaeChart.data.datasets[2].data=tot;vaeChart.update('none');const L=I18n.get();let interp;if(b<0.3)interp=L==='zh'?'β→0：退化為 AE，重構好但潛在空間無結構':'β→0: degenerates to AE — good recon, no structure';else if(b>5)interp=L==='zh'?'β太大：posterior collapse，z 完全與 x 無關':'β too large: posterior collapse, z ignores x';else interp=L==='zh'?'✓ β≈1：標準 VAE 平衡點':'✓ β≈1: standard VAE balance';document.getElementById('vaeDesc').innerHTML='β='+b.toFixed(1)+' · '+interp;}
+document.getElementById('sliderB').addEventListener('input',upVAE);document.addEventListener('langchange',upVAE);upVAE();
+
+window._QF={zh:{q1_y:'正確！把隨機性外移到 ε，z=μ+σε 對 (μ,σ) 可微。',q1_n:'答案是 C。reparam 是 VAE 能用梯度下降的關鍵。',q2_y:'正確！AE 潛在空間沒有先驗約束，連續性無保證。',q2_n:'答案是 A。VAE 透過 KL 把後驗推向 N(0,I)，賦予潛在空間結構。'},en:{q1_y:'Correct — move randomness to ε; z=μ+σε is differentiable in (μ,σ).',q1_n:'Answer: C. Reparam enables gradient descent on VAEs.',q2_y:'Correct — plain AE has no prior on the latent space.',q2_n:'Answer: A. VAE pushes posterior toward N(0,I) via KL, structuring the latent space.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

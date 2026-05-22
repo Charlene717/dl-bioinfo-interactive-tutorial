@@ -1,0 +1,118 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RNN / LSTM — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html" class=active>RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 7 / 14</div><h1 data-zh="RNN / LSTM / GRU" data-en="RNN / LSTM / GRU">RNN / LSTM / GRU</h1><p class="subtitle" data-lang="zh">序列建模的元老——隱藏狀態、門控機制與 BPTT。</p><p class="subtitle" data-lang="en">The OG of sequence modeling — hidden states, gating, and BPTT.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="核心" data-en="CORE">核心</div><h2 data-zh="原始 RNN" data-en="Vanilla RNN">原始 RNN</h2>
+<div data-lang="zh"><p>RNN 透過<strong>共享參數的時序展開</strong>處理任意長度序列：每個時間步輸入 xₜ 與前一隱藏狀態 hₜ₋₁，輸出 hₜ。</p></div>
+<div data-lang="en"><p>RNNs handle variable-length sequences via <strong>parameter-shared temporal unrolling</strong>: at each step, input xₜ and previous hidden hₜ₋₁ produce hₜ.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 7.1 · Vanilla RNN cell</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">
+h<sub>t</sub> = tanh( W<sub>x</sub> x<sub>t</sub> + W<sub>h</sub> h<sub>t−1</sub> + b ) &nbsp;&nbsp; , &nbsp;&nbsp; y<sub>t</sub> = W<sub>y</sub> h<sub>t</sub>
+</div>
+<div class="math-note" data-lang="zh">三個權重矩陣 W_x、W_h、W_y 在所有時間步共享。沿時間反向傳播稱為 BPTT (Backpropagation Through Time)。</div>
+<div class="math-note" data-lang="en">Three matrices W_x, W_h, W_y are shared across all time steps. Gradient flow through time is called BPTT (Backpropagation Through Time).</div>
+</div>
+
+<div class="callout danger"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>長距離依賴問題：</strong> BPTT 把 W_h 連乘 T 次，造成梯度消失（‖W_h‖&lt;1）或爆炸（&gt;1）。原始 RNN 難以記住超過 10 步的資訊。</div><div data-lang="en"><strong>Long-range dependency problem:</strong> BPTT multiplies W_h T times — vanishing (‖W_h‖&lt;1) or exploding (&gt;1) gradients. Vanilla RNN rarely remembers more than ~10 steps.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="LSTM" data-en="LSTM">LSTM</h2></div><h2 data-zh="LSTM：用門控解決長距離依賴" data-en="LSTM: Gating fixes long-range deps">LSTM</h2>
+<div data-lang="zh"><p>Hochreiter & Schmidhuber (1997) 提出 LSTM：除了 hidden state h，再加一條獨立的<strong>細胞狀態 c</strong>，透過三個門控（forget / input / output）有選擇地讀寫 c。c 沿時間是「加法更新」（非乘法），梯度可以順暢流動。</p></div>
+<div data-lang="en"><p>Hochreiter & Schmidhuber (1997) introduced LSTM: besides hidden state h, an independent <strong>cell state c</strong> is read/written via three gates (forget / input / output). c is updated additively (not multiplicatively) → gradients flow.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 7.2 · LSTM cell</span>
+<div style="font-size:.98rem;text-align:left;padding:6px 0;line-height:1.95;font-family:var(--font-mono)">
+f<sub>t</sub> = σ(W<sub>f</sub>·[h<sub>t−1</sub>,x<sub>t</sub>] + b<sub>f</sub>) &nbsp; <em>(forget gate)</em><br>
+i<sub>t</sub> = σ(W<sub>i</sub>·[h<sub>t−1</sub>,x<sub>t</sub>] + b<sub>i</sub>) &nbsp; <em>(input gate)</em><br>
+c̃<sub>t</sub> = tanh(W<sub>c</sub>·[h<sub>t−1</sub>,x<sub>t</sub>] + b<sub>c</sub>) &nbsp;<em>(candidate)</em><br>
+c<sub>t</sub> = f<sub>t</sub> ⊙ c<sub>t−1</sub> + i<sub>t</sub> ⊙ c̃<sub>t</sub> &nbsp;<em>(cell state, 加法更新)</em><br>
+o<sub>t</sub> = σ(W<sub>o</sub>·[h<sub>t−1</sub>,x<sub>t</sub>] + b<sub>o</sub>) &nbsp;<em>(output gate)</em><br>
+h<sub>t</sub> = o<sub>t</sub> ⊙ tanh(c<sub>t</sub>)
+</div>
+<div class="math-note" data-lang="zh">關鍵：c_t 用「加法 + 元素級乘」更新，梯度不會像原始 RNN 沿 W_h 連乘衰減。</div>
+<div class="math-note" data-lang="en">Key: c_t updates via add + element-wise multiply — no repeated matmul, so gradients don't shrink the way vanilla RNN's do.</div>
+</div>
+
+<h3 data-zh="GRU：簡化的 LSTM" data-en="GRU: Simplified LSTM">GRU</h3>
+<div data-lang="zh"><p>Cho et al. (2014) 的 GRU 把 LSTM 簡化為兩個門（update / reset），效能相近但參數少 25%。許多 NLP 任務上兩者打平。</p></div>
+<div data-lang="en"><p>Cho et al. (2014) GRU collapses LSTM to two gates (update/reset); ~25% fewer parameters with comparable performance.</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="變體" data-en="VARIANTS">變體</div><h2 data-zh="雙向 RNN & Encoder-Decoder" data-en="Bidirectional RNN & Encoder-Decoder">雙向 & Seq2Seq</h2>
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">🔄</div><h4>Bidirectional RNN</h4><p data-lang="zh">同時跑「正向」和「反向」兩個 RNN，把 h<sub>t</sub><sup>→</sup> 與 h<sub>t</sub><sup>←</sup> 串接。命名實體辨識、splice site 預測常用。</p><p data-lang="en">Run forward and backward RNNs in parallel; concatenate h<sub>t</sub><sup>→</sup> with h<sub>t</sub><sup>←</sup>. Used in NER and splice-site prediction.</p></div>
+<div class="card"><div class="card-icon">↔️</div><h4>Seq2Seq</h4><p data-lang="zh">Encoder 把輸入壓縮成 context vector，Decoder 生成輸出序列。早期翻譯模型基礎，2014 Sutskever et al.。</p><p data-lang="en">Encoder compresses input to a context vector; decoder generates output. Foundation of NMT (Sutskever et al. 2014).</p></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="LSTM 細胞狀態記憶模擬" data-en="LSTM Cell State Memory Simulation">細胞狀態記憶</h2>
+<div data-lang="zh"><p>調整 forget gate 平均開啟程度 f̄ 與序列長度，觀察初始訊號 c₀ 沿時間衰減的速度。</p></div>
+<div data-lang="en"><p>Adjust average forget-gate openness f̄ and sequence length; watch how initial signal c₀ decays through time.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>forget gate f̄ <span id="valF">0.95</span></label><input type="range" id="sliderF" min="0.3" max="1.0" value="0.95" step="0.01"></div>
+<div class="slider-group"><label>sequence length T <span id="valT">80</span></label><input type="range" id="sliderT" min="20" max="200" value="80" step="10"></div>
+<div id="lstmDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
+<div class="chart-container" style="height:280px;"><canvas id="lstmChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="comment"># 雙向 LSTM 用於序列分類（如蛋白質二級結構預測）</span>
+<span class="kw">class</span> <span class="func">BiLSTMClassifier</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, vocab=<span class="num">21</span>, emb=<span class="num">64</span>, hidden=<span class="num">128</span>, n_classes=<span class="num">8</span>):
+        <span class="func">super</span>().__init__()
+        self.embed = nn.<span class="func">Embedding</span>(vocab, emb)
+        self.lstm  = nn.<span class="func">LSTM</span>(emb, hidden, num_layers=<span class="num">2</span>,
+                             batch_first=<span class="kw">True</span>, bidirectional=<span class="kw">True</span>,
+                             dropout=<span class="num">0.3</span>)
+        self.fc    = nn.<span class="func">Linear</span>(<span class="num">2</span>*hidden, n_classes)
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):                          <span class="comment"># x:(B,L)</span>
+        e = self.<span class="func">embed</span>(x)                            <span class="comment"># (B,L,emb)</span>
+        h, _ = self.<span class="func">lstm</span>(e)                          <span class="comment"># (B,L,2*hidden)</span>
+        <span class="kw">return</span> self.<span class="func">fc</span>(h)                           <span class="comment"># per-residue logits</span></pre></div>
+<div class="code-tab-content" id="tf1"><pre>model = tf.keras.<span class="func">Sequential</span>([
+    layers.<span class="func">Embedding</span>(<span class="num">21</span>, <span class="num">64</span>),
+    layers.<span class="func">Bidirectional</span>(layers.<span class="func">LSTM</span>(<span class="num">128</span>, return_sequences=<span class="kw">True</span>, dropout=<span class="num">0.3</span>)),
+    layers.<span class="func">Bidirectional</span>(layers.<span class="func">LSTM</span>(<span class="num">128</span>, return_sequences=<span class="kw">True</span>)),
+    layers.<span class="func">TimeDistributed</span>(layers.<span class="func">Dense</span>(<span class="num">8</span>)),
+])</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">LSTM 之所以解決梯度消失問題，關鍵設計是？</p><p data-lang="en">The key design that lets LSTM avoid vanishing gradients?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 使用 ReLU 激活</span><span data-lang="en">A. Use ReLU activation</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 增加隱藏單元數</span><span data-lang="en">B. More hidden units</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 細胞狀態 c 採用加法更新，梯度可以順暢流動</span><span data-lang="en">C. Additive cell-state c updates allow gradients to flow</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 共享權重</span><span data-lang="en">D. Shared weights</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">下列何者「不是」雙向 RNN 適用的場景？</p><p data-lang="en">Bidirectional RNN is NOT suitable for?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 命名實體辨識</span><span data-lang="en">A. Named entity recognition</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 即時語言模型（逐字生成）</span><span data-lang="en">B. Real-time autoregressive language modeling</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 蛋白質二級結構預測</span><span data-lang="en">C. Protein secondary structure prediction</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. splice site 預測</span><span data-lang="en">D. Splice site prediction</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="cnn.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.6 CNN" data-en="Ch.6 CNN">Ch.6 CNN</span></a><a href="transformer.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.8 Transformer" data-en="Ch.8 Transformer">Ch.8 Transformer</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// LSTM decay chart
+const lstmChart=new Chart(document.getElementById('lstmChart'),{type:'line',data:{labels:[],datasets:[{label:'LSTM cell c_t',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',tension:0.2,fill:false,pointRadius:0},{label:'Vanilla RNN h_t',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.2,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'time step'}},y:{type:'logarithmic',title:{display:true,text:'|signal|'},min:1e-10,max:2}}}});
+function upLSTM(){const f=+document.getElementById('sliderF').value,T=+document.getElementById('sliderT').value;document.getElementById('valF').textContent=f.toFixed(2);document.getElementById('valT').textContent=T;const t=Array.from({length:T},(_,i)=>i+1);const lstmDecay=t.map(k=>Math.pow(f,k));const rnnDecay=t.map(k=>Math.pow(0.5,k));lstmChart.data.labels=t;lstmChart.data.datasets[0].data=lstmDecay;lstmChart.data.datasets[1].data=rnnDecay;lstmChart.update('none');const lang=I18n.get();const status=lstmDecay[T-1]>0.01?(lang==='zh'?'✓ LSTM 仍記得初始訊號':'✓ LSTM still remembers initial signal'):(lang==='zh'?'⚠️ 即使 LSTM 也已遺忘':'⚠️ Even LSTM has forgotten');document.getElementById('lstmDesc').innerHTML=(lang==='zh'?'第 '+T+' 步：LSTM='+lstmDecay[T-1].toExponential(2)+'，Vanilla RNN='+rnnDecay[T-1].toExponential(2)+' · ':'Step '+T+': LSTM='+lstmDecay[T-1].toExponential(2)+', Vanilla RNN='+rnnDecay[T-1].toExponential(2)+' · ')+status;}
+['sliderF','sliderT'].forEach(id=>document.getElementById(id).addEventListener('input',upLSTM));document.addEventListener('langchange',upLSTM);upLSTM();
+
+window._QF={zh:{q1_y:'正確！c_t = f⊙c_{t−1} + i⊙c̃ 是加法路徑，梯度可直通。',q1_n:'答案是 C。加法更新讓梯度沿 c_t 路徑暢通無阻。',q2_y:'正確！自回歸生成只能看過去，不能看未來。',q2_n:'答案是 B。即時生成不能用雙向（無未來資訊）。'},en:{q1_y:'Correct — c_t = f⊙c_{t−1} + i⊙c̃ is an additive path, gradients flow.',q1_n:'Answer: C. Additive updates keep gradients unhindered along c_t.',q2_y:'Correct — autoregressive generation can’t see the future.',q2_n:'Answer: B. Real-time generation has no future context.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

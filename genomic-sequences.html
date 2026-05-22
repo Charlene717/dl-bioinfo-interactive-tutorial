@@ -1,0 +1,143 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Genomic Sequences — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html" class=active>Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 11 / 14</div><h1 data-zh="基因組序列模型" data-en="Genomic Sequence Models">基因組序列模型</h1><p class="subtitle" data-lang="zh">從 DeepBind 到 Enformer / DNABERT-2——CNN 與 Transformer 如何讀懂 DNA。</p><p class="subtitle" data-lang="en">From DeepBind to Enformer / DNABERT-2 — how CNN and Transformer read DNA.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="輸入表示" data-en="INPUT">輸入表示</div><h2 data-zh="DNA 如何餵進神經網路？" data-en="How to feed DNA into a network?">DNA 編碼方式</h2>
+<div data-lang="zh"><p>三種主流做法：</p>
+<ul style="margin-left:24px">
+<li><strong>One-hot：</strong>A=[1000], C=[0100], G=[0010], T=[0001]，N=[¼,¼,¼,¼]。輸入維度 = (L, 4)。1D CNN 標準做法。</li>
+<li><strong>k-mer tokenization：</strong>把序列切成重疊 k-mer（如 k=6 有 4096 個 token），DNABERT 採用。</li>
+<li><strong>BPE / 學習式 tokenization：</strong>Nucleotide Transformer、DNABERT-2 採用，與 NLP 相同。</li>
+</ul></div>
+<div data-lang="en"><p>Three mainstream approaches:</p>
+<ul style="margin-left:24px">
+<li><strong>One-hot:</strong> A=[1000], C=[0100], G=[0010], T=[0001], N=[¼,¼,¼,¼]. Input shape (L, 4). Standard for 1D CNN.</li>
+<li><strong>k-mer tokenization:</strong> split into overlapping k-mers (4096 tokens for k=6). Used by DNABERT.</li>
+<li><strong>BPE / learned tokenization:</strong> used by Nucleotide Transformer and DNABERT-2 (NLP-style).</li>
+</ul></div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>反向互補增強：</strong>DNA 是雙股螺旋，f(seq) 應等於 f(reverse_complement(seq))。把兩股一起餵入、共享權重（reverse-complement equivariant CNN）可顯著提升效能。</div><div data-lang="en"><strong>Reverse-complement augmentation:</strong> DNA is double-stranded; f(seq) should equal f(reverse_complement(seq)). Feeding both strands with shared weights (RC-equivariant CNN) helps a lot.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="里程碑" data-en="MILESTONES">里程碑</div><h2 data-zh="關鍵模型演進" data-en="Key Models Timeline">關鍵模型</h2>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">DeepBind (2015) — TF/RBP 結合特異性</button>
+<div class="accordion-body"><p data-lang="zh">第一個用 CNN 預測 TF/RBP 結合位的代表作（Alipanahi et al., Nat. Biotech.）。架構極簡：1 層 conv + max-pool + FC。filter 可直接視覺化為 motif，匹配實驗 PWM。</p><p data-lang="en">First landmark CNN for TF/RBP binding (Alipanahi et al., Nat. Biotech.). Simple: 1 conv + max-pool + FC. Filters visualize as motifs matching experimental PWMs.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">DeepSEA (2015) — 非編碼變異功能注釋</button>
+<div class="accordion-body"><p data-lang="zh">3 層 CNN，輸入 1000bp DNA，輸出 919 個 chromatin features (TF binding, DHS, histone marks)。能預測非編碼變異對表觀基因組的影響（Zhou & Troyanskaya, Nat. Methods）。</p><p data-lang="en">3-layer CNN, 1000bp DNA → 919 chromatin features (TF binding, DHS, histone marks). Predicts non-coding variant effects on the epigenome (Zhou & Troyanskaya, Nat. Methods).</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">Basenji / Basset (2018-2019) — 長序列轉錄預測</button>
+<div class="accordion-body"><p data-lang="zh">用 dilated convolution 擴大感受野到 40 kb，預測組織特異性轉錄活性與 CAGE 訊號。</p><p data-lang="en">Use dilated convolutions to enlarge receptive field to 40 kb; predict tissue-specific transcription and CAGE signals.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">SpliceAI (2019, Cell) — Cryptic splice variants</button>
+<div class="accordion-body"><p data-lang="zh">32 層 dilated CNN (10 kb 上下文)，輸出每個位置成為 splice donor/acceptor 的機率。預測能力遠勝 MaxEntScan，被 ClinGen 採用作為基因檢測支援。</p><p data-lang="en">32-layer dilated CNN with 10 kb context, predicts splice donor/acceptor probability per position. Vastly outperforms MaxEntScan; adopted by ClinGen for variant interpretation.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">Enformer (2021, Nat. Methods) — Transformer 看 100 kb</button>
+<div class="accordion-body"><p data-lang="zh">CNN 前端 + Transformer 後端：196 kb 輸入，128 bp 解析度，預測 5,313 個人類 + 1,643 個小鼠 epigenome tracks。把人類 enhancer-promoter 互動寫進 DNA 序列模型，並在 eQTL 預測上達 SOTA（Avsec et al., DeepMind）。</p><p data-lang="en">CNN front-end + Transformer back-end: 196 kb input at 128 bp resolution → 5,313 human + 1,643 mouse epigenome tracks. Encodes enhancer-promoter interactions directly from DNA; SOTA on eQTL prediction (Avsec et al., DeepMind).</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">DNABERT-2 (2024) — 高效基礎模型</button>
+<div class="accordion-body"><p data-lang="zh">用 BPE tokenization 取代 k-mer，BERT 架構但模型大小較 NT 小 21×、GPU 時數少 92×，效能相當。</p><p data-lang="en">Uses BPE instead of k-mers; BERT-style but 21× smaller and 92× cheaper than Nucleotide Transformer with similar accuracy.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">Nucleotide Transformer (2024, Nat. Methods) — 50M–2.5B 參數</button>
+<div class="accordion-body"><p data-lang="zh">InstaDeep 推出 50M–2.5B 參數的基礎模型系列，預訓練資料整合 3,202 人類基因組 + 850 多物種基因組。在 promoter、splice site 等 18 個任務上達 SOTA。</p><p data-lang="en">Family of 50M–2.5B parameter foundation models pretrained on 3,202 human genomes + 850 species. SOTA on 18 downstream tasks including promoter and splice site prediction.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">HyenaDNA / Caduceus — 處理 million-bp 長距</button>
+<div class="accordion-body"><p data-lang="zh">用 Hyena (long convolution) 取代 attention，把 context 拉到 1M bp，計算成本線性。Caduceus 加上 reverse-complement equivariance。</p><p data-lang="en">Replace attention with Hyena (long convolutions) for million-bp context at linear cost. Caduceus adds RC-equivariance.</p></div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="序列 motif 偵測" data-en="Sequence Motif Detection">CNN 偵測 motif</h2>
+<div data-lang="zh"><p>產生含「隱藏 motif」的隨機序列，調整 CNN filter 滑窗位置看 activation score。</p></div>
+<div data-lang="en"><p>Generate a random sequence with a hidden motif; slide the CNN filter to see activation scores.</p></div>
+<div class="interactive-panel">
+<div style="margin-bottom:10px;font-size:.85rem;font-family:var(--font-mono);overflow-x:auto;white-space:nowrap;padding:8px;background:#f3f0e8;border-radius:6px" id="seqShow"></div>
+<div class="slider-group"><label data-zh="Filter 位置" data-en="Filter position">Filter 位置 <span id="valPos">0</span></label><input type="range" id="sliderPos" min="0" max="92" value="0" step="1"></div>
+<div id="motifDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
+<div class="chart-container" style="height:200px;"><canvas id="motifChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (one-hot + 1D CNN)</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow (Basenji-like)</button><button class="code-tab-btn" onclick="switchTab(this,'hf1')">HuggingFace (DNABERT-2)</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="kw">def</span> <span class="func">one_hot</span>(seq):
+    m = {<span class="str">'A'</span>:<span class="num">0</span>,<span class="str">'C'</span>:<span class="num">1</span>,<span class="str">'G'</span>:<span class="num">2</span>,<span class="str">'T'</span>:<span class="num">3</span>}
+    x = torch.<span class="func">zeros</span>(<span class="num">4</span>, <span class="func">len</span>(seq))
+    <span class="kw">for</span> i,b <span class="kw">in</span> <span class="func">enumerate</span>(seq): x[m[b], i] = <span class="num">1</span>
+    <span class="kw">return</span> x
+
+<span class="kw">class</span> <span class="func">SpliceAILike</span>(nn.Module):
+    <span class="kw">def</span> __init__(self):
+        <span class="func">super</span>().__init__()
+        self.stem = nn.<span class="func">Conv1d</span>(<span class="num">4</span>, <span class="num">64</span>, <span class="num">11</span>, padding=<span class="num">5</span>)
+        self.blocks = nn.<span class="func">ModuleList</span>([
+            nn.<span class="func">Conv1d</span>(<span class="num">64</span>, <span class="num">64</span>, <span class="num">11</span>, padding=d*<span class="num">5</span>, dilation=d)   <span class="comment"># 擴張卷積</span>
+            <span class="kw">for</span> d <span class="kw">in</span> [<span class="num">1</span>,<span class="num">4</span>,<span class="num">10</span>,<span class="num">25</span>]
+        ])
+        self.head = nn.<span class="func">Conv1d</span>(<span class="num">64</span>, <span class="num">3</span>, <span class="num">1</span>)              <span class="comment"># [neither, donor, acceptor]</span>
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):
+        h = torch.<span class="func">relu</span>(self.<span class="func">stem</span>(x))
+        <span class="kw">for</span> b <span class="kw">in</span> self.blocks: h = h + torch.<span class="func">relu</span>(b(h))    <span class="comment"># residual</span>
+        <span class="kw">return</span> self.<span class="func">head</span>(h).<span class="func">softmax</span>(<span class="num">1</span>)</pre></div>
+<div class="code-tab-content" id="tf1"><pre><span class="comment"># Basenji-style: CNN → dilated CNN → 預測 epigenome tracks</span>
+inputs = tf.keras.<span class="func">Input</span>((<span class="num">131072</span>, <span class="num">4</span>))           <span class="comment"># 128 kb DNA</span>
+x = layers.<span class="func">Conv1D</span>(<span class="num">256</span>, <span class="num">15</span>, padding=<span class="str">'same'</span>)(inputs)
+x = layers.<span class="func">MaxPool1D</span>(<span class="num">8</span>)(x)
+<span class="kw">for</span> d <span class="kw">in</span> [<span class="num">1</span>,<span class="num">2</span>,<span class="num">4</span>,<span class="num">8</span>,<span class="num">16</span>,<span class="num">32</span>]:
+    h = layers.<span class="func">Conv1D</span>(<span class="num">256</span>, <span class="num">3</span>, dilation_rate=d, padding=<span class="str">'same'</span>, activation=<span class="str">'gelu'</span>)(x)
+    x = layers.<span class="func">Add</span>()([x, h])
+outputs = layers.<span class="func">Conv1D</span>(<span class="num">5313</span>, <span class="num">1</span>, activation=<span class="str">'softplus'</span>)(x)
+model = tf.keras.<span class="func">Model</span>(inputs, outputs)</pre></div>
+<div class="code-tab-content" id="hf1"><pre><span class="kw">from</span> transformers <span class="kw">import</span> AutoTokenizer, AutoModel
+tok = AutoTokenizer.<span class="func">from_pretrained</span>(<span class="str">"zhihan1996/DNABERT-2-117M"</span>)
+m   = AutoModel.<span class="func">from_pretrained</span>(<span class="str">"zhihan1996/DNABERT-2-117M"</span>, trust_remote_code=<span class="kw">True</span>)
+seq = <span class="str">"ATCGGATTACAATGCCATTGAGC..."</span>
+inp = tok(seq, return_tensors=<span class="str">"pt"</span>)
+emb = m(**inp).last_hidden_state         <span class="comment"># (1, L, 768)</span></pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Enformer 相較於 Basenji 的主要進步是？</p><p data-lang="en">Enformer's main improvement over Basenji?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 用更小的模型</span><span data-lang="en">A. Smaller model</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 取消 dilated conv</span><span data-lang="en">B. Removed dilated conv</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 用 Transformer 拉長感受野至 ~100 kb，更好捕捉 enhancer-promoter 互動</span><span data-lang="en">C. Transformer extends receptive field to ~100 kb for enhancer-promoter interactions</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 直接輸出蛋白質結構</span><span data-lang="en">D. Predicts protein structure</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">SpliceAI 的核心架構設計是？</p><p data-lang="en">SpliceAI's core architectural choice?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. BERT-style Transformer</span><span data-lang="en">A. BERT-style Transformer</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 深層 dilated CNN，提供 10 kb 上下文</span><span data-lang="en">B. Deep dilated CNN with 10 kb context</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. LSTM seq2seq</span><span data-lang="en">C. LSTM seq2seq</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. GAN</span><span data-lang="en">D. GAN</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="gan-diffusion.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.10 GAN/Diffusion" data-en="Ch.10 GAN/Diffusion">Ch.10 GAN/Diffusion</span></a><a href="protein-models.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.12 蛋白質模型" data-en="Ch.12 Protein Models">Ch.12 蛋白質模型</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// Motif detection demo
+const bases=['A','C','G','T'];
+const seqLen=100, motif='TGACGTCA';   // CRE-like
+const motifPos=40;
+let seq='';for(let i=0;i<seqLen;i++)seq+=bases[Math.floor(Math.random()*4)];
+seq=seq.slice(0,motifPos)+motif+seq.slice(motifPos+motif.length);
+document.getElementById('seqShow').innerHTML=seq.split('').map((c,i)=>{const inMotif=i>=motifPos&&i<motifPos+motif.length;return '<span id="b'+i+'" style="padding:2px 4px;'+(inMotif?'background:#fdf3dd;color:#8a6300;font-weight:700;border-radius:3px;':'')+'">'+c+'</span>';}).join('');
+function scoreFilter(start){let s=0;for(let i=0;i<motif.length;i++)if(seq[start+i]===motif[i])s++;return s;}
+const labels=Array.from({length:seqLen-motif.length+1},(_,i)=>i);
+const scores=labels.map(scoreFilter);
+const motifChart=new Chart(document.getElementById('motifChart'),{type:'bar',data:{labels,datasets:[{label:'filter match score (0–8)',data:scores,backgroundColor:labels.map(p=>p===motifPos?'#1a6b5a':'rgba(200,195,185,0.6)'),borderRadius:2}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'sliding position'},ticks:{maxTicksLimit:10}},y:{min:0,max:9,title:{display:true,text:'match score'}}}}});
+function upPos(){const p=+document.getElementById('sliderPos').value;document.getElementById('valPos').textContent=p;document.querySelectorAll('#seqShow span').forEach((sp,i)=>{sp.style.outline=(i>=p&&i<p+motif.length)?'2px solid #c0392b':'';});const s=scoreFilter(p);const L=I18n.get();document.getElementById('motifDesc').innerHTML=(L==='zh'?'視窗位置 '+p+'：與 motif（TGACGTCA）匹配數 = ':'Window @ '+p+': matches = ')+'<strong>'+s+'/8</strong>'+(p===motifPos?(L==='zh'?' · ✓ 找到了 motif！':' · ✓ Motif found!'):'');}
+document.getElementById('sliderPos').addEventListener('input',upPos);document.addEventListener('langchange',upPos);upPos();
+
+window._QF={zh:{q1_y:'正確！Enformer 用 Transformer 拉長到 ~100 kb 是關鍵躍進。',q1_n:'答案是 C。Transformer 把感受野從 ~40 kb 拉到 ~100 kb。',q2_y:'正確！32 層 dilated CNN 提供 10 kb 上下文是其核心設計。',q2_n:'答案是 B。SpliceAI 是純 CNN，沒有 Transformer。'},en:{q1_y:'Correct — Transformer extends RF to ~100 kb, the key leap.',q1_n:'Answer: C. Transformer extends receptive field from ~40 kb to ~100 kb.',q2_y:'Correct — 32-layer dilated CNN with 10 kb context is the core design.',q2_n:'Answer: B. SpliceAI is pure CNN, no Transformer.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

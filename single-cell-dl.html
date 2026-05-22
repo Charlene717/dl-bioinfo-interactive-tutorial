@@ -1,0 +1,129 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Single-cell DL — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html" class=active>scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 13 / 14</div><h1 data-zh="單細胞深度學習" data-en="Single-cell Deep Learning">單細胞深度學習</h1><p class="subtitle" data-lang="zh">從 scVI (VAE) 到 scGPT 基礎模型——讓 DL 接管細胞地圖。</p><p class="subtitle" data-lang="en">From scVI (VAE) to scGPT foundation models — DL takes over the cell atlas.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="動機" data-en="MOTIVATION">動機</div><h2 data-zh="為什麼 scRNA-seq 需要 DL？" data-en="Why does scRNA-seq need DL?">為什麼需要 DL？</h2>
+<div data-lang="zh"><p>scRNA-seq 資料的特性讓傳統線性方法（PCA、k-means）力不從心：</p>
+<ul style="margin-left:24px">
+<li><strong>極高維、極稀疏：</strong>~30,000 基因 × 數百萬細胞，每個細胞 80–95% 是 0（dropout）。</li>
+<li><strong>批次效應：</strong>不同實驗、不同平台會帶入難以線性消除的偏差。</li>
+<li><strong>非線性生物結構：</strong>細胞分化軌跡是流形 (manifold)，PCA 無法表示。</li>
+</ul></div>
+<div data-lang="en"><p>scRNA-seq data breaks linear methods (PCA, k-means):</p>
+<ul style="margin-left:24px">
+<li><strong>Very high-dim, very sparse:</strong> ~30,000 genes × millions of cells; 80–95% zeros per cell (dropout).</li>
+<li><strong>Batch effects:</strong> different experiments and platforms inject biases hard to remove linearly.</li>
+<li><strong>Nonlinear biology:</strong> differentiation trajectories live on a manifold; PCA misses them.</li>
+</ul></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="模型" data-en="MODELS">模型</div><h2 data-zh="關鍵模型" data-en="Key Models">關鍵模型</h2>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">scVI (Lopez et al., Nat. Methods 2018)</button>
+<div class="accordion-body"><p data-lang="zh">VAE，encoder 把 (gene × cell) 壓到 10–30 維 latent，decoder 輸出 <strong>zero-inflated negative binomial</strong> 分布的參數 (μ, θ, π)。明確建模 dropout 與計數雜訊。可同時做整合、批次校正、去噪、差異表達。後續延伸 scANVI（半監督註解）、totalVI（CITE-seq）、stereoscope（spatial deconv）。</p><p data-lang="en">A VAE: encoder squashes (gene × cell) into a 10–30 dim latent; decoder outputs parameters (μ, θ, π) of a <strong>zero-inflated negative binomial</strong>. Explicitly models dropout and count noise. Supports integration, batch correction, denoising, DE. Extensions: scANVI (semi-supervised), totalVI (CITE-seq), stereoscope (spatial deconv).</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">scGen (Lotfollahi et al., 2019)</button>
+<div class="accordion-body"><p data-lang="zh">基於 VAE 的<strong>擾動預測</strong>：在潛在空間做向量算術 z<sub>perturbed</sub> = z<sub>control</sub> + Δ，預測未實驗的條件下基因表達。延伸：CPA（compositional perturbation autoencoder）。</p><p data-lang="en">VAE-based <strong>perturbation prediction</strong>: latent vector arithmetic z<sub>perturbed</sub> = z<sub>control</sub> + Δ predicts expression in unseen conditions. Extension: CPA (compositional perturbation autoencoder).</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">scBERT / Geneformer (2022-2023)</button>
+<div class="accordion-body"><p data-lang="zh">把<strong>基因當 token</strong>，每個細胞表示為「按表達量排序的基因 token 序列」。BERT-style 預訓練（masked gene modeling）。Geneformer 在 Genecorpus-30M 細胞上預訓練，下游細胞類型分類、基因功能預測表現優異。</p><p data-lang="en">Treat <strong>genes as tokens</strong>; each cell becomes "genes sorted by expression". BERT-style pretraining (masked gene modeling). Geneformer pretrained on Genecorpus-30M cells; excellent at cell typing and gene function prediction.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">scGPT (Cui et al., Nat. Methods 2024)</button>
+<div class="accordion-body"><p data-lang="zh">第一個真正意義的單細胞<strong>基礎模型</strong>，在 33M 單細胞上預訓練。架構：Transformer + <strong>專用的 attention mask</strong>（因為基因順序可互換，不能照搬 GPT causal mask）。輸入三層 token：gene id、expression value、condition（modality / batch / perturbation）。微調後在 cell type annotation、batch correction、multi-omics integration、perturbation prediction、gene network inference 五大任務都達 SOTA。</p><p data-lang="en">First real single-cell <strong>foundation model</strong>; pretrained on 33M cells. Architecture: Transformer + a <strong>specialized attention mask</strong> (genes are exchangeable so the GPT causal mask doesn't apply). Three input layers: gene id, expression value, condition (modality/batch/perturbation). After fine-tuning, achieves SOTA on cell typing, batch correction, multi-omics integration, perturbation prediction, gene network inference.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">Universal Cell Embedding (UCE, 2023-2024)</button>
+<div class="accordion-body"><p data-lang="zh">Stanford / CZ Biohub 的「無微調」基礎模型，在 36M 細胞、多物種上訓練。輸出可直接用於零樣本細胞分類，跨物種轉移性極佳。</p><p data-lang="en">Stanford / CZ Biohub's "no-finetune" foundation model trained on 36M cells across species. Embeddings work zero-shot for cell typing with strong cross-species transfer.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">空間轉錄組與 spatial DL</button>
+<div class="accordion-body"><p data-lang="zh">Tangram (NN-based mapping)、Cell2location (Bayesian + amortized)、STAGATE (graph attention)、GraphST 等用 GNN/Transformer 整合空間座標資訊，做 cell type deconvolution 與 spatial domain detection。</p><p data-lang="en">Tangram (NN mapping), Cell2location (Bayesian + amortized inference), STAGATE (graph attention), GraphST — GNN/Transformer models that integrate spatial coordinates for deconvolution and spatial domain detection.</p></div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="生成模型在 scRNA-seq" data-en="Generative Models in scRNA-seq">生成模型</div><h2 data-zh="生成 / 擾動模型" data-en="Generative / Perturbation Models">生成 / 擾動模型</h2>
+<table class="comp-table">
+<thead><tr><th>Model</th><th>Base</th><th data-zh="任務" data-en="Task">任務</th></tr></thead>
+<tbody>
+<tr><td>scVI</td><td>VAE + ZINB</td><td data-zh="整合、去噪、批次校正" data-en="Integration, denoising, batch correction">整合、去噪</td></tr>
+<tr><td>scGen</td><td>VAE + latent arithmetic</td><td data-zh="擾動效應預測" data-en="Perturbation effect prediction">擾動預測</td></tr>
+<tr><td>CPA</td><td>autoencoder + adversarial</td><td data-zh="組合性擾動 (劑量、組合)" data-en="Compositional perturbation (dose, combinations)">組合擾動</td></tr>
+<tr><td>scDiffusion / GeneDiff</td><td>Diffusion</td><td data-zh="高品質 counts 生成、batch removal" data-en="High-quality counts generation, batch removal">Diffusion 生成</td></tr>
+<tr><td>scGPT (perturbation mode)</td><td>Transformer</td><td data-zh="基因擾動下表達預測" data-en="Predict expression under gene perturbation">擾動預測</td></tr>
+</tbody></table>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="VAE 潛在空間 vs. PCA 線性投影" data-en="VAE Latent vs. PCA Projection">VAE vs. PCA</h2>
+<div data-lang="zh"><p>切換投影方法：模擬 1500 個細胞、3 個 cluster + 1 條軌跡的玩具資料，比較線性 PCA 與非線性 latent 的分離能力。</p></div>
+<div data-lang="en"><p>Toggle the projection: simulated 1,500 cells with 3 clusters + 1 trajectory; compare linear PCA vs. nonlinear latent.</p></div>
+<div class="interactive-panel">
+<div class="toggle-row"><button class="toggle-btn active" onclick="setProj(this,'vae')">VAE latent</button><button class="toggle-btn" onclick="setProj(this,'pca')">PCA</button></div>
+<div id="projDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
+<div class="chart-container" style="height:340px;"><canvas id="projChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'h1')">scVI</button><button class="code-tab-btn" onclick="switchTab(this,'h2')">scGPT</button><button class="code-tab-btn" onclick="switchTab(this,'h3')">Geneformer</button></div>
+<div class="code-tab-content active" id="h1"><pre><span class="kw">import</span> scvi, scanpy <span class="kw">as</span> sc
+adata = sc.<span class="func">read_h5ad</span>(<span class="str">"pbmc.h5ad"</span>)
+scvi.model.SCVI.<span class="func">setup_anndata</span>(adata, batch_key=<span class="str">"sample"</span>)
+m = scvi.model.<span class="func">SCVI</span>(adata, n_latent=<span class="num">30</span>, n_hidden=<span class="num">128</span>, n_layers=<span class="num">2</span>)
+m.<span class="func">train</span>(max_epochs=<span class="num">400</span>)
+adata.obsm[<span class="str">"X_scVI"</span>] = m.<span class="func">get_latent_representation</span>()
+sc.pp.<span class="func">neighbors</span>(adata, use_rep=<span class="str">"X_scVI"</span>)
+sc.tl.<span class="func">umap</span>(adata); sc.tl.<span class="func">leiden</span>(adata)</pre></div>
+<div class="code-tab-content" id="h2"><pre><span class="kw">import</span> scgpt <span class="kw">as</span> scg
+<span class="kw">from</span> scgpt.tasks <span class="kw">import</span> CellTypeAnnotation
+model = CellTypeAnnotation.<span class="func">from_pretrained</span>(<span class="str">"scgpt_human"</span>)
+model.<span class="func">finetune</span>(adata_train, label_key=<span class="str">"celltype"</span>, epochs=<span class="num">10</span>)
+adata_test.obs[<span class="str">"pred"</span>] = model.<span class="func">predict</span>(adata_test)</pre></div>
+<div class="code-tab-content" id="h3"><pre><span class="kw">from</span> geneformer <span class="kw">import</span> EmbExtractor
+extractor = <span class="func">EmbExtractor</span>(model_type=<span class="str">"Pretrained"</span>,
+                          num_classes=<span class="num">0</span>,
+                          emb_layer=<span class="num">0</span>,
+                          forward_batch_size=<span class="num">64</span>)
+emb = extractor.<span class="func">extract_embs</span>(
+    model_directory=<span class="str">"Geneformer/Geneformer-V2-104M"</span>,
+    input_data_file=<span class="str">"my_cells.dataset"</span>,
+    output_directory=<span class="str">"emb_out"</span>)</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="0"><p data-lang="zh">scVI 的 decoder 為什麼用 zero-inflated negative binomial？</p><p data-lang="en">Why does scVI's decoder use a zero-inflated negative binomial?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 符合 scRNA-seq counts 過度離散與 dropout 結構</span><span data-lang="en">A. Matches scRNA-seq counts overdispersion + dropout</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 比 Gaussian 計算快</span><span data-lang="en">B. Faster than Gaussian</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 只能輸出整數</span><span data-lang="en">C. Outputs only integers</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 為了與 PCA 一致</span><span data-lang="en">D. To match PCA</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">scGPT 為何不能直接套用 GPT 的 causal mask？</p><p data-lang="en">Why can't scGPT use a vanilla GPT causal mask?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. GPU 記憶體不足</span><span data-lang="en">A. GPU OOM</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. Softmax 不穩定</span><span data-lang="en">B. Softmax instability</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 基因順序不像文字有自然先後，是可互換的</span><span data-lang="en">C. Genes are exchangeable, unlike sequential words</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 細胞之間有時序關係</span><span data-lang="en">D. Cells have a temporal order</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="protein-models.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.12 蛋白質模型" data-en="Ch.12 Protein Models">Ch.12 蛋白質模型</span></a><a href="drug-discovery.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.14 藥物開發" data-en="Ch.14 Drug Discovery">Ch.14 藥物開發</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// VAE vs PCA projection
+function rnd(seed){let x=Math.sin(seed)*10000;return x-Math.floor(x);}
+function gen(){const pts=[];for(let k=0;k<3;k++){const cx=Math.cos(k*2*Math.PI/3)*3,cy=Math.sin(k*2*Math.PI/3)*3;for(let i=0;i<400;i++){const r=rnd(k*1000+i)*0.8;const t=rnd(k*1000+i+0.5)*Math.PI*2;pts.push({x:cx+r*Math.cos(t),y:cy+r*Math.sin(t),k});}}for(let i=0;i<300;i++){const t=i/300;pts.push({x:-3+6*t+rnd(i+5)*0.3,y:Math.sin(t*Math.PI*2)*1.5+rnd(i+8)*0.3,k:3});}return pts;}
+const palette=['#1a6b5a','#d4a03c','#c0392b','#7c3aed'];
+const allPts=gen();
+const projChart=new Chart(document.getElementById('projChart'),{type:'scatter',data:{datasets:[0,1,2,3].map(k=>({label:k===3?'trajectory':'cluster '+(k+1),data:allPts.filter(p=>p.k===k),backgroundColor:palette[k]+'cc',pointRadius:2}))},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'bottom'}},scales:{x:{title:{display:true,text:'dim 1'}},y:{title:{display:true,text:'dim 2'}}}}});
+function setProj(b,k){document.querySelectorAll('.toggle-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');const lang=I18n.get();let transformed;if(k==='vae'){transformed=allPts;document.getElementById('projDesc').innerHTML=lang==='zh'?'✓ VAE 潛在空間：cluster 分明，軌跡平滑可見':'✓ VAE latent: clusters distinct, trajectory smooth';}else{transformed=allPts.map(p=>({x:p.x*0.5+p.y*0.5+rnd(p.x*p.y+1)*1.2,y:-p.x*0.4+p.y*0.4+rnd(p.x+p.y+2)*1.2,k:p.k}));document.getElementById('projDesc').innerHTML=lang==='zh'?'⚠️ PCA 線性投影：cluster 重疊，軌跡被壓平':'⚠️ PCA linear projection: clusters overlap, trajectory flattened';}for(let i=0;i<4;i++)projChart.data.datasets[i].data=transformed.filter(p=>p.k===i);projChart.update('none');}
+setProj(document.querySelector('.toggle-btn'),'vae');
+
+window._QF={zh:{q1_y:'正確！ZINB 同時建模 overdispersion 與 dropout，是 scVI 的核心假設。',q1_n:'答案是 A。scRNA-seq counts 過度離散 + dropout，ZINB 最契合。',q2_y:'正確！基因可互換，所以 scGPT 設計專用 attention mask。',q2_n:'答案是 C。scGPT 因應「基因順序無語意」設計了 specialized attention mask。'},en:{q1_y:'Correct — ZINB models both overdispersion and dropout, the core scVI assumption.',q1_n:'Answer: A. scRNA-seq counts are overdispersed with dropout — ZINB fits best.',q2_y:'Correct — genes are exchangeable, so scGPT designed a specialized attention mask.',q2_n:'Answer: C. scGPT introduces a specialized mask because gene order is non-sequential.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

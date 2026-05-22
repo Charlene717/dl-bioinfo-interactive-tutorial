@@ -1,0 +1,148 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Transformer — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html" class=active>Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 8 / 14</div><h1 data-zh="Transformer 與注意力" data-en="Transformer & Attention">Transformer 與注意力</h1><p class="subtitle" data-lang="zh">Attention is all you need——全並行、O(L²) 但可無限長距離互動的架構。</p><p class="subtitle" data-lang="en">Attention is all you need — fully parallel, O(L²) but with unlimited long-range interaction.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="動機" data-en="MOTIVATION">動機</div><h2 data-zh="為什麼 RNN 被取代？" data-en="Why did RNNs get replaced?">為什麼 RNN 被取代？</h2>
+<div data-lang="zh"><p>RNN 必須<strong>逐步串行</strong>計算 h_t，無法平行；長距離依賴仍需多步傳遞。Vaswani et al. 2017 提出 Transformer，用 self-attention 一次性看到整個序列，每對 token 直接互動。</p></div>
+<div data-lang="en"><p>RNN must compute h_t <strong>sequentially</strong>; can't parallelize, and long-range info still hops through many steps. Vaswani et al. 2017's Transformer uses self-attention to see the whole sequence at once — every token pair interacts directly.</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2 data-zh="Scaled Dot-Product Attention" data-en="Scaled Dot-Product Attention">縮放點積注意力</h2>
+<div data-lang="zh"><p>把每個 token 投影成 Query (Q)、Key (K)、Value (V)。Q 與所有 K 做內積得到相似度，softmax 後加權 V。</p></div>
+<div data-lang="en"><p>Each token is projected to Query (Q), Key (K), Value (V). Q dots with all K for similarity, softmax-normalized, then weights V.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 8.1 · Self-attention</span>
+<div style="font-size:1.1rem;text-align:center;padding:8px 0;">
+Attention(Q, K, V) = softmax( Q K<sup>T</sup> / √d<sub>k</sub> ) V
+</div>
+<div class="math-note" data-lang="zh"><strong>為何除以 √d<sub>k</sub>？</strong> 當 d<sub>k</sub> 大時，Q·K 的方差也大，softmax 飽和導致梯度幾乎為零；除以 √d<sub>k</sub> 把方差控制回 1，是 Transformer 訓練穩定的關鍵。</div>
+<div class="math-note" data-lang="en"><strong>Why divide by √d<sub>k</sub>?</strong> Large d<sub>k</sub> inflates Q·K variance; softmax saturates → vanishing gradients. Dividing by √d<sub>k</sub> brings variance back to 1 — crucial for stable training.</div>
+</div>
+
+<h3 data-zh="多頭注意力 (Multi-Head Attention)" data-en="Multi-Head Attention">多頭注意力</h3>
+<div data-lang="zh"><p>讓模型同時學習多種「關注模式」：把 d<sub>model</sub> 拆成 h 個小頭，每頭獨立做 attention，再串接後線性投影。直觀類比於 CNN 多個 filter：每個頭可能對齊不同類型的關係（句法、語意、共指…）。</p></div>
+<div data-lang="en"><p>Let the model learn multiple attention patterns simultaneously: split d<sub>model</sub> into h heads, each runs attention independently, then concat + linear project. Analogous to multiple CNN filters — each head may attend to a different relation (syntax, semantics, coref…).</p></div>
+
+<div class="math-block"><span class="math-label">EQ 8.2 · Multi-head</span>
+<div style="font-size:1rem;text-align:left;padding:6px 0;line-height:1.9;font-family:var(--font-mono)">
+head<sub>i</sub> = Attention(Q W<sub>i</sub><sup>Q</sup>, K W<sub>i</sub><sup>K</sup>, V W<sub>i</sub><sup>V</sup>)<br>
+MultiHead(Q,K,V) = Concat(head<sub>1</sub>,…,head<sub>h</sub>) W<sup>O</sup>
+</div>
+<div class="math-note" data-lang="zh">通常 d<sub>k</sub> = d<sub>v</sub> = d<sub>model</sub>/h；Vaswani 原論文 d<sub>model</sub>=512, h=8。</div>
+<div class="math-note" data-lang="en">Typically d<sub>k</sub> = d<sub>v</sub> = d<sub>model</sub>/h; original paper used d<sub>model</sub>=512, h=8.</div>
+</div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="架構" data-en="ARCH">架構</div><h2 data-zh="Transformer Block" data-en="Transformer Block">Transformer Block</h2>
+<div data-lang="zh"><p>一個標準 block = <strong>Multi-Head Attention → 殘差 + LayerNorm → FFN → 殘差 + LayerNorm</strong>。FFN 是 position-wise MLP（兩層線性 + GELU）。Encoder 用 bidirectional self-attention（BERT），Decoder 加上 causal mask（GPT）並可插入 cross-attention。</p></div>
+<div data-lang="en"><p>A standard block: <strong>Multi-Head Attention → residual + LayerNorm → FFN → residual + LayerNorm</strong>. FFN is a position-wise MLP (two linears + GELU). Encoder uses bidirectional self-attention (BERT); decoder adds a causal mask (GPT) and may include cross-attention.</p></div>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ar2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1a6b5a"/></marker></defs>
+<g font-family="DM Sans" font-size="12" text-anchor="middle">
+<rect x="40" y="100" width="120" height="60" rx="6" fill="#e6f4f0" stroke="#1a6b5a"/><text x="100" y="130" font-weight="700">Input Embedding</text><text x="100" y="148" fill="#888" font-size="10">+ Positional Encoding</text>
+<rect x="200" y="40" width="180" height="200" rx="6" fill="#fdf3dd" stroke="#d4a03c" stroke-dasharray="4 3"/><text x="290" y="58" font-weight="700">Transformer Block × N</text>
+<rect x="220" y="75" width="140" height="38" rx="4" fill="#fff" stroke="#1a6b5a"/><text x="290" y="98" font-size="11">Multi-Head Self-Attn</text>
+<rect x="220" y="125" width="140" height="22" rx="4" fill="#e6f4f0" stroke="#1a6b5a"/><text x="290" y="140" font-size="10">Add &amp; LayerNorm</text>
+<rect x="220" y="160" width="140" height="38" rx="4" fill="#fff" stroke="#1a6b5a"/><text x="290" y="183" font-size="11">FFN (GELU)</text>
+<rect x="220" y="210" width="140" height="22" rx="4" fill="#e6f4f0" stroke="#1a6b5a"/><text x="290" y="225" font-size="10">Add &amp; LayerNorm</text>
+<rect x="430" y="100" width="140" height="60" rx="6" fill="#e6f4f0" stroke="#1a6b5a"/><text x="500" y="125" font-weight="700">Output</text><text x="500" y="145" fill="#888" font-size="10">Logits / Embedding</text>
+<line x1="160" y1="130" x2="200" y2="130" stroke="#1a6b5a" stroke-width="1.5" marker-end="url(#ar2)"/>
+<line x1="380" y1="130" x2="430" y2="130" stroke="#1a6b5a" stroke-width="1.5" marker-end="url(#ar2)"/>
+<rect x="610" y="100" width="90" height="60" rx="6" fill="#fde8e5" stroke="#c0392b"/><text x="655" y="130" font-weight="700" fill="#c0392b">Softmax</text>
+<line x1="570" y1="130" x2="610" y2="130" stroke="#c0392b" stroke-width="1.5" marker-end="url(#ar2)"/>
+</g></svg>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>位置編碼 (Positional Encoding)</strong>：因為 attention 對 token 順序不敏感（permutation-equivariant），必須注入位置資訊。原始論文用 sinusoidal；BERT 學習 learned PE；現代主流是 <strong>RoPE</strong>（Rotary）或 <strong>ALiBi</strong>，支援長度外推。</div><div data-lang="en"><strong>Positional encoding:</strong> attention is permutation-equivariant, so position must be injected. Original paper used sinusoidal; BERT used learned PE; modern standard is <strong>RoPE</strong> (rotary) or <strong>ALiBi</strong> for length extrapolation.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="Attention 權重視覺化" data-en="Attention Weight Visualizer">Attention 權重</h2>
+<div data-lang="zh"><p>選一個 token 觀察它對其他 token 的注意力分數 (softmax 後)。</p></div>
+<div data-lang="en"><p>Pick a token to see its post-softmax attention weights over all tokens.</p></div>
+<div class="interactive-panel">
+<div style="margin-bottom:12px;font-size:.9rem"><span data-zh="序列：" data-en="Sequence:">序列：</span><span id="seqDisp" style="font-family:var(--font-mono);font-size:.95rem"></span></div>
+<div class="slider-group"><label data-zh="Query 位置" data-en="Query position">Query 位置 <span id="valQ">3</span></label><input type="range" id="sliderQ" min="0" max="7" value="3" step="1"></div>
+<div class="slider-group"><label>d<sub>k</sub> <span id="valDk">8</span></label><input type="range" id="sliderDk" min="2" max="128" value="8" step="2"></div>
+<div id="attDesc" style="font-size:.85rem;color:var(--c-ink-light);"></div>
+<div class="chart-container" style="height:240px;"><canvas id="attChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (from scratch)</button><button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (built-in)</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="kw">class</span> <span class="func">MultiHeadAttention</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, d_model=<span class="num">512</span>, n_heads=<span class="num">8</span>):
+        <span class="func">super</span>().__init__()
+        self.h = n_heads; self.d_k = d_model // n_heads
+        self.q = nn.<span class="func">Linear</span>(d_model, d_model)
+        self.k = nn.<span class="func">Linear</span>(d_model, d_model)
+        self.v = nn.<span class="func">Linear</span>(d_model, d_model)
+        self.o = nn.<span class="func">Linear</span>(d_model, d_model)
+    <span class="kw">def</span> <span class="func">forward</span>(self, x, mask=<span class="kw">None</span>):
+        B, L, D = x.shape
+        Q = self.<span class="func">q</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>,<span class="num">2</span>)
+        K = self.<span class="func">k</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>,<span class="num">2</span>)
+        V = self.<span class="func">v</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>,<span class="num">2</span>)
+        s = Q @ K.<span class="func">transpose</span>(-<span class="num">2</span>,-<span class="num">1</span>) / math.<span class="func">sqrt</span>(self.d_k)
+        <span class="kw">if</span> mask <span class="kw">is</span> <span class="kw">not</span> <span class="kw">None</span>: s = s.<span class="func">masked_fill</span>(mask==<span class="num">0</span>, -<span class="num">1e9</span>)
+        a = s.<span class="func">softmax</span>(-<span class="num">1</span>) @ V                          <span class="comment"># (B,h,L,d_k)</span>
+        <span class="kw">return</span> self.<span class="func">o</span>(a.<span class="func">transpose</span>(<span class="num">1</span>,<span class="num">2</span>).<span class="func">reshape</span>(B, L, D))</pre></div>
+<div class="code-tab-content" id="pt2"><pre>enc = nn.<span class="func">TransformerEncoderLayer</span>(d_model=<span class="num">512</span>, nhead=<span class="num">8</span>,
+                                  dim_feedforward=<span class="num">2048</span>,
+                                  dropout=<span class="num">0.1</span>, activation=<span class="str">'gelu'</span>,
+                                  batch_first=<span class="kw">True</span>, norm_first=<span class="kw">True</span>)
+encoder = nn.<span class="func">TransformerEncoder</span>(enc, num_layers=<span class="num">6</span>)
+
+x = torch.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">128</span>, <span class="num">512</span>)               <span class="comment"># (B, L, D)</span>
+h = encoder(x)                                  <span class="comment"># same shape</span></pre></div>
+<div class="code-tab-content" id="tf1"><pre>inputs = tf.keras.<span class="func">Input</span>((<span class="num">128</span>, <span class="num">512</span>))
+x = layers.<span class="func">MultiHeadAttention</span>(num_heads=<span class="num">8</span>, key_dim=<span class="num">64</span>)(inputs, inputs)
+x = layers.<span class="func">LayerNormalization</span>()(layers.<span class="func">Add</span>()([inputs, x]))
+ffn = tf.keras.<span class="func">Sequential</span>([layers.<span class="func">Dense</span>(<span class="num">2048</span>, activation=<span class="str">'gelu'</span>), layers.<span class="func">Dense</span>(<span class="num">512</span>)])
+out = layers.<span class="func">LayerNormalization</span>()(layers.<span class="func">Add</span>()([x, ffn(x)]))
+encoder = tf.keras.<span class="func">Model</span>(inputs, out)</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="1"><p data-lang="zh">為什麼 attention 分數要除以 √d<sub>k</sub>？</p><p data-lang="en">Why divide attention scores by √d<sub>k</sub>?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 加速計算</span><span data-lang="en">A. Speed up computation</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 避免 softmax 飽和導致梯度消失</span><span data-lang="en">B. Prevent softmax saturation / vanishing gradient</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 讓輸出與輸入維度匹配</span><span data-lang="en">C. Match output to input dimension</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 補償浮點精度</span><span data-lang="en">D. Offset floating-point error</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Transformer 為什麼需要位置編碼？</p><p data-lang="en">Why does Transformer need positional encoding?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 為了加快收斂</span><span data-lang="en">A. To speed up convergence</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 為了讓 softmax 工作</span><span data-lang="en">B. To make softmax work</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Self-attention 對 token 順序不敏感，需顯式注入位置資訊</span><span data-lang="en">C. Self-attention is permutation-equivariant — position must be injected</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 為了實作 dropout</span><span data-lang="en">D. To enable dropout</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="rnn-lstm.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.7 RNN/LSTM" data-en="Ch.7 RNN/LSTM">Ch.7 RNN/LSTM</span></a><a href="autoencoder-vae.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.9 Autoencoder / VAE" data-en="Ch.9 AE / VAE">Ch.9 AE / VAE</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// Attention visualizer
+const tokens=['The','dog','chased','the','cat','in','the','garden'];
+document.getElementById('seqDisp').innerHTML=tokens.map((t,i)=>'<span style="padding:2px 6px;margin:0 2px;background:#eee;border-radius:4px">['+i+'] '+t+'</span>').join('');
+function softmax(x){const m=Math.max(...x),e=x.map(v=>Math.exp(v-m)),s=e.reduce((a,b)=>a+b,0);return e.map(v=>v/s);}
+const seed=tokens.map((t,i)=>Array.from({length:tokens.length},(_,j)=>{const d=Math.abs(i-j);return -d*0.4+(t===tokens[j]?1:0)+(i===j?2:0)+0.3*Math.sin(i*j*0.7);}));
+const attChart=new Chart(document.getElementById('attChart'),{type:'bar',data:{labels:tokens.map((t,i)=>'['+i+']'+t),datasets:[{label:'attention weight',data:[],backgroundColor:'rgba(26,107,90,0.7)'}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{y:{min:0,max:1,title:{display:true,text:'softmax weight'}}}}});
+function upAtt(){const q=+document.getElementById('sliderQ').value,dk=+document.getElementById('sliderDk').value;document.getElementById('valQ').textContent=q;document.getElementById('valDk').textContent=dk;const raw=seed[q].map(s=>s*Math.sqrt(64/dk)*2);const w=softmax(raw.map(v=>v/Math.sqrt(dk)));attChart.data.datasets[0].data=w;attChart.data.datasets[0].backgroundColor=w.map(v=>'rgba(26,107,90,'+(0.3+0.7*v)+')');attChart.update('none');const lang=I18n.get();document.getElementById('attDesc').innerHTML=(lang==='zh'?'Query=「'+tokens[q]+'」（pos '+q+'）；最大注意力 token：':'Query = "'+tokens[q]+'" (pos '+q+'); top-attended: ')+'<strong>'+tokens[w.indexOf(Math.max(...w))]+'</strong>'+(dk>64?(lang==='zh'?' · 注意 d_k 大時分佈會更尖':' · large d_k → peakier'):'');}
+['sliderQ','sliderDk'].forEach(id=>document.getElementById(id).addEventListener('input',upAtt));document.addEventListener('langchange',upAtt);upAtt();
+
+window._QF={zh:{q1_y:'正確！d_k 大時 Q·K 方差大，softmax 飽和會殺梯度。',q1_n:'答案是 B。√d_k 縮放控制方差，避免飽和。',q2_y:'正確！沒有位置資訊，「貓追狗」與「狗追貓」會被視為相同。',q2_n:'答案是 C。Self-attention 是 permutation-equivariant，位置須額外編碼。'},en:{q1_y:'Correct — large d_k inflates Q·K variance; softmax saturates.',q1_n:'Answer: B. √d_k scaling controls variance and avoids saturation.',q2_y:'Correct — without position, "cat chases dog" = "dog chases cat".',q2_n:'Answer: C. Self-attention is permutation-equivariant; need explicit position.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

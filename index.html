@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Deep Learning × Bioinformatics — Interactive Tutorial</title>
+<meta name="description" content="A bilingual interactive tutorial: 14 chapters covering deep learning theory and bioinformatics applications.">
+<link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner">
+  <a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a>
+  <ul class="top-nav-links">
+    <li><a href="introduction.html">Intro</a></li>
+    <li><a href="neural-networks.html">NN</a></li>
+    <li><a href="backpropagation.html">Backprop</a></li>
+    <li><a href="optimization.html">Optim.</a></li>
+    <li><a href="regularization.html">Regular.</a></li>
+    <li><a href="cnn.html">CNN</a></li>
+    <li><a href="rnn-lstm.html">RNN</a></li>
+    <li><a href="transformer.html">Transformer</a></li>
+    <li><a href="autoencoder-vae.html">VAE</a></li>
+    <li><a href="gan-diffusion.html">GAN/Diff.</a></li>
+    <li><a href="genomic-sequences.html">Genomic</a></li>
+    <li><a href="protein-models.html">Protein</a></li>
+    <li><a href="single-cell-dl.html">scDL</a></li>
+    <li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul>
+</div></nav>
+<header class="hub-hero"><div style="position:relative;z-index:1;">
+<h1 data-zh="Deep Learning × Bioinformatics 互動式教學" data-en="Deep Learning × Bioinformatics Interactive Tutorial">Deep Learning × Bioinformatics 互動式教學</h1>
+<p data-lang="zh">從感知器到 AlphaFold 3——14 章節雙語互動教程，融合深度學習數學原理、PyTorch / TensorFlow 範例，以及最新生物資訊應用。</p>
+<p data-lang="en">From perceptrons to AlphaFold 3 — 14 bilingual interactive chapters integrating deep learning math, PyTorch / TensorFlow examples, and frontier bioinformatics applications.</p>
+</div></header>
+
+<h2 class="hub-section-title"><span>Part&nbsp;I</span> <span data-zh="深度學習核心" data-en="Deep Learning Foundations">深度學習核心</span></h2>
+<div class="hub-steps-grid">
+  <a href="introduction.html" class="hub-card"><div class="hub-emoji">🚀</div><span class="step-num">Chapter 1</span><h3 data-zh="深度學習導論" data-en="Introduction">深度學習導論</h3><p data-lang="zh">什麼是深度學習？與傳統 ML 的差別、為什麼有效，以及在生命科學中的角色。</p><p data-lang="en">What is deep learning, how it differs from classical ML, and its role in life sciences.</p></a>
+  <a href="neural-networks.html" class="hub-card"><div class="hub-emoji">🧩</div><span class="step-num">Chapter 2</span><h3 data-zh="神經網路基礎" data-en="Neural Networks">神經網路基礎</h3><p data-lang="zh">感知器、MLP、激活函數、前向傳播、通用近似定理。</p><p data-lang="en">Perceptron, MLP, activations, forward pass, universal approximation.</p></a>
+  <a href="backpropagation.html" class="hub-card"><div class="hub-emoji">⛓️</div><span class="step-num">Chapter 3</span><h3 data-zh="反向傳播" data-en="Backpropagation">反向傳播</h3><p data-lang="zh">鏈式法則、矩陣形式梯度、自動微分、梯度消失/爆炸。</p><p data-lang="en">Chain rule, matrix-form gradients, autograd, vanishing/exploding gradients.</p></a>
+  <a href="optimization.html" class="hub-card"><div class="hub-emoji">🎯</div><span class="step-num">Chapter 4</span><h3 data-zh="優化器" data-en="Optimization">優化器</h3><p data-lang="zh">SGD、Momentum、RMSProp、Adam、AdamW 的數學與直覺。</p><p data-lang="en">Math and intuition of SGD, Momentum, RMSProp, Adam, AdamW.</p></a>
+  <a href="regularization.html" class="hub-card"><div class="hub-emoji">🛡️</div><span class="step-num">Chapter 5</span><h3 data-zh="正則化與訓練技巧" data-en="Regularization">正則化與訓練技巧</h3><p data-lang="zh">L1/L2、Dropout、BatchNorm、Early Stopping、Data Augmentation。</p><p data-lang="en">L1/L2, Dropout, BatchNorm, early stopping, data augmentation.</p></a>
+  <a href="cnn.html" class="hub-card"><div class="hub-emoji">🖼️</div><span class="step-num">Chapter 6</span><h3 data-zh="卷積神經網路 (CNN)" data-en="CNN">卷積神經網路</h3><p data-lang="zh">卷積、池化、感受野；LeNet → ResNet 經典架構演進。</p><p data-lang="en">Convolutions, pooling, receptive field; LeNet → ResNet architectures.</p></a>
+  <a href="rnn-lstm.html" class="hub-card"><div class="hub-emoji">🔁</div><span class="step-num">Chapter 7</span><h3 data-zh="RNN / LSTM / GRU" data-en="RNN/LSTM/GRU">循環神經網路</h3><p data-lang="zh">序列建模、BPTT、LSTM 門控機制、雙向 RNN。</p><p data-lang="en">Sequence modeling, BPTT, LSTM gating, bidirectional RNN.</p></a>
+  <a href="transformer.html" class="hub-card"><div class="hub-emoji">⚡</div><span class="step-num">Chapter 8</span><h3 data-zh="Transformer 與注意力" data-en="Transformer">Transformer 與注意力</h3><p data-lang="zh">Self-attention、Multi-head、Position Encoding、Encoder-Decoder。</p><p data-lang="en">Self-attention, multi-head, position encoding, encoder-decoder.</p></a>
+</div>
+
+<h2 class="hub-section-title"><span>Part&nbsp;II</span> <span data-zh="生成模型" data-en="Generative Models">生成模型</span></h2>
+<div class="hub-steps-grid">
+  <a href="autoencoder-vae.html" class="hub-card"><div class="hub-emoji">🪞</div><span class="step-num">Chapter 9</span><h3 data-zh="Autoencoder / VAE" data-en="AE / VAE">Autoencoder / VAE</h3><p data-lang="zh">降維、重構、ELBO、reparameterization trick、潛在空間。</p><p data-lang="en">Dimensionality reduction, reconstruction, ELBO, reparameterization, latent space.</p></a>
+  <a href="gan-diffusion.html" class="hub-card"><div class="hub-emoji">✨</div><span class="step-num">Chapter 10</span><h3 data-zh="GAN 與 Diffusion" data-en="GAN & Diffusion">GAN 與 Diffusion</h3><p data-lang="zh">對抗式訓練、模式坍塌；DDPM 前向/反向過程、score matching。</p><p data-lang="en">Adversarial training, mode collapse; DDPM forward/reverse, score matching.</p></a>
+</div>
+
+<h2 class="hub-section-title"><span>Part&nbsp;III</span> <span data-zh="生物資訊應用" data-en="Bioinformatics Applications">生物資訊應用</span></h2>
+<div class="hub-steps-grid">
+  <a href="genomic-sequences.html" class="hub-card"><div class="hub-emoji">🧬</div><span class="step-num">Chapter 11</span><h3 data-zh="基因組序列模型" data-en="Genomic Sequence Models">基因組序列模型</h3><p data-lang="zh">DeepBind、DeepSEA、SpliceAI、Enformer、DNABERT-2、Nucleotide Transformer。</p><p data-lang="en">DeepBind, DeepSEA, SpliceAI, Enformer, DNABERT-2, Nucleotide Transformer.</p></a>
+  <a href="protein-models.html" class="hub-card"><div class="hub-emoji">🧪</div><span class="step-num">Chapter 12</span><h3 data-zh="蛋白質結構與語言模型" data-en="Protein Models">蛋白質結構與語言模型</h3><p data-lang="zh">AlphaFold 2/3、Evoformer/Pairformer、Diffusion、ESM2/3、ESMFold。</p><p data-lang="en">AlphaFold 2/3, Evoformer/Pairformer, diffusion, ESM2/3, ESMFold.</p></a>
+  <a href="single-cell-dl.html" class="hub-card"><div class="hub-emoji">🔬</div><span class="step-num">Chapter 13</span><h3 data-zh="單細胞深度學習" data-en="Single-cell DL">單細胞深度學習</h3><p data-lang="zh">scVI (VAE)、scGen、scGPT、Geneformer，整合 / 註解 / 擾動預測。</p><p data-lang="en">scVI (VAE), scGen, scGPT, Geneformer — integration, annotation, perturbation.</p></a>
+  <a href="drug-discovery.html" class="hub-card"><div class="hub-emoji">💊</div><span class="step-num">Chapter 14</span><h3 data-zh="藥物開發" data-en="Drug Discovery">藥物開發</h3><p data-lang="zh">GNN 分子性質預測、藥物-標靶結合、分子生成、ADMET。</p><p data-lang="en">GNN molecular property, drug-target binding, generation, ADMET.</p></a>
+</div>
+
+<h2 class="hub-section-title"><span>Refs</span> <span data-zh="延伸學習" data-en="Further Reading">延伸學習</span></h2>
+<div class="hub-steps-grid">
+  <a href="references/index.html" class="hub-card"><div class="hub-emoji">📚</div><span class="step-num">References (Full)</span><h3 data-zh="完整參考資料庫" data-en="Full Reference Library">完整參考資料庫</h3><p data-lang="zh">100+ 篇論文、官方文件、benchmark、資料集，依章節分類並附勘誤注記。</p><p data-lang="en">100+ papers, official docs, benchmarks, datasets, organized by chapter with errata notes.</p></a>
+  <a href="dl-quiz/index.html" class="hub-card" target="_blank" rel="noopener"><div class="hub-emoji">📝</div><span class="step-num">Quiz</span><h3 data-zh="互動式考題" data-en="Interactive Quiz">互動式考題</h3><p data-lang="zh">涵蓋 14 章節的單選、多選、是非題，內建錯題複習、隨機練習、考試模式與多使用者進度。</p><p data-lang="en">Single-choice, multi-select, and true/false questions covering all 14 chapters, with wrong-answer review, random practice, exam mode, and multi-user progress tracking.</p></a>
+  <a href="references.html" class="hub-card"><div class="hub-emoji">📄</div><span class="step-num">Quick Refs</span><h3 data-zh="精簡參考清單" data-en="Quick References">精簡參考清單</h3><p data-lang="zh">章節重點論文與資源的快速查閱版本。</p><p data-lang="en">Quick-lookup version of key papers and resources per chapter.</p></a>
+</div>
+<div style="height:60px"></div>
+<footer class="site-footer">© Charlene — Deep Learning × Bioinformatics Interactive Tutorial</footer>
+<script src="i18n.js"></script>
+</body></html>

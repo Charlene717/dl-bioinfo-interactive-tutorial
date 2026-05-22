@@ -1,0 +1,123 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Regularization — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html" class=active>Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 5 / 14</div><h1 data-zh="正則化與訓練技巧" data-en="Regularization & Training Tricks">正則化與訓練技巧</h1><p class="subtitle" data-lang="zh">控制過擬合：權重懲罰、Dropout、BatchNorm、Early Stopping、Data Augmentation。</p><p class="subtitle" data-lang="en">Tame overfitting: weight penalties, Dropout, BatchNorm, early stopping, augmentation.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="核心" data-en="CORE">核心</div><h2 data-zh="什麼是過擬合？" data-en="What is overfitting?">什麼是過擬合？</h2>
+<div data-lang="zh"><p>模型在訓練集表現好但在測試集表現差，稱為過擬合（overfitting）。深度模型過參數化，極容易記住訓練雜訊。<strong>正則化</strong> = 任何降低有效容量、改善泛化的手段。</p></div>
+<div data-lang="en"><p>Overfitting = good on train, bad on test. Deep nets are over-parameterized and easily memorize noise. <strong>Regularization</strong> = any method that reduces effective capacity and improves generalization.</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2 data-zh="L₁ / L₂ 權重懲罰" data-en="L₁ / L₂ Weight Penalties">L₁ / L₂ 權重懲罰</h2>
+
+<div class="math-block"><span class="math-label">EQ 5.1 · Augmented loss</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">
+L̃ = L<sub>data</sub> + λ · R(<strong>W</strong>) &nbsp;&nbsp; , &nbsp;&nbsp; R<sub>L2</sub> = Σ wᵢ² &nbsp;,&nbsp; R<sub>L1</sub> = Σ |wᵢ|
+</div>
+<div class="math-note" data-lang="zh"><strong>L₂（weight decay）</strong>：傾向把所有權重壓小，等價於在 SGD 加上 θ ← θ(1−ηλ) 衰減。<br><strong>L₁（lasso）</strong>：產生稀疏權重（許多 0），對特徵選擇有用。</div>
+<div class="math-note" data-lang="en"><strong>L₂ (weight decay):</strong> shrinks all weights equivalently to θ ← θ(1−ηλ) per SGD step.<br><strong>L₁ (lasso):</strong> produces sparse weights (many zeros); useful for feature selection.</div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>貝氏觀點：</strong> L₂ = 高斯先驗 N(0,σ²) 對權重的 MAP 估計；L₁ = Laplace 先驗的 MAP。</div><div data-lang="en"><strong>Bayesian view:</strong> L₂ = MAP under Gaussian prior N(0,σ²); L₁ = MAP under Laplace prior.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="技巧" data-en="TECHNIQUES">技巧</div><h2 data-zh="五大正則化技巧" data-en="Five Regularization Techniques">五大技巧</h2>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">1. Dropout（Srivastava et al. 2014）</button>
+<div class="accordion-body"><p data-lang="zh">訓練時每個神經元以機率 p 被「關閉」，輸出乘 1/(1−p) 保持期望值；推論時不關閉。等價於訓練 2ⁿ 個共享權重的子網路再做集成（ensemble）。常用 p=0.2–0.5。</p><p data-lang="en">Each neuron is dropped with prob p during training (output scaled by 1/(1−p)); kept at inference. Equivalent to training 2ⁿ subnetworks with shared weights then ensembling. Typical p=0.2–0.5.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">2. Batch Normalization（Ioffe & Szegedy 2015）</button>
+<div class="accordion-body"><p data-lang="zh">把每層輸入沿 batch 維度標準化：x̂ = (x − μ_B) / √(σ²_B + ε)，再 γ x̂ + β。穩定訓練、允許更大學習率，但 small-batch 訓練（如 RNN/Transformer）時表現不穩，改用 LayerNorm。</p><p data-lang="en">Normalize each layer's input along the batch dim: x̂ = (x − μ_B) / √(σ²_B + ε), then γ x̂ + β. Stabilizes training, allows larger lr; for small batches (RNN/Transformer) use LayerNorm instead.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">3. Early Stopping</button>
+<div class="accordion-body"><p data-lang="zh">監測驗證 loss，當連續 N 個 epoch 不再下降即停止訓練。隱式地把訓練步數當作模型複雜度——簡單但極有效。</p><p data-lang="en">Watch val-loss; stop when it fails to improve for N consecutive epochs. Implicitly treats training steps as a complexity knob — simple and very effective.</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">4. Data Augmentation</button>
+<div class="accordion-body"><p data-lang="zh">影像：翻轉、裁切、Mixup、CutMix。序列（DNA）：反向互補、隨機翻譯框架。蛋白質：random crop、ESM 預訓練的 mask token。</p><p data-lang="en">Images: flip, crop, Mixup, CutMix. DNA: reverse complement, random translation frame. Proteins: random crops, masked tokens (as in ESM pretraining).</p></div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">5. Label Smoothing</button>
+<div class="accordion-body"><p data-lang="zh">把 one-hot 標籤 (1,0,…,0) 改成 (1−ε, ε/(K−1), …)。讓模型不要對訓練標籤太自信，提高校準度與泛化。</p><p data-lang="en">Replace one-hot labels (1,0,…,0) with (1−ε, ε/(K−1),…). Prevents over-confidence on training labels; improves calibration and generalization.</p></div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="正則化強度 × 過/欠擬合" data-en="Regularization vs. Over/Under-fitting">正則化強度</h2>
+<div data-lang="zh"><p>拖動 λ 觀察訓練/驗證 loss 變化，並判斷模型狀態。</p></div>
+<div data-lang="en"><p>Drag λ to watch train/val loss change and inspect model state.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>log₁₀(λ) <span id="valL">-3</span></label><input type="range" id="sliderL" min="-6" max="0" value="-3" step="0.2"></div>
+<div id="regDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:300px;"><canvas id="regChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<div class="code-tab-content active" id="pt1"><pre>net = nn.<span class="func">Sequential</span>(
+    nn.<span class="func">Linear</span>(<span class="num">784</span>, <span class="num">256</span>),
+    nn.<span class="func">BatchNorm1d</span>(<span class="num">256</span>),                    <span class="comment"># BatchNorm</span>
+    nn.<span class="func">ReLU</span>(),
+    nn.<span class="func">Dropout</span>(<span class="num">0.3</span>),                         <span class="comment"># Dropout</span>
+    nn.<span class="func">Linear</span>(<span class="num">256</span>, <span class="num">10</span>),
+)
+opt = torch.optim.<span class="func">AdamW</span>(net.<span class="func">parameters</span>(), lr=<span class="num">1e-3</span>, weight_decay=<span class="num">1e-2</span>)   <span class="comment"># L2</span>
+criterion = nn.<span class="func">CrossEntropyLoss</span>(label_smoothing=<span class="num">0.1</span>)                <span class="comment"># Label smoothing</span>
+
+<span class="comment"># Early stopping</span>
+best_val, patience, bad = <span class="func">float</span>(<span class="str">'inf'</span>), <span class="num">10</span>, <span class="num">0</span>
+<span class="kw">for</span> ep <span class="kw">in</span> <span class="func">range</span>(<span class="num">200</span>):
+    train_one_epoch(...)
+    val_loss = evaluate(...)
+    <span class="kw">if</span> val_loss &lt; best_val: best_val, bad = val_loss, <span class="num">0</span>
+    <span class="kw">else</span>:
+        bad += <span class="num">1</span>
+        <span class="kw">if</span> bad &gt;= patience: <span class="kw">break</span></pre></div>
+<div class="code-tab-content" id="tf1"><pre>model = tf.keras.<span class="func">Sequential</span>([
+    layers.<span class="func">Dense</span>(<span class="num">256</span>, kernel_regularizer=tf.keras.regularizers.<span class="func">l2</span>(<span class="num">1e-4</span>)),
+    layers.<span class="func">BatchNormalization</span>(),
+    layers.<span class="func">ReLU</span>(),
+    layers.<span class="func">Dropout</span>(<span class="num">0.3</span>),
+    layers.<span class="func">Dense</span>(<span class="num">10</span>),
+])
+model.<span class="func">compile</span>(optimizer=<span class="str">'adamw'</span>,
+              loss=tf.keras.losses.<span class="func">SparseCategoricalCrossentropy</span>(from_logits=<span class="kw">True</span>, label_smoothing=<span class="num">0.1</span>))
+es = tf.keras.callbacks.<span class="func">EarlyStopping</span>(patience=<span class="num">10</span>, restore_best_weights=<span class="kw">True</span>)
+model.<span class="func">fit</span>(x, y, epochs=<span class="num">200</span>, validation_split=<span class="num">0.1</span>, callbacks=[es])</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="1"><p data-lang="zh">推論（inference）時為什麼要關閉 Dropout？</p><p data-lang="en">Why disable Dropout at inference?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 推論不需要梯度</span><span data-lang="en">A. No gradient is needed</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 要使用全部神經元，輸出才不會隨機；訓練時的 1/(1−p) 已補償</span><span data-lang="en">B. Use all neurons for deterministic output; the 1/(1−p) factor already compensated during training</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Dropout 只能用於 CNN</span><span data-lang="en">C. Dropout works only on CNNs</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 為了節省計算</span><span data-lang="en">D. To save compute</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">為什麼 RNN/Transformer 多用 LayerNorm 而非 BatchNorm？</p><p data-lang="en">Why do RNN/Transformer prefer LayerNorm over BatchNorm?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. LayerNorm 更快</span><span data-lang="en">A. LayerNorm is faster</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. BatchNorm 不能與 ReLU 並用</span><span data-lang="en">B. BatchNorm can't pair with ReLU</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 序列長度與 batch 大小不一，沿 batch 統計不穩</span><span data-lang="en">C. Variable sequence length and small batches make batch stats unstable</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. BatchNorm 沒有可學習參數</span><span data-lang="en">D. BatchNorm has no learnable parameters</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="optimization.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.4 優化器" data-en="Ch.4 Optimization">Ch.4 優化器</span></a><a href="cnn.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.6 CNN" data-en="Ch.6 CNN">Ch.6 CNN</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// Regularization chart
+const epochs=Array.from({length:50},(_,i)=>i+1);
+function genCurves(logLam){const lam=Math.pow(10,logLam);const tr=epochs.map(e=>0.7*Math.exp(-e/15)+0.05+lam*1.5);const va=epochs.map(e=>{const base=0.7*Math.exp(-e/12)+0.1;const overfit=Math.max(0,(e-20)*0.012*Math.exp(-lam*200));return base+overfit+lam*1.5;});return[tr,va];}
+const regChart=new Chart(document.getElementById('regChart'),{type:'line',data:{labels:epochs,datasets:[{label:'Train loss',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.2,fill:false,pointRadius:0},{label:'Val loss',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.2,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'Epoch'}},y:{min:0,max:1.5,title:{display:true,text:'loss'}}}}});
+function upReg(){const lg=+document.getElementById('sliderL').value;document.getElementById('valL').textContent=lg.toFixed(1);const [tr,va]=genCurves(lg);regChart.data.datasets[0].data=tr;regChart.data.datasets[1].data=va;regChart.update('none');const gap=va[va.length-1]-tr[tr.length-1];const lang=I18n.get();let status;if(lg<-4.5)status=lang==='zh'?'⚠️ λ 太小 → 過擬合（train 低、val 高）':'⚠️ λ too small → overfitting';else if(lg>-1)status=lang==='zh'?'⚠️ λ 太大 → 欠擬合（train 與 val 都高）':'⚠️ λ too large → underfitting';else status=lang==='zh'?'✓ 平衡良好':'✓ Well balanced';document.getElementById('regDesc').innerHTML='λ=10^'+lg.toFixed(1)+' · train-val gap='+gap.toFixed(3)+' · '+status;}
+document.getElementById('sliderL').addEventListener('input',upReg);document.addEventListener('langchange',upReg);upReg();
+
+window._QF={zh:{q1_y:'正確！訓練時已乘 1/(1−p) 保持期望值，推論直接前向即可。',q1_n:'答案是 B。inverted dropout 已經在訓練時補償。',q2_y:'正確！LayerNorm 在每個樣本內歸一化，與 batch 大小無關。',q2_n:'答案是 C。RNN/Transformer 的序列特性使 batch 統計不穩。'},en:{q1_y:'Correct — inverted dropout already scales by 1/(1−p) during training.',q1_n:'Answer: B. Inverted dropout compensates at training time.',q2_y:'Correct — LayerNorm normalizes within each sample, independent of batch.',q2_n:'Answer: C. Sequential nature of RNN/Transformer destabilizes batch stats.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

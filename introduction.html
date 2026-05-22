@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Introduction — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html" class=active>Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 1 / 14</div><h1 data-zh="深度學習導論" data-en="Introduction to Deep Learning">深度學習導論</h1><p class="subtitle" data-lang="zh">從手刻特徵到端到端學習——理解 DL 為什麼能在生命科學掀起革命。</p><p class="subtitle" data-lang="en">From handcrafted features to end-to-end learning — why DL is reshaping life sciences.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="核心概念" data-en="CONCEPT">核心概念</div><h2 data-zh="什麼是深度學習？" data-en="What is Deep Learning?">什麼是深度學習？</h2>
+<div data-lang="zh"><p>深度學習（Deep Learning, DL）是機器學習的一個分支，使用<strong>多層神經網路</strong>從原始資料中自動學習階層式表示（hierarchical representations）。它不需要人類手刻特徵，而是讓網路在訓練過程中自己發現有用的特徵。</p><p>關鍵字：<span class="term">表示學習<span class="term-tip">representation learning：模型自動從資料學出抽象特徵</span></span>、<span class="term">端到端<span class="term-tip">end-to-end：直接從原始輸入學到最終輸出，中間不需人工特徵工程</span></span>、<span class="term">非線性<span class="term-tip">activations 帶來非線性，使網路能擬合任意函數</span></span>。</p></div>
+<div data-lang="en"><p>Deep Learning (DL) is a subfield of machine learning that uses <strong>multi-layer neural networks</strong> to automatically learn hierarchical representations from raw data. It replaces handcrafted features with learned features discovered during training.</p><p>Keywords: <span class="term">representation learning<span class="term-tip">The model learns abstract features automatically from data</span></span>, <span class="term">end-to-end<span class="term-tip">Direct mapping from raw input to final output without manual feature engineering</span></span>, <span class="term">nonlinearity<span class="term-tip">Activation functions enable fitting arbitrary functions</span></span>.</p></div>
+
+<div class="card-grid cols-3">
+<div class="card"><div class="card-icon">🧱</div><h4 data-zh="階層式表示" data-en="Hierarchy">階層式表示</h4><p data-lang="zh">底層學邊緣/序列基序，中層學部件/結構域，高層學物件/功能。</p><p data-lang="en">Low layers learn edges/motifs, mid layers learn parts/domains, high layers learn objects/functions.</p></div>
+<div class="card"><div class="card-icon">📈</div><h4 data-zh="規模驅動" data-en="Scale">規模驅動</h4><p data-lang="zh">資料量、參數量、計算量三者一起放大，效能隨之穩定提升（scaling laws）。</p><p data-lang="en">Scaling data, parameters, and compute together drives steady performance gains.</p></div>
+<div class="card"><div class="card-icon">🔄</div><h4 data-zh="可微分一切" data-en="Differentiable Everything">可微分一切</h4><p data-lang="zh">只要計算圖可微分，梯度下降就能優化任何架構。</p><p data-lang="en">Any differentiable computational graph can be optimized by gradient descent.</p></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="比較" data-en="COMPARISON">比較</div><h2 data-zh="DL 與傳統 ML 的差別" data-en="DL vs. Classical ML">DL 與傳統 ML 的差別</h2>
+<table class="comp-table">
+<thead><tr><th data-zh="面向" data-en="Aspect">面向</th><th data-zh="傳統 ML" data-en="Classical ML">傳統 ML</th><th>Deep Learning</th></tr></thead>
+<tbody>
+<tr><td data-zh="特徵工程" data-en="Feature Engineering">特徵工程</td><td data-zh="人工設計（k-mer、PCA、TF-IDF）" data-en="Manual (k-mer, PCA, TF-IDF)">人工設計</td><td data-zh="模型自學" data-en="Learned end-to-end">模型自學</td></tr>
+<tr><td data-zh="資料規模" data-en="Data Scale">資料規模</td><td>10²–10⁵</td><td>10⁵–10¹⁰</td></tr>
+<tr><td data-zh="算力需求" data-en="Compute">算力需求</td><td data-zh="CPU 足夠" data-en="CPU sufficient">CPU 足夠</td><td data-zh="GPU/TPU 必要" data-en="GPU/TPU required">GPU/TPU 必要</td></tr>
+<tr><td data-zh="可解釋性" data-en="Interpretability">可解釋性</td><td data-zh="高（樹模型/線性）" data-en="High (trees/linear)">高</td><td data-zh="較低，需 SHAP/attention map" data-en="Lower, needs SHAP / attention maps">較低</td></tr>
+<tr><td data-zh="泛化機制" data-en="Generalization">泛化機制</td><td data-zh="偏差-變異權衡" data-en="Bias–variance trade-off">偏差-變異</td><td data-zh="過參數化 + 隱式正則化" data-en="Over-parameterization + implicit regularization">過參數化 + 隱式正則化</td></tr>
+</tbody></table>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="資料量 vs. 模型表現" data-en="Data Size vs. Model Performance">資料量 vs. 模型表現</h2>
+<div data-lang="zh"><p>拖動滑桿觀察：當資料量提升，DL 的效能持續上升而傳統 ML 趨於飽和。</p></div>
+<div data-lang="en"><p>Drag the slider — DL keeps improving with data while classical ML saturates.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>log₁₀(N samples) <span id="valN">5</span></label><input type="range" id="sliderN" min="2" max="9" value="5" step="0.5"></div>
+<div id="dataDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:300px;"><canvas id="scaleChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="應用" data-en="APPLICATION">應用</div><h2 data-zh="DL 在生命科學的里程碑" data-en="Milestones in Life Sciences">DL 在生命科學的里程碑</h2>
+<div class="workflow">
+<div class="workflow-step" data-step="2015"><h4>DeepBind</h4><p data-lang="zh">CNN 預測 TF/RBP 結合特異性（Nature Biotech）。</p><p data-lang="en">CNN predicts TF/RBP binding specificity (Nat. Biotech).</p></div>
+<div class="workflow-step" data-step="2018"><h4>scVI</h4><p data-lang="zh">VAE 用於單細胞 RNA-seq 去噪、整合（Nat. Methods）。</p><p data-lang="en">VAE for single-cell RNA-seq denoising and integration (Nat. Methods).</p></div>
+<div class="workflow-step" data-step="2019"><h4>SpliceAI</h4><p data-lang="zh">深層 CNN 預測 cryptic splice variants（Cell）。</p><p data-lang="en">Deep CNN predicts cryptic splice variants (Cell).</p></div>
+<div class="workflow-step" data-step="2021"><h4>AlphaFold 2 / Enformer</h4><p data-lang="zh">蛋白質結構準確預測 / 長程序列轉錄活性預測。</p><p data-lang="en">Accurate protein structure / long-range expression prediction.</p></div>
+<div class="workflow-step" data-step="2023"><h4>ESM2 · scGPT</h4><p data-lang="zh">蛋白質語言模型 / 單細胞基礎模型。</p><p data-lang="en">Protein LM / single-cell foundation models.</p></div>
+<div class="workflow-step" data-step="2024"><h4>AlphaFold 3 · ESM3</h4><p data-lang="zh">Diffusion-based 多分子複合物結構 / 多模態蛋白生成模型。</p><p data-lang="en">Diffusion-based complex structures / multimodal generative protein models.</p></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="學習地圖" data-en="ROADMAP">學習地圖</div><h2 data-zh="本教程怎麼讀？" data-en="How to read this tutorial">本教程怎麼讀？</h2>
+<div class="decision-tree"><h4>🌳 <span data-zh="建議路徑" data-en="Suggested Path">建議路徑</span></h4>
+<div data-lang="zh">
+<div class="dt-node"><span class="dt-q">入門:</span><div>Ch.1 → Ch.2 → Ch.3（理解 forward & backward pass）。</div></div>
+<div class="dt-node"><span class="dt-q">熟練:</span><div>Ch.4 → Ch.5（訓練實務）→ Ch.6/7/8（三大主流架構）。</div></div>
+<div class="dt-node"><span class="dt-q">生成:</span><div>Ch.9 / Ch.10（AE/VAE/GAN/Diffusion 為 Part III 鋪路）。</div></div>
+<div class="dt-node"><span class="dt-q">應用:</span><div>依興趣選 Ch.11（基因組）、Ch.12（蛋白）、Ch.13（單細胞）、Ch.14（藥物）。</div></div>
+</div>
+<div data-lang="en">
+<div class="dt-node"><span class="dt-q">Start:</span><div>Ch.1 → Ch.2 → Ch.3 (understand forward & backward pass).</div></div>
+<div class="dt-node"><span class="dt-q">Train:</span><div>Ch.4 → Ch.5 (training tricks) → Ch.6/7/8 (three flagship architectures).</div></div>
+<div class="dt-node"><span class="dt-q">Generate:</span><div>Ch.9 / Ch.10 (AE/VAE/GAN/Diffusion — sets up Part III).</div></div>
+<div class="dt-node"><span class="dt-q">Apply:</span><div>Pick Ch.11 (genomics), Ch.12 (protein), Ch.13 (single-cell), Ch.14 (drugs).</div></div>
+</div></div>
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">建議先讀完 Part I（Ch.1–8），有了反向傳播與三大架構基礎，再深入應用會更容易。</div><div data-lang="en">Finish Part I (Ch.1–8) first — once you understand backprop and the three flagship architectures, applications are much easier to follow.</div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="1"><p data-lang="zh">深度學習與傳統 ML 最關鍵的差別在於？</p><p data-lang="en">The most critical difference between DL and classical ML is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. DL 永遠比傳統 ML 準確</span><span data-lang="en">A. DL is always more accurate</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. DL 自動學習表示，免去特徵工程</span><span data-lang="en">B. DL learns representations automatically, replacing feature engineering</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. DL 不需訓練資料</span><span data-lang="en">C. DL needs no training data</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. DL 只能處理影像</span><span data-lang="en">D. DL only handles images</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">下列何者「不是」深度學習的核心要素？</p><p data-lang="en">Which is NOT a core element of deep learning?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 多層非線性轉換</span><span data-lang="en">A. Multi-layer nonlinear transforms</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 可微分計算圖</span><span data-lang="en">B. Differentiable computational graph</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 人工手刻特徵</span><span data-lang="en">C. Handcrafted features</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 梯度下降優化</span><span data-lang="en">D. Gradient-based optimization</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="index.html"><span class="nav-dir" data-zh="← 回首頁" data-en="← Home">← 回首頁</span><span class="nav-title" data-zh="教程總覽" data-en="Tutorial Hub">教程總覽</span></a><a href="neural-networks.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.2 神經網路基礎" data-en="Ch.2 Neural Networks">Ch.2 神經網路基礎</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+
+// Scaling chart
+const xs=[];for(let i=2;i<=9;i+=0.5)xs.push(i);
+const mlPerf=xs.map(x=>0.55+0.18*(1-Math.exp(-(x-2)/2)));
+const dlPerf=xs.map(x=>Math.max(0.35,0.35+0.55*(1-Math.exp(-(x-3.5)/2.5))));
+const scaleChart=new Chart(document.getElementById('scaleChart'),{type:'line',data:{labels:xs.map(x=>'10^'+x),datasets:[{label:'Classical ML',data:mlPerf,borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.3,fill:false},{label:'Deep Learning',data:dlPerf,borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.3,fill:false}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'N samples (log scale)'}},y:{min:0.3,max:1,title:{display:true,text:'Accuracy'}}}}});
+function upScale(){const n=+document.getElementById('sliderN').value;document.getElementById('valN').textContent=n;const idx=xs.findIndex(x=>x>=n);const ml=mlPerf[idx],dl=dlPerf[idx];const L=I18n.get();const winner=dl>ml?(L==='zh'?'DL 領先 +':'DL ahead +'):(L==='zh'?'傳統 ML 領先 +':'Classical ML ahead +');document.getElementById('dataDesc').innerHTML=(L==='zh'?'資料量 ~10^'+n+'：':'N≈10^'+n+': ')+'<strong>ML='+(ml*100).toFixed(1)+'%, DL='+(dl*100).toFixed(1)+'%</strong> &nbsp;'+winner+Math.abs(dl-ml).toFixed(3);}
+document.getElementById('sliderN').addEventListener('input',upScale);document.addEventListener('langchange',upScale);upScale();
+
+// Quiz
+window._QF={zh:{q1_y:'正確！DL 透過多層非線性轉換自動學習特徵。',q1_n:'答案是 B。自動表示學習是 DL 最關鍵的優勢。',q2_y:'正確！DL 的目標就是取代手刻特徵。',q2_n:'答案是 C。手刻特徵是「傳統 ML」的標記。'},en:{q1_y:'Correct! DL learns features via multi-layer nonlinear transforms.',q1_n:'Answer: B. Automatic representation learning is the hallmark of DL.',q2_y:'Correct! DL is designed to replace handcrafted features.',q2_n:'Answer: C. Handcrafted features belong to classical ML.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

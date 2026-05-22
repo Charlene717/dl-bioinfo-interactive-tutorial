@@ -1,0 +1,158 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Neural Networks — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html" class=active>NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 2 / 14</div><h1 data-zh="神經網路基礎" data-en="Neural Network Foundations">神經網路基礎</h1><p class="subtitle" data-lang="zh">從感知器到多層感知器（MLP）——理解前向傳播與通用近似定理。</p><p class="subtitle" data-lang="en">From the perceptron to the MLP — forward propagation and the universal approximation theorem.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="核心概念" data-en="CONCEPT">核心概念</div><h2 data-zh="人工神經元" data-en="Artificial Neuron">人工神經元</h2>
+<div data-lang="zh"><p>單個神經元接收輸入向量 <span class="eq-inline">x ∈ ℝⁿ</span>，計算線性組合再經過<strong>激活函數</strong>。這是整個 DL 的基本單元。</p></div>
+<div data-lang="en"><p>A single neuron takes input <span class="eq-inline">x ∈ ℝⁿ</span>, computes a linear combination, then applies a nonlinear <strong>activation</strong>. This is the atom of deep learning.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 2.1 · Neuron output</span>
+<div style="font-size:1.1rem;text-align:center;padding:8px 0;">
+y = σ( <strong>w</strong>ᵀ <strong>x</strong> + b ) = σ( Σᵢ wᵢ xᵢ + b )
+</div>
+<div class="math-note" data-lang="zh"><strong>w</strong> 為權重向量，<strong>b</strong> 為偏置，σ 為激活函數。若 σ=sign 即為 Rosenblatt 1958 年提出的感知器；若 σ=ReLU/sigmoid/tanh，則為現代神經元。</div>
+<div class="math-note" data-lang="en"><strong>w</strong> are weights, <strong>b</strong> is bias, σ is the activation. With σ=sign you get Rosenblatt's 1958 perceptron; with σ=ReLU/sigmoid/tanh you get a modern neuron.</div>
+</div>
+
+<h3 data-zh="常見激活函數" data-en="Common Activations">常見激活函數</h3>
+<table class="comp-table">
+<thead><tr><th>Name</th><th>Formula</th><th data-zh="特性" data-en="Property">特性</th></tr></thead>
+<tbody>
+<tr><td>Sigmoid</td><td>σ(x)=1/(1+e⁻ˣ)</td><td data-zh="輸出 0–1，易飽和導致梯度消失" data-en="Output 0–1, saturates → vanishing gradient">易飽和</td></tr>
+<tr><td>tanh</td><td>(eˣ−e⁻ˣ)/(eˣ+e⁻ˣ)</td><td data-zh="零中心，但仍會飽和" data-en="Zero-centered but still saturates">零中心</td></tr>
+<tr><td>ReLU</td><td>max(0, x)</td><td data-zh="計算快，不飽和但有 dying ReLU" data-en="Fast, no upper saturation but dying ReLU">主流選擇</td></tr>
+<tr><td>LeakyReLU</td><td>max(αx, x), α=0.01</td><td data-zh="解決 dying ReLU" data-en="Mitigates dying ReLU">改進版</td></tr>
+<tr><td>GELU</td><td>x·Φ(x)</td><td data-zh="Transformer/BERT 採用，平滑近似 ReLU" data-en="Used in Transformer/BERT, smooth ReLU">Smooth</td></tr>
+<tr><td>Swish/SiLU</td><td>x·σ(x)</td><td data-zh="EfficientNet、AlphaFold 採用" data-en="Used in EfficientNet, AlphaFold">Self-gated</td></tr>
+<tr><td>Softmax</td><td>eˣⁱ/Σⱼeˣʲ</td><td data-zh="多類分類輸出層" data-en="Multi-class classification output">分類用</td></tr>
+</tbody></table>
+</section>
+
+<section class="section"><div class="section-label" data-zh="架構" data-en="ARCHITECTURE">架構</div><h2 data-zh="MLP：多層感知器" data-en="MLP: Multi-Layer Perceptron">MLP：多層感知器</h2>
+<div data-lang="zh"><p>把神經元組成層（layer），多層堆疊就是 MLP（也叫 fully connected network、dense network）。前向傳播是一連串「線性 → 非線性」的合成。</p></div>
+<div data-lang="en"><p>Stacking neurons into layers gives an MLP (a.k.a. fully connected / dense network). Forward propagation is a chain of "linear → nonlinear" compositions.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 2.2 · Forward pass (layer l)</span>
+<div style="font-size:1.1rem;text-align:center;padding:8px 0;">
+<strong>z</strong>⁽ˡ⁾ = <strong>W</strong>⁽ˡ⁾ <strong>a</strong>⁽ˡ⁻¹⁾ + <strong>b</strong>⁽ˡ⁾ &nbsp;&nbsp;,&nbsp;&nbsp; <strong>a</strong>⁽ˡ⁾ = σ⁽ˡ⁾(<strong>z</strong>⁽ˡ⁾)
+</div>
+<div class="math-note" data-lang="zh"><strong>W</strong>⁽ˡ⁾ ∈ ℝ<sup>nₗ×nₗ₋₁</sup> 為權重矩陣，<strong>a</strong>⁽⁰⁾=<strong>x</strong> 為輸入，<strong>a</strong>⁽ᴸ⁾ 為網路輸出。每層作用後維度從 nₗ₋₁ 變到 nₗ。</div>
+<div class="math-note" data-lang="en"><strong>W</strong>⁽ˡ⁾ ∈ ℝ<sup>nₗ×nₗ₋₁</sup> is the weight matrix, <strong>a</strong>⁽⁰⁾=<strong>x</strong> is the input, <strong>a</strong>⁽ᴸ⁾ is the network output. Each layer maps from nₗ₋₁ to nₗ.</div>
+</div>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 700 260" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ar" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker></defs>
+<g font-family="DM Sans" font-size="11" text-anchor="middle">
+<text x="80" y="20" font-weight="700" fill="#1a6b5a">Input x</text>
+<text x="260" y="20" font-weight="700" fill="#1a6b5a">Hidden 1</text>
+<text x="440" y="20" font-weight="700" fill="#1a6b5a">Hidden 2</text>
+<text x="620" y="20" font-weight="700" fill="#1a6b5a">Output ŷ</text>
+<g fill="#fdf3dd" stroke="#d4a03c"><circle cx="80" cy="60" r="14"/><circle cx="80" cy="120" r="14"/><circle cx="80" cy="180" r="14"/><circle cx="80" cy="240" r="14"/></g>
+<g fill="#e6f4f0" stroke="#1a6b5a"><circle cx="260" cy="50" r="14"/><circle cx="260" cy="100" r="14"/><circle cx="260" cy="150" r="14"/><circle cx="260" cy="200" r="14"/><circle cx="260" cy="250" r="14"/></g>
+<g fill="#e6f4f0" stroke="#1a6b5a"><circle cx="440" cy="50" r="14"/><circle cx="440" cy="100" r="14"/><circle cx="440" cy="150" r="14"/><circle cx="440" cy="200" r="14"/><circle cx="440" cy="250" r="14"/></g>
+<g fill="#fde8e5" stroke="#c0392b"><circle cx="620" cy="120" r="14"/><circle cx="620" cy="180" r="14"/></g>
+<g stroke="#ccc" stroke-width="0.6" opacity="0.6">
+<line x1="94" y1="60" x2="246" y2="50"/><line x1="94" y1="60" x2="246" y2="100"/><line x1="94" y1="60" x2="246" y2="150"/><line x1="94" y1="60" x2="246" y2="200"/><line x1="94" y1="60" x2="246" y2="250"/>
+<line x1="94" y1="120" x2="246" y2="50"/><line x1="94" y1="120" x2="246" y2="100"/><line x1="94" y1="120" x2="246" y2="150"/><line x1="94" y1="120" x2="246" y2="200"/><line x1="94" y1="120" x2="246" y2="250"/>
+<line x1="94" y1="180" x2="246" y2="50"/><line x1="94" y1="180" x2="246" y2="100"/><line x1="94" y1="180" x2="246" y2="150"/><line x1="94" y1="180" x2="246" y2="200"/><line x1="94" y1="180" x2="246" y2="250"/>
+<line x1="94" y1="240" x2="246" y2="50"/><line x1="94" y1="240" x2="246" y2="100"/><line x1="94" y1="240" x2="246" y2="150"/><line x1="94" y1="240" x2="246" y2="200"/><line x1="94" y1="240" x2="246" y2="250"/>
+<line x1="274" y1="50" x2="426" y2="50"/><line x1="274" y1="100" x2="426" y2="100"/><line x1="274" y1="150" x2="426" y2="150"/><line x1="274" y1="200" x2="426" y2="200"/><line x1="274" y1="250" x2="426" y2="250"/>
+<line x1="274" y1="50" x2="426" y2="100"/><line x1="274" y1="100" x2="426" y2="150"/><line x1="274" y1="150" x2="426" y2="200"/><line x1="274" y1="200" x2="426" y2="250"/>
+<line x1="274" y1="100" x2="426" y2="50"/><line x1="274" y1="150" x2="426" y2="100"/><line x1="274" y1="200" x2="426" y2="150"/><line x1="274" y1="250" x2="426" y2="200"/>
+<line x1="454" y1="50" x2="606" y2="120"/><line x1="454" y1="100" x2="606" y2="120"/><line x1="454" y1="150" x2="606" y2="120"/><line x1="454" y1="200" x2="606" y2="120"/><line x1="454" y1="250" x2="606" y2="120"/>
+<line x1="454" y1="50" x2="606" y2="180"/><line x1="454" y1="100" x2="606" y2="180"/><line x1="454" y1="150" x2="606" y2="180"/><line x1="454" y1="200" x2="606" y2="180"/><line x1="454" y1="250" x2="606" y2="180"/>
+</g>
+<text x="170" y="255" fill="#888">W⁽¹⁾</text><text x="350" y="255" fill="#888">W⁽²⁾</text><text x="530" y="255" fill="#888">W⁽³⁾</text>
+</g></svg>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="定理" data-en="THEOREM">定理</div><h2 data-zh="通用近似定理" data-en="Universal Approximation Theorem">通用近似定理</h2>
+<div data-lang="zh"><p>Cybenko (1989) 與 Hornik (1991) 證明：<strong>任何 ℝⁿ 上的連續函數都能被「一個包含足夠多神經元的單隱藏層 MLP」以任意精度近似</strong>，只要激活函數是非常數、有界、單調遞增（後續推廣到 ReLU 等）。</p><p>啟示：MLP 「能表示」幾乎任何函數，但「能學到」是另一回事——所以深度與優化器至關重要。</p></div>
+<div data-lang="en"><p>Cybenko (1989) and Hornik (1991) proved: <strong>any continuous function on ℝⁿ can be approximated to arbitrary accuracy by an MLP with one hidden layer containing enough neurons</strong>, provided the activation is non-constant, bounded, monotone increasing (later extended to ReLU).</p><p>Lesson: MLPs <em>can represent</em> almost any function, but <em>learning</em> it is another matter — depth and optimizers matter.</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="激活函數視覺化" data-en="Activation Visualizer">激活函數視覺化</h2>
+<div data-lang="zh"><p>切換不同激活函數，觀察輸出曲線與導數曲線（虛線）。</p></div>
+<div data-lang="en"><p>Toggle activations and inspect output (solid) and derivative (dashed).</p></div>
+<div class="interactive-panel">
+<div class="toggle-row"><button class="toggle-btn active" onclick="setAct(this,'relu')">ReLU</button><button class="toggle-btn" onclick="setAct(this,'sigmoid')">Sigmoid</button><button class="toggle-btn" onclick="setAct(this,'tanh')">tanh</button><button class="toggle-btn" onclick="setAct(this,'leaky')">LeakyReLU</button><button class="toggle-btn" onclick="setAct(this,'gelu')">GELU</button><button class="toggle-btn" onclick="setAct(this,'swish')">Swish</button></div>
+<div id="actDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:320px;"><canvas id="actChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="kw">import</span> torch
+<span class="kw">import</span> torch.nn <span class="kw">as</span> nn
+
+<span class="kw">class</span> <span class="func">MLP</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, in_dim=<span class="num">784</span>, hidden=[<span class="num">256</span>,<span class="num">128</span>], out_dim=<span class="num">10</span>):
+        <span class="func">super</span>().__init__()
+        layers, prev = [], in_dim
+        <span class="kw">for</span> h <span class="kw">in</span> hidden:
+            layers += [nn.<span class="func">Linear</span>(prev, h), nn.<span class="func">ReLU</span>()]
+            prev = h
+        layers += [nn.<span class="func">Linear</span>(prev, out_dim)]
+        self.net = nn.<span class="func">Sequential</span>(*layers)
+    <span class="kw">def</span> <span class="func">forward</span>(self, x): <span class="kw">return</span> self.net(x)
+
+model = <span class="func">MLP</span>()
+y = model(torch.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">784</span>))   <span class="comment"># (B=32, out=10)</span></pre></div>
+<div class="code-tab-content" id="tf1"><pre><span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers, Model
+
+inputs = tf.keras.<span class="func">Input</span>(shape=(<span class="num">784</span>,))
+x = layers.<span class="func">Dense</span>(<span class="num">256</span>, activation=<span class="str">'relu'</span>)(inputs)
+x = layers.<span class="func">Dense</span>(<span class="num">128</span>, activation=<span class="str">'relu'</span>)(x)
+outputs = layers.<span class="func">Dense</span>(<span class="num">10</span>)(x)
+model = <span class="func">Model</span>(inputs, outputs)
+model.<span class="func">summary</span>()</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">激活函數最主要的角色是？</p><p data-lang="en">The main role of an activation function is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 加快矩陣乘法</span><span data-lang="en">A. Speed up matrix multiplication</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 控制輸出範圍到 [0,1]</span><span data-lang="en">B. Squash output to [0,1]</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 引入非線性，否則多層 = 單層</span><span data-lang="en">C. Inject nonlinearity — otherwise multi-layer collapses to one layer</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 取代偏置項 b</span><span data-lang="en">D. Replace the bias term b</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">通用近似定理告訴我們什麼？</p><p data-lang="en">What does the universal approximation theorem tell us?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 深層網路一定優於淺層網路</span><span data-lang="en">A. Deeper is always better than shallower</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 單隱藏層 MLP 能近似任意連續函數（神經元夠多）</span><span data-lang="en">B. A single-hidden-layer MLP can approximate any continuous function (with enough neurons)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. ReLU 是最佳激活函數</span><span data-lang="en">C. ReLU is the optimal activation</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 神經網路收斂到全域最小值</span><span data-lang="en">D. Neural nets converge to global minimum</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="introduction.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.1 導論" data-en="Ch.1 Introduction">Ch.1 導論</span></a><a href="backpropagation.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.3 反向傳播" data-en="Ch.3 Backpropagation">Ch.3 反向傳播</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// Activation chart
+const xs=[];for(let x=-6;x<=6;x+=0.1)xs.push(x);
+const Phi=z=>0.5*(1+ Math.sign(z)*Math.sqrt(1-Math.exp(-2*z*z/Math.PI)));
+const fns={relu:[x=>Math.max(0,x), x=>x>0?1:0,'ReLU: max(0,x)，導數階躍 0/1'],
+sigmoid:[x=>1/(1+Math.exp(-x)), x=>{const s=1/(1+Math.exp(-x));return s*(1-s);},'Sigmoid: 1/(1+e⁻ˣ)，最大導數=0.25 → 易梯度消失'],
+tanh:[x=>Math.tanh(x), x=>1-Math.tanh(x)**2,'tanh: 零中心，導數最大=1'],
+leaky:[x=>x>0?x:0.1*x, x=>x>0?1:0.1,'LeakyReLU: α=0.1，解決 dying ReLU'],
+gelu:[x=>x*Phi(x), x=>Phi(x)+x*(Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)),'GELU: x·Φ(x)，Transformer 主流'],
+swish:[x=>x/(1+Math.exp(-x)), x=>{const s=1/(1+Math.exp(-x));return s+x*s*(1-s);},'Swish/SiLU: x·σ(x)，AlphaFold 採用']};
+const actChart=new Chart(document.getElementById('actChart'),{type:'line',data:{labels:xs.map(x=>x.toFixed(1)),datasets:[{label:'σ(x)',data:xs.map(fns.relu[0]),borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.1,fill:false,pointRadius:0},{label:"σ'(x)",data:xs.map(fns.relu[1]),borderColor:'#d4a03c',borderDash:[6,4],tension:0.1,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{ticks:{maxTicksLimit:13}},y:{min:-2,max:3}}}});
+function setAct(b,k){document.querySelectorAll('.toggle-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');const [f,d,desc]=fns[k];actChart.data.datasets[0].data=xs.map(f);actChart.data.datasets[1].data=xs.map(d);actChart.update('none');document.getElementById('actDesc').textContent=desc;}
+setAct(document.querySelector('.toggle-btn'),'relu');
+
+window._QF={zh:{q1_y:'正確！沒有激活函數，多層線性疊加等於單層。',q1_n:'答案是 C。激活函數提供非線性，是 DL 的關鍵。',q2_y:'正確！但「能表示」不代表「能學到」。',q2_n:'答案是 B。「能表示」≠「能學到」，所以深度與優化仍重要。'},en:{q1_y:'Correct! Without activations, stacking linear layers collapses to one linear layer.',q1_n:'Answer: C. Activations provide nonlinearity — the core idea of DL.',q2_y:'Correct! But "can represent" ≠ "can learn".',q2_n:'Answer: B. Representable ≠ learnable, so depth and optimization still matter.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

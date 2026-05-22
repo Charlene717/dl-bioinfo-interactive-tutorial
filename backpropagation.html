@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Backpropagation — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html" class=active>Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 3 / 14</div><h1 data-zh="反向傳播" data-en="Backpropagation">反向傳播</h1><p class="subtitle" data-lang="zh">鏈式法則 + 動態規劃——用 O(n) 時間算出所有參數的梯度。</p><p class="subtitle" data-lang="en">Chain rule + dynamic programming — compute gradients of all parameters in O(n) time.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="動機" data-en="MOTIVATION">動機</div><h2 data-zh="為什麼需要反向傳播？" data-en="Why Backpropagation?">為什麼需要反向傳播？</h2>
+<div data-lang="zh"><p>要訓練神經網路，需要梯度 ∂L/∂W 來更新權重。一個 ResNet-50 有 2500 萬個參數，若對每個參數做數值微分（forward 兩次計算差分），訓練成本將高得不可行。</p><p>反向傳播（1986, Rumelhart-Hinton-Williams）利用<strong>鏈式法則</strong>，從輸出端反向往輸入端計算梯度，只需「一次 forward + 一次 backward」即可拿到所有參數的梯度，時間複雜度與 forward 相當。</p></div>
+<div data-lang="en"><p>Training requires gradients ∂L/∂W to update weights. ResNet-50 has 25M parameters — numerical differentiation would do two forward passes per parameter, totally infeasible.</p><p>Backpropagation (1986, Rumelhart-Hinton-Williams) applies the <strong>chain rule</strong> to compute gradients from output backward to input. One forward + one backward pass gives gradients for <em>every</em> parameter at cost comparable to a forward pass.</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="數學推導" data-en="DERIVATION">數學推導</h2></div><h2 data-zh="逐步推導：MLP 的反向傳播" data-en="Step-by-step: Backprop in an MLP">逐步推導</h2>
+<div data-lang="zh"><p>定義損失 <span class="eq-inline">L = loss(<strong>a</strong>⁽ᴸ⁾, y)</span>，第 l 層計算 <span class="eq-inline"><strong>z</strong>⁽ˡ⁾ = <strong>W</strong>⁽ˡ⁾<strong>a</strong>⁽ˡ⁻¹⁾ + <strong>b</strong>⁽ˡ⁾</span>，<span class="eq-inline"><strong>a</strong>⁽ˡ⁾ = σ(<strong>z</strong>⁽ˡ⁾)</span>。定義 <span class="eq-inline"><strong>δ</strong>⁽ˡ⁾ ≡ ∂L/∂<strong>z</strong>⁽ˡ⁾</span>，稱為「層 l 的誤差訊號」。</p></div>
+<div data-lang="en"><p>Let loss <span class="eq-inline">L = loss(<strong>a</strong>⁽ᴸ⁾, y)</span> with layer-l computation <span class="eq-inline"><strong>z</strong>⁽ˡ⁾ = <strong>W</strong>⁽ˡ⁾<strong>a</strong>⁽ˡ⁻¹⁾ + <strong>b</strong>⁽ˡ⁾</span>, <span class="eq-inline"><strong>a</strong>⁽ˡ⁾ = σ(<strong>z</strong>⁽ˡ⁾)</span>. Define <span class="eq-inline"><strong>δ</strong>⁽ˡ⁾ ≡ ∂L/∂<strong>z</strong>⁽ˡ⁾</span> as the "error signal" at layer l.</p></div>
+
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh"><strong>輸出層誤差訊號：</strong> 套用鏈式法則 <code>δ⁽ᴸ⁾ = ∇<sub>a</sub>L ⊙ σ'(z⁽ᴸ⁾)</code>。若用 softmax + cross-entropy，可直接化簡為 <code>δ⁽ᴸ⁾ = a⁽ᴸ⁾ − y</code>（極其簡潔的形式）。</div><div class="ds-body" data-lang="en"><strong>Output-layer error:</strong> chain rule gives <code>δ⁽ᴸ⁾ = ∇<sub>a</sub>L ⊙ σ'(z⁽ᴸ⁾)</code>. With softmax + cross-entropy this simplifies neatly to <code>δ⁽ᴸ⁾ = a⁽ᴸ⁾ − y</code>.</div></div>
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh"><strong>誤差反向傳播：</strong> <code>δ⁽ˡ⁾ = ((W⁽ˡ⁺¹⁾)ᵀ δ⁽ˡ⁺¹⁾) ⊙ σ'(z⁽ˡ⁾)</code>。把下一層的誤差用權重「轉置」拉回來，再乘上本層激活函數的導數。</div><div class="ds-body" data-lang="en"><strong>Error propagation:</strong> <code>δ⁽ˡ⁾ = ((W⁽ˡ⁺¹⁾)ᵀ δ⁽ˡ⁺¹⁾) ⊙ σ'(z⁽ˡ⁾)</code>. Pull next-layer error back through the transposed weights, then multiply by local activation derivative.</div></div>
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh"><strong>權重梯度：</strong> <code>∂L/∂W⁽ˡ⁾ = δ⁽ˡ⁾ (a⁽ˡ⁻¹⁾)ᵀ</code>，是<strong>外積</strong>結構 — 與 forward 過程的中間張量 a⁽ˡ⁻¹⁾ 配對。</div><div class="ds-body" data-lang="en"><strong>Weight gradient:</strong> <code>∂L/∂W⁽ˡ⁾ = δ⁽ˡ⁾ (a⁽ˡ⁻¹⁾)ᵀ</code> — an <strong>outer product</strong> pairing with the cached forward activation.</div></div>
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh"><strong>偏置梯度：</strong> <code>∂L/∂b⁽ˡ⁾ = δ⁽ˡ⁾</code>。</div><div class="ds-body" data-lang="en"><strong>Bias gradient:</strong> <code>∂L/∂b⁽ˡ⁾ = δ⁽ˡ⁾</code>.</div></div>
+<div class="derive-step"><div class="ds-num">5</div><div class="ds-body" data-lang="zh"><strong>SGD 更新：</strong> <code>W⁽ˡ⁾ ← W⁽ˡ⁾ − η · ∂L/∂W⁽ˡ⁾</code>，η 為學習率。</div><div class="ds-body" data-lang="en"><strong>SGD update:</strong> <code>W⁽ˡ⁾ ← W⁽ˡ⁾ − η · ∂L/∂W⁽ˡ⁾</code>, η = learning rate.</div></div>
+
+<div class="callout tip"><span class="callout-icon">🧠</span><div data-lang="zh">關鍵直覺：反向傳播 = 動態規劃。每層只需 1 次「轉置矩陣乘 + Hadamard 積」，重用下游算好的 δ。</div><div data-lang="en">Key intuition: backprop = dynamic programming. Each layer reuses the next layer's δ via one transposed matmul + Hadamard product.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="可微分計算圖" data-en="AUTOGRAD">可微分計算圖</div><h2 data-zh="自動微分（autograd）" data-en="Automatic Differentiation">自動微分</h2>
+<div data-lang="zh"><p>現代框架（PyTorch、TensorFlow、JAX）把計算記成<strong>有向無環圖（DAG）</strong>，每個節點記住「forward 函數」與「local gradient」。執行 <code>loss.backward()</code> 時，框架按拓樸序逆向走訪 DAG，自動套用鏈式法則。</p><p>兩種模式：</p><ul style="margin-left:24px"><li><strong>Reverse-mode（反向）</strong>：1 個輸出對多個輸入的偏導，DL 的標配。</li><li><strong>Forward-mode（前向）</strong>：多個輸出對 1 個輸入的偏導，用於小尺寸 Jacobian 計算。</li></ul></div>
+<div data-lang="en"><p>Modern frameworks (PyTorch, TensorFlow, JAX) record a <strong>directed acyclic graph (DAG)</strong> where each node remembers a forward function and its local gradient. <code>loss.backward()</code> traverses the DAG in reverse topological order, applying the chain rule automatically.</p><p>Two flavors:</p><ul style="margin-left:24px"><li><strong>Reverse-mode:</strong> derivative of one output w.r.t. many inputs — the DL default.</li><li><strong>Forward-mode:</strong> derivative of many outputs w.r.t. one input — used for small Jacobians.</li></ul></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2 data-zh="梯度消失與梯度爆炸" data-en="Vanishing & Exploding Gradients">梯度消失與爆炸</h2>
+<div data-lang="zh"><p>深層網路中，δ 沿層數連乘 (W⁽ˡ⁾)ᵀ 與 σ'，導致：</p>
+<ul style="margin-left:24px"><li><strong>梯度消失：</strong>若 ‖W‖ &lt; 1 或 σ'≪1（如 sigmoid 飽和），δ 指數遞減 → 早期層幾乎不更新。</li><li><strong>梯度爆炸：</strong>若 ‖W‖ &gt; 1，δ 指數遞增 → loss 變 NaN。</li></ul>
+<p><strong>解法：</strong> ReLU/GELU 激活、殘差連接（ResNet）、合理初始化（He/Xavier）、Gradient Clipping、BatchNorm/LayerNorm。</p></div>
+<div data-lang="en"><p>In deep networks, δ accumulates products of (W⁽ˡ⁾)ᵀ and σ' across layers, causing:</p>
+<ul style="margin-left:24px"><li><strong>Vanishing:</strong> if ‖W‖ &lt; 1 or σ'≪1 (saturated sigmoid), δ shrinks exponentially → early layers barely update.</li><li><strong>Exploding:</strong> if ‖W‖ &gt; 1, δ blows up → loss becomes NaN.</li></ul>
+<p><strong>Cures:</strong> ReLU/GELU, residual connections (ResNet), proper init (He/Xavier), gradient clipping, BatchNorm/LayerNorm.</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="梯度沿深度衰減" data-en="Gradient Decay with Depth">梯度沿深度衰減</h2>
+<div data-lang="zh"><p>調整層數與激活函數，看每一層的梯度範數 (log scale)。</p></div>
+<div data-lang="en"><p>Adjust depth and activation to see per-layer gradient norm (log scale).</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>Depth L <span id="valL">10</span></label><input type="range" id="sliderL" min="3" max="40" value="10" step="1"></div>
+<div class="toggle-row"><button class="toggle-btn active" onclick="setSig(this,'sigmoid')">Sigmoid</button><button class="toggle-btn" onclick="setSig(this,'tanh')">tanh</button><button class="toggle-btn" onclick="setSig(this,'relu')">ReLU</button><button class="toggle-btn" onclick="setSig(this,'relu-res')">ReLU + Residual</button></div>
+<div id="gradDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:300px;"><canvas id="gradChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch autograd</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow GradientTape</button><button class="code-tab-btn" onclick="switchTab(this,'np1')">NumPy (manual)</button></div>
+<div class="code-tab-content active" id="pt1"><pre>x = torch.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">784</span>); y = torch.<span class="func">randint</span>(<span class="num">10</span>, (<span class="num">32</span>,))
+logits = model(x)
+loss = nn.functional.<span class="func">cross_entropy</span>(logits, y)
+loss.<span class="func">backward</span>()                       <span class="comment"># autograd 反向走訪整張圖</span>
+<span class="kw">for</span> p <span class="kw">in</span> model.<span class="func">parameters</span>():
+    p.data -= <span class="num">1e-3</span> * p.grad           <span class="comment"># 手動 SGD</span>
+    p.grad.<span class="func">zero_</span>()</pre></div>
+<div class="code-tab-content" id="tf1"><pre>x = tf.<span class="func">random</span>.normal((<span class="num">32</span>, <span class="num">784</span>))
+y = tf.<span class="func">random</span>.uniform((<span class="num">32</span>,), maxval=<span class="num">10</span>, dtype=tf.int32)
+<span class="kw">with</span> tf.<span class="func">GradientTape</span>() <span class="kw">as</span> tape:
+    logits = model(x)
+    loss = tf.keras.losses.<span class="func">sparse_categorical_crossentropy</span>(y, logits, from_logits=<span class="kw">True</span>)
+grads = tape.<span class="func">gradient</span>(loss, model.trainable_variables)
+optimizer.<span class="func">apply_gradients</span>(<span class="func">zip</span>(grads, model.trainable_variables))</pre></div>
+<div class="code-tab-content" id="np1"><pre><span class="comment"># 2-layer MLP 反向傳播（純 NumPy）</span>
+z1 = x @ W1 + b1;  a1 = np.<span class="func">maximum</span>(<span class="num">0</span>, z1)        <span class="comment"># forward</span>
+z2 = a1 @ W2 + b2; p = <span class="func">softmax</span>(z2)
+loss = -np.<span class="func">log</span>(p[range(B), y]).<span class="func">mean</span>()
+<span class="comment"># backward</span>
+dz2 = (p - <span class="func">one_hot</span>(y)) / B                       <span class="comment"># ∂L/∂z2 = a−y</span>
+dW2 = a1.T @ dz2;  db2 = dz2.<span class="func">sum</span>(<span class="num">0</span>)
+da1 = dz2 @ W2.T
+dz1 = da1 * (z1 &gt; <span class="num">0</span>)                            <span class="comment"># ReLU 導數</span>
+dW1 = x.T @ dz1;   db1 = dz1.<span class="func">sum</span>(<span class="num">0</span>)</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">反向傳播相較數值微分的優勢是？</p><p data-lang="en">Backprop's advantage over numerical differentiation is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 永遠更準確</span><span data-lang="en">A. Always more accurate</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 不需要鏈式法則</span><span data-lang="en">B. Needs no chain rule</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 一次 forward+backward 就能拿到所有參數梯度</span><span data-lang="en">C. One forward+backward yields all parameter gradients</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 不需要訓練資料</span><span data-lang="en">D. Doesn't need training data</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">下列何者「不能」緩解梯度消失？</p><p data-lang="en">Which does NOT help mitigate vanishing gradients?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 殘差連接 (ResNet)</span><span data-lang="en">A. Residual connections (ResNet)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 使用 sigmoid 取代 ReLU</span><span data-lang="en">B. Replace ReLU with sigmoid</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. He 初始化</span><span data-lang="en">C. He initialization</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. BatchNorm</span><span data-lang="en">D. BatchNorm</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="neural-networks.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.2 神經網路基礎" data-en="Ch.2 Neural Networks">Ch.2 神經網路基礎</span></a><a href="optimization.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.4 優化器" data-en="Ch.4 Optimization">Ch.4 優化器</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// Gradient chart
+let curSig='sigmoid';
+function simGrad(L,sig){const arr=[];let g=1;for(let i=0;i<L;i++){let mul;if(sig==='sigmoid')mul=0.25*0.85;else if(sig==='tanh')mul=0.55;else if(sig==='relu')mul=0.95;else if(sig==='relu-res')mul=0.99;g*=mul;arr.push(g);}return arr;}
+const gradChart=new Chart(document.getElementById('gradChart'),{type:'line',data:{labels:[],datasets:[{label:'||δ⁽ˡ⁾|| (log)',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',tension:0.2,fill:true,pointRadius:2}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'Layer (1 = output)'}},y:{type:'logarithmic',title:{display:true,text:'gradient norm'},min:1e-8,max:5}}}});
+function upGrad(){const L=+document.getElementById('sliderL').value;document.getElementById('valL').textContent=L;const g=simGrad(L,curSig);gradChart.data.labels=g.map((_,i)=>i+1);gradChart.data.datasets[0].data=g;gradChart.update('none');const last=g[g.length-1];const lang=I18n.get();const status=last<1e-4?(lang==='zh'?'⚠️ 梯度幾乎消失':'⚠️ Gradient vanished'):last>2?(lang==='zh'?'⚠️ 梯度爆炸':'⚠️ Gradient exploded'):(lang==='zh'?'✓ 穩定':'✓ Stable');document.getElementById('gradDesc').innerHTML='Activation: <strong>'+curSig+'</strong> · '+(lang==='zh'?'第 L 層梯度':'Layer L gradient')+'='+last.toExponential(2)+' · '+status;}
+function setSig(b,k){document.querySelectorAll('.toggle-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');curSig=k;upGrad();}
+document.getElementById('sliderL').addEventListener('input',upGrad);document.addEventListener('langchange',upGrad);upGrad();
+
+window._QF={zh:{q1_y:'正確！這正是反向傳播的精髓。',q1_n:'答案是 C。反向傳播以 O(forward) 複雜度算出全部梯度。',q2_y:'正確！sigmoid 飽和時導數最大 0.25，加重梯度消失。',q2_n:'答案是 B。sigmoid 飽和反而加劇梯度消失，應改用 ReLU/GELU。'},en:{q1_y:'Correct — this is the essence of backprop.',q1_n:'Answer: C. Backprop computes all gradients at forward-pass cost.',q2_y:'Correct! Sigmoid saturates (max deriv 0.25), worsening vanishing.',q2_n:'Answer: B. Sigmoid worsens vanishing — use ReLU/GELU instead.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

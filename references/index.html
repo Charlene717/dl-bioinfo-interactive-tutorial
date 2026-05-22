@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Deep Learning × Bioinformatics 參考資料 · References</title>
+<meta name="description" content="DL × Bioinformatics Interactive Tutorial 各章節之學術論文、官方文件、Best Practices 與重要資料集來源整理。">
+<link rel="stylesheet" href="../styles.css">
+<style>
+.ref-list{list-style:none;padding:0;margin:14px 0 0}
+.ref-list li{padding:14px 16px;background:var(--c-surface-alt);border:1px solid var(--c-border-light);border-radius:var(--radius);margin-bottom:10px;font-size:.92rem;line-height:1.65}
+.ref-list li:hover{background:var(--c-surface);border-color:var(--c-border)}
+.ref-tag{display:inline-block;font-family:var(--font-mono);font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:6px;margin-right:8px;letter-spacing:.5px}
+.ref-tag.paper{background:var(--c-accent-light);color:var(--c-accent-dark)}
+.ref-tag.doc{background:#e3f2fd;color:#1565c0}
+.ref-tag.bench{background:#fff3e0;color:#e65100}
+.ref-tag.db{background:#fce4ec;color:#ad1457}
+.ref-tag.book{background:#f3e5f5;color:#6a1b9a}
+.ref-tag.bestp{background:var(--c-highlight-light);color:#a06a00;border:1px solid var(--c-highlight)}
+.ref-tag.code{background:#e0f2f1;color:#00695c}
+.ref-author{color:var(--c-ink);font-weight:600}
+.ref-title{color:var(--c-ink);font-weight:500}
+.ref-meta{color:var(--c-ink-muted);font-size:.85rem;margin-top:4px;display:block}
+.ref-list a{color:var(--c-accent);text-decoration:none;border-bottom:1px dotted var(--c-accent)}
+.ref-list a:hover{color:var(--c-accent-dark);border-bottom-style:solid}
+.errata{background:#fef3c7;border-left:4px solid #d97706;border-radius:0 var(--radius-lg) var(--radius-lg) 0;padding:18px 22px;margin:18px 0;font-size:.9rem}
+.errata h4{margin:0 0 8px;color:#92400e;font-family:var(--font-display);font-size:1.05rem}
+.errata p{color:#78350f;margin-bottom:8px}
+.errata p:last-child{margin-bottom:0}
+.toc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:18px 0}
+.toc-grid a{padding:10px 14px;background:var(--c-surface);border:1px solid var(--c-border-light);border-radius:var(--radius);text-decoration:none;color:var(--c-ink);font-size:.88rem;transition:var(--transition);display:flex;align-items:center;gap:8px}
+.toc-grid a:hover{border-color:var(--c-accent);background:var(--c-accent-light);color:var(--c-accent-dark)}
+.toc-grid a .step-tag{font-family:var(--font-mono);font-size:.72rem;color:var(--c-accent);font-weight:600}
+.section-anchor{scroll-margin-top:80px}
+</style>
+</head>
+<body>
+
+<nav class="top-nav">
+<div class="top-nav-inner">
+  <a href="../index.html" class="top-nav-brand"><span>🧠</span> DL × Bioinfo 教學</a>
+  <ul class="top-nav-links">
+    <li><a href="../introduction.html">Intro</a></li>
+    <li><a href="../neural-networks.html">NN</a></li>
+    <li><a href="../backpropagation.html">Backprop</a></li>
+    <li><a href="../optimization.html">Optim.</a></li>
+    <li><a href="../regularization.html">Regular.</a></li>
+    <li><a href="../cnn.html">CNN</a></li>
+    <li><a href="../rnn-lstm.html">RNN</a></li>
+    <li><a href="../transformer.html">Transformer</a></li>
+    <li><a href="../autoencoder-vae.html">VAE</a></li>
+    <li><a href="../gan-diffusion.html">GAN/Diff.</a></li>
+    <li><a href="../genomic-sequences.html">Genomic</a></li>
+    <li><a href="../protein-models.html">Protein</a></li>
+    <li><a href="../single-cell-dl.html">scDL</a></li>
+    <li><a href="../drug-discovery.html">Drug</a></li>
+    <li><a href="index.html" class="active" style="font-weight:700" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul>
+</div>
+</nav>
+
+<header class="page-hero">
+<div class="step-badge" data-zh="參考資料 · REFERENCES" data-en="REFERENCES">REFERENCES</div>
+<h1 data-zh="學術論文、官方文件與資料庫" data-en="Deep Learning References Index">Deep Learning References Index</h1>
+<p class="subtitle" data-lang="zh">為 Deep Learning × Bioinformatics Interactive Tutorial 14 個章節提供原始論文、官方文件、Best Practices 綜述、開源實作與基準資料集的完整佐證。</p>
+<p class="subtitle" data-lang="en">References, citations, and sources for the Deep Learning Interactive Tutorial — papers, official documents, and benchmarks with DOI / URL links.</p>
+</header>
+
+<main class="content-wrap">
+
+<!-- Overview -->
+<section class="section">
+<div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div>
+<h2 data-zh="如何使用這份資料？" data-en="How to use this page">如何使用這份資料？</h2>
+<p data-lang="zh">本頁針對教程提到的每個模型、演算法與生物學應用整理學術出處。引用標籤含義：</p>
+<p data-lang="en">For every model, algorithm, and biological application covered in the tutorial, this page collects authoritative sources. Citation tag meanings:</p>
+<div class="card-grid cols-3">
+  <div class="card"><div class="card-icon" style="background:var(--c-accent-light)">📄</div><h4>Paper</h4><p data-lang="zh">原始論文 · 含 DOI / arXiv ID</p><p data-lang="en">Original papers with DOI / arXiv ID</p></div>
+  <div class="card"><div class="card-icon" style="background:#e3f2fd">📘</div><h4>Doc</h4><p data-lang="zh">官方文件、教學、API reference</p><p data-lang="en">Official documentation, tutorials, API references</p></div>
+  <div class="card"><div class="card-icon" style="background:var(--c-highlight-light)">⭐</div><h4>Best Practice</h4><p data-lang="zh">系統性綜述或社群推薦</p><p data-lang="en">Systematic reviews and community recommendations</p></div>
+  <div class="card"><div class="card-icon" style="background:#fff3e0">📊</div><h4>Benchmark</h4><p data-lang="zh">方法評比 / 獨立 benchmarking</p><p data-lang="en">Method comparisons and independent benchmarks</p></div>
+  <div class="card"><div class="card-icon" style="background:#fce4ec">🗄️</div><h4>Database</h4><p data-lang="zh">資料集、預訓練模型庫、結構庫</p><p data-lang="en">Datasets, pretrained model hubs, structure databases</p></div>
+  <div class="card"><div class="card-icon" style="background:#f3e5f5">📚</div><h4>Book</h4><p data-lang="zh">線上免費書籍與課程教材</p><p data-lang="en">Free online books and course materials</p></div>
+</div>
+
+<h3 data-zh="本頁目錄" data-en="Table of contents">本頁目錄</h3>
+<div class="toc-grid">
+  <a href="#bestpractices"><span class="step-tag">★</span><span data-zh="Best Practices 綜述" data-en="Best Practices Reviews">Best Practices 綜述</span></a>
+  <a href="#frameworks"><span class="step-tag">★</span><span data-zh="核心框架與工具" data-en="Core Frameworks & Tools">核心框架與工具</span></a>
+  <a href="#ch1"><span class="step-tag">Ch.1</span><span data-zh="導論與里程碑" data-en="Introduction & Milestones">導論與里程碑</span></a>
+  <a href="#ch2"><span class="step-tag">Ch.2</span><span data-zh="神經網路基礎" data-en="Neural Network Foundations">神經網路基礎</span></a>
+  <a href="#ch3"><span class="step-tag">Ch.3</span><span data-zh="反向傳播" data-en="Backpropagation">反向傳播</span></a>
+  <a href="#ch4"><span class="step-tag">Ch.4</span><span data-zh="優化器" data-en="Optimizers">優化器</span></a>
+  <a href="#ch5"><span class="step-tag">Ch.5</span><span data-zh="正則化" data-en="Regularization">正則化</span></a>
+  <a href="#ch6"><span class="step-tag">Ch.6</span><span>CNN</span></a>
+  <a href="#ch7"><span class="step-tag">Ch.7</span><span>RNN / LSTM</span></a>
+  <a href="#ch8"><span class="step-tag">Ch.8</span><span>Transformer</span></a>
+  <a href="#ch9"><span class="step-tag">Ch.9</span><span>Autoencoder / VAE</span></a>
+  <a href="#ch10"><span class="step-tag">Ch.10</span><span>GAN / Diffusion</span></a>
+  <a href="#ch11"><span class="step-tag">Ch.11</span><span data-zh="基因組序列" data-en="Genomic Sequences">基因組序列</span></a>
+  <a href="#ch12"><span class="step-tag">Ch.12</span><span data-zh="蛋白質模型" data-en="Protein Models">蛋白質模型</span></a>
+  <a href="#ch13"><span class="step-tag">Ch.13</span><span data-zh="單細胞 DL" data-en="Single-cell DL">單細胞 DL</span></a>
+  <a href="#ch14"><span class="step-tag">Ch.14</span><span data-zh="藥物開發" data-en="Drug Discovery">藥物開發</span></a>
+  <a href="#datasets"><span class="step-tag">DB</span><span data-zh="資料集與基準" data-en="Datasets & Benchmarks">資料集與基準</span></a>
+  <a href="#books"><span class="step-tag">📚</span><span data-zh="教科書與課程" data-en="Books & Courses">教科書與課程</span></a>
+  <a href="#errata"><span class="step-tag">!</span><span data-zh="教學註記與細節" data-en="Tutorial Notes & Details">教學註記與細節</span></a>
+</div>
+</section>
+
+<!-- ===================== Best Practices ===================== -->
+<section class="section section-anchor" id="bestpractices">
+<div class="section-label" data-zh="綜論" data-en="REVIEWS">綜論</div>
+<h2 data-zh="⭐ Best Practices 綜述" data-en="⭐ Best Practices Reviews">⭐ Best Practices 綜述</h2>
+<p data-lang="zh">整體 DL × Bioinformatics 領域之權威性綜述與教科書級導論。建議從這幾篇開始建立全景觀。</p>
+<p data-lang="en">Authoritative reviews and textbook-level introductions across the DL × Bioinformatics field. Start here to build a panoramic view.</p>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag bestp">★ BEST</span>
+    <span class="ref-author">Eraslan G, Avsec Ž, Gagneur J, Theis FJ.</span>
+    <span class="ref-title"> Deep learning: new computational modelling techniques for genomics. </span>
+    <em>Nature Reviews Genetics</em> 20, 389–403 (2019).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41576-019-0122-6" target="_blank" rel="noopener">10.1038/s41576-019-0122-6</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41576-019-0122-6" target="_blank" rel="noopener">10.1038/s41576-019-0122-6</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">★ BEST</span>
+    <span class="ref-author">Angermueller C, Pärnamaa T, Parts L, Stegle O.</span>
+    <span class="ref-title"> Deep learning for computational biology. </span>
+    <em>Mol Syst Biol</em> 12:878 (2016).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.15252/msb.20156651" target="_blank" rel="noopener">10.15252/msb.20156651</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.15252/msb.20156651" target="_blank" rel="noopener">10.15252/msb.20156651</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">★ BEST</span>
+    <span class="ref-author">Heumos L, Schaar AC, Lance C, et al.</span>
+    <span class="ref-title"> Best practices for single-cell analysis across modalities. </span>
+    <em>Nat Rev Genet</em> 24, 550–572 (2023). <strong>(含 single-cell DL 章節)</strong>
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41576-023-00586-w" target="_blank" rel="noopener">10.1038/s41576-023-00586-w</a> · 線上書 <a href="https://www.sc-best-practices.org/" target="_blank" rel="noopener">sc-best-practices.org</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41576-023-00586-w" target="_blank" rel="noopener">10.1038/s41576-023-00586-w</a> · Online book <a href="https://www.sc-best-practices.org/" target="_blank" rel="noopener">sc-best-practices.org</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">★ BEST</span>
+    <span class="ref-author">Reichel K, Bongers H, Atz K, et al.</span>
+    <span class="ref-title"> Graph Neural Networks in Modern AI-Aided Drug Discovery. </span>
+    <em>Chemical Reviews</em> (2025).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://pubs.acs.org/doi/10.1021/acs.chemrev.5c00461" target="_blank" rel="noopener">10.1021/acs.chemrev.5c00461</a></span><span data-lang="en">DOI: <a href="https://pubs.acs.org/doi/10.1021/acs.chemrev.5c00461" target="_blank" rel="noopener">10.1021/acs.chemrev.5c00461</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag book">📚 BOOK</span>
+    <span class="ref-author">Goodfellow I, Bengio Y, Courville A.</span>
+    <span class="ref-title"> Deep Learning. </span>
+    MIT Press (2016).
+    <span class="ref-meta"><span data-lang="zh">線上免費書 <a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">deeplearningbook.org</a></span><span data-lang="en">Free online book <a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">deeplearningbook.org</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag book">📚 BOOK</span>
+    <span class="ref-author">Zhang A, Lipton ZC, Li M, Smola AJ.</span>
+    <span class="ref-title"> Dive into Deep Learning (D2L). </span>
+    <span data-lang="zh">線上互動式教材，配 PyTorch / TensorFlow / MXNet / JAX 程式碼。</span><span data-lang="en">Online interactive textbook with PyTorch / TensorFlow / MXNet / JAX code.</span>
+    <span class="ref-meta"><span data-lang="zh"><a href="https://d2l.ai/" target="_blank" rel="noopener">d2l.ai</a></span><span data-lang="en"><a href="https://d2l.ai/" target="_blank" rel="noopener">d2l.ai</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Frameworks ===================== -->
+<section class="section section-anchor" id="frameworks">
+<div class="section-label" data-zh="核心框架" data-en="CORE FRAMEWORKS">核心框架</div>
+<h2 data-zh="🧰 核心框架與生態系" data-en="🧰 Core Frameworks & Ecosystem">🧰 核心框架與生態系</h2>
+<p data-lang="zh">本教程程式碼範例以 PyTorch、TensorFlow / Keras 為主，並於生物應用章節引用 HuggingFace Transformers、PyG、scvi-tools 等領域工具。</p>
+<p data-lang="en">Tutorial code examples primarily use PyTorch and TensorFlow / Keras, with HuggingFace Transformers, PyG, scvi-tools and other domain tools cited in the biology application chapters.</p>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · PyTorch</span>
+    <span class="ref-author">Paszke A, Gross S, Massa F, et al.</span>
+    <span class="ref-title"> PyTorch: An Imperative Style, High-Performance Deep Learning Library. </span>
+    <em>NeurIPS 2019</em>.
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1912.01703" target="_blank" rel="noopener">1912.01703</a> · 官網 <a href="https://pytorch.org/" target="_blank" rel="noopener">pytorch.org</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1912.01703" target="_blank" rel="noopener">1912.01703</a> · Website <a href="https://pytorch.org/" target="_blank" rel="noopener">pytorch.org</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · TensorFlow</span>
+    <span class="ref-author">Abadi M, Barham P, Chen J, et al.</span>
+    <span class="ref-title"> TensorFlow: A System for Large-Scale Machine Learning. </span>
+    <em>OSDI 2016</em>.
+    <span class="ref-meta"><span data-lang="zh">官網 <a href="https://www.tensorflow.org/" target="_blank" rel="noopener">tensorflow.org</a> · Keras <a href="https://keras.io" target="_blank" rel="noopener">keras.io</a></span><span data-lang="en">Website <a href="https://www.tensorflow.org/" target="_blank" rel="noopener">tensorflow.org</a> · Keras <a href="https://keras.io" target="_blank" rel="noopener">keras.io</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag doc">DOC · JAX</span>
+    <span class="ref-title"><span data-lang="zh">JAX · Google Brain，提供 NumPy + autograd + XLA，AlphaFold / ESM / DeepMind 內部主流框架。</span><span data-lang="en">JAX · Google Brain. Provides NumPy + autograd + XLA; the in-house framework behind AlphaFold / ESM / DeepMind.</span></span>
+    <span class="ref-meta"><span data-lang="zh"><a href="https://jax.readthedocs.io/" target="_blank" rel="noopener">jax.readthedocs.io</a></span><span data-lang="en"><a href="https://jax.readthedocs.io/" target="_blank" rel="noopener">jax.readthedocs.io</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · HuggingFace Transformers</span>
+    <span class="ref-author">Wolf T, Debut L, Sanh V, et al.</span>
+    <span class="ref-title"> Transformers: State-of-the-Art Natural Language Processing. </span>
+    <em>EMNLP Demo</em> (2020).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1910.03771" target="_blank" rel="noopener">1910.03771</a> · 官網 <a href="https://huggingface.co/" target="_blank" rel="noopener">huggingface.co</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1910.03771" target="_blank" rel="noopener">1910.03771</a> · Website <a href="https://huggingface.co/" target="_blank" rel="noopener">huggingface.co</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · PyTorch Geometric</span>
+    <span class="ref-author">Fey M, Lenssen JE.</span>
+    <span class="ref-title"> Fast Graph Representation Learning with PyTorch Geometric. </span>
+    <em>ICLR Workshop</em> (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1903.02428" target="_blank" rel="noopener">1903.02428</a> · 官網 <a href="https://www.pyg.org/" target="_blank" rel="noopener">pyg.org</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1903.02428" target="_blank" rel="noopener">1903.02428</a> · Website <a href="https://www.pyg.org/" target="_blank" rel="noopener">pyg.org</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · DGL</span>
+    <span class="ref-author">Wang M, Yu L, Zheng D, et al.</span>
+    <span class="ref-title"> Deep Graph Library: A Graph-Centric, Highly-Performant Package for Graph Neural Networks. </span>
+    arXiv (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1909.01315" target="_blank" rel="noopener">1909.01315</a> · 官網 <a href="https://www.dgl.ai/" target="_blank" rel="noopener">dgl.ai</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1909.01315" target="_blank" rel="noopener">1909.01315</a> · Website <a href="https://www.dgl.ai/" target="_blank" rel="noopener">dgl.ai</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.1 Introduction ===================== -->
+<section class="section section-anchor" id="ch1">
+<div class="section-label">Chapter 1</div>
+<h2 data-zh="🚀 導論與里程碑論文" data-en="🚀 Introduction & Milestone Papers">🚀 導論與里程碑論文</h2>
+<p data-lang="zh">奠基性與里程碑論文，標誌 DL 從學界突破到生命科學應用的關鍵時刻。</p>
+<p data-lang="en">Foundational and milestone papers marking DL's pivotal moments from academic breakthrough to life-science applications.</p>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · 1986 Backprop</span>
+    <span class="ref-author">Rumelhart DE, Hinton GE, Williams RJ.</span>
+    <span class="ref-title"> Learning representations by back-propagating errors. </span>
+    <em>Nature</em> 323, 533–536 (1986).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/323533a0" target="_blank" rel="noopener">10.1038/323533a0</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/323533a0" target="_blank" rel="noopener">10.1038/323533a0</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · 2012 AlexNet</span>
+    <span class="ref-author">Krizhevsky A, Sutskever I, Hinton GE.</span>
+    <span class="ref-title"> ImageNet Classification with Deep Convolutional Neural Networks. </span>
+    <em>NeurIPS</em> 25 (2012). <strong>(引爆 DL 革命)</strong>
+    <span class="ref-meta"><span data-lang="zh"><a href="https://papers.nips.cc/paper/4824-imagenet-classification-with-deep-convolutional-neural-networks" target="_blank" rel="noopener">NeurIPS proceedings</a></span><span data-lang="en"><a href="https://papers.nips.cc/paper/4824-imagenet-classification-with-deep-convolutional-neural-networks" target="_blank" rel="noopener">NeurIPS proceedings</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Deep Learning Nature Review</span>
+    <span class="ref-author">LeCun Y, Bengio Y, Hinton G.</span>
+    <span class="ref-title"> Deep Learning. </span>
+    <em>Nature</em> 521, 436–444 (2015).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/nature14539" target="_blank" rel="noopener">10.1038/nature14539</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/nature14539" target="_blank" rel="noopener">10.1038/nature14539</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Scaling Laws</span>
+    <span class="ref-author">Kaplan J, McCandlish S, Henighan T, et al.</span>
+    <span class="ref-title"> Scaling Laws for Neural Language Models. </span>
+    arXiv (2020).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">2001.08361</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2001.08361" target="_blank" rel="noopener">2001.08361</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Bitter Lesson</span>
+    <span class="ref-author">Sutton RS.</span>
+    <span class="ref-title"> The Bitter Lesson. </span>
+    Blog essay (2019). <strong>(規模與計算才是長期勝者)</strong>
+    <span class="ref-meta"><span data-lang="zh"><a href="http://www.incompleteideas.net/IncIdeas/BitterLesson.html" target="_blank" rel="noopener">incompleteideas.net</a></span><span data-lang="en"><a href="http://www.incompleteideas.net/IncIdeas/BitterLesson.html" target="_blank" rel="noopener">incompleteideas.net</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.2 Neural Networks ===================== -->
+<section class="section section-anchor" id="ch2">
+<div class="section-label">Chapter 2</div>
+<h2 data-zh="🧩 神經網路基礎" data-en="🧩 Neural Network Foundations">🧩 神經網路基礎</h2>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · 通用近似定理 (sigmoidal)</span>
+    <span class="ref-author">Cybenko G.</span>
+    <span class="ref-title"> Approximation by superpositions of a sigmoidal function. </span>
+    <em>Math Control Signals Syst</em> 2, 303–314 (1989).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1007/BF02551274" target="_blank" rel="noopener">10.1007/BF02551274</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1007/BF02551274" target="_blank" rel="noopener">10.1007/BF02551274</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · 通用近似定理 (general)</span>
+    <span class="ref-author">Hornik K.</span>
+    <span class="ref-title"> Approximation capabilities of multilayer feedforward networks. </span>
+    <em>Neural Networks</em> 4(2), 251–257 (1991).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1016/0893-6080(91)90009-T" target="_blank" rel="noopener">10.1016/0893-6080(91)90009-T</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1016/0893-6080(91)90009-T" target="_blank" rel="noopener">10.1016/0893-6080(91)90009-T</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ReLU</span>
+    <span class="ref-author">Nair V, Hinton GE.</span>
+    <span class="ref-title"> Rectified Linear Units Improve Restricted Boltzmann Machines. </span>
+    <em>ICML</em> (2010).
+    <span class="ref-meta"><span data-lang="zh"><a href="https://www.cs.toronto.edu/~hinton/absps/reluICML.pdf" target="_blank" rel="noopener">PDF</a></span><span data-lang="en"><a href="https://www.cs.toronto.edu/~hinton/absps/reluICML.pdf" target="_blank" rel="noopener">PDF</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · GELU</span>
+    <span class="ref-author">Hendrycks D, Gimpel K.</span>
+    <span class="ref-title"> Gaussian Error Linear Units (GELUs). </span>
+    arXiv (2016).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">1606.08415</a> · BERT / GPT / AlphaFold 採用</span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">1606.08415</a> · Used in BERT / GPT / AlphaFold</span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Swish / SiLU</span>
+    <span class="ref-author">Ramachandran P, Zoph B, Le QV.</span>
+    <span class="ref-title"> Searching for Activation Functions. </span>
+    <em>ICLR Workshop</em> (2018).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1710.05941" target="_blank" rel="noopener">1710.05941</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1710.05941" target="_blank" rel="noopener">1710.05941</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Xavier / Glorot 初始化</span>
+    <span class="ref-author">Glorot X, Bengio Y.</span>
+    <span class="ref-title"> Understanding the difficulty of training deep feedforward neural networks. </span>
+    <em>AISTATS</em> (2010).
+    <span class="ref-meta"><span data-lang="zh"><a href="https://proceedings.mlr.press/v9/glorot10a.html" target="_blank" rel="noopener">PMLR</a></span><span data-lang="en"><a href="https://proceedings.mlr.press/v9/glorot10a.html" target="_blank" rel="noopener">PMLR</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · He 初始化</span>
+    <span class="ref-author">He K, Zhang X, Ren S, Sun J.</span>
+    <span class="ref-title"> Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification. </span>
+    <em>ICCV</em> (2015).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1502.01852" target="_blank" rel="noopener">1502.01852</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1502.01852" target="_blank" rel="noopener">1502.01852</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.3 Backpropagation ===================== -->
+<section class="section section-anchor" id="ch3">
+<div class="section-label">Chapter 3</div>
+<h2 data-zh="⛓️ 反向傳播與自動微分" data-en="⛓️ Backpropagation & Autodiff">⛓️ 反向傳播與自動微分</h2>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · Werbos 1974 反向傳播原始</span>
+    <span class="ref-author">Werbos PJ.</span>
+    <span class="ref-title"> Beyond Regression: New Tools for Prediction and Analysis in the Behavioral Sciences. </span>
+    博士論文，Harvard University (1974). <strong>(反向傳播的最早提出，比 Rumelhart 1986 早 12 年)</strong>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Autodiff Survey</span>
+    <span class="ref-author">Baydin AG, Pearlmutter BA, Radul AA, Siskind JM.</span>
+    <span class="ref-title"> Automatic differentiation in machine learning: a survey. </span>
+    <em>JMLR</em> 18:1–43 (2018).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1502.05767" target="_blank" rel="noopener">1502.05767</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1502.05767" target="_blank" rel="noopener">1502.05767</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Vanishing Gradient 提出</span>
+    <span class="ref-author">Hochreiter S.</span>
+    <span class="ref-title"> Untersuchungen zu dynamischen neuronalen Netzen. </span>
+    Diploma thesis, TU Munich (1991). <strong>(梯度消失問題的首次系統分析)</strong>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Gradient Clipping</span>
+    <span class="ref-author">Pascanu R, Mikolov T, Bengio Y.</span>
+    <span class="ref-title"> On the difficulty of training Recurrent Neural Networks. </span>
+    <em>ICML</em> (2013).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1211.5063" target="_blank" rel="noopener">1211.5063</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1211.5063" target="_blank" rel="noopener">1211.5063</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag doc">DOC · PyTorch autograd</span>
+    <span class="ref-title"><span data-lang="zh">PyTorch Autograd 官方教學。</span><span data-lang="en">Official PyTorch Autograd tutorial.</span></span>
+    <span class="ref-meta"><span data-lang="zh"><a href="https://pytorch.org/tutorials/beginner/blitz/autograd_tutorial.html" target="_blank" rel="noopener">pytorch.org / autograd</a></span><span data-lang="en"><a href="https://pytorch.org/tutorials/beginner/blitz/autograd_tutorial.html" target="_blank" rel="noopener">pytorch.org / autograd</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.4 Optimization ===================== -->
+<section class="section section-anchor" id="ch4">
+<div class="section-label">Chapter 4</div>
+<h2 data-zh="🎯 優化器" data-en="🎯 Optimizers">🎯 優化器</h2>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · Momentum (Polyak)</span>
+    <span class="ref-author">Polyak BT.</span>
+    <span class="ref-title"> Some methods of speeding up the convergence of iteration methods. </span>
+    <em>USSR Comp Math Math Phys</em> 4(5):1–17 (1964).
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Nesterov Accelerated Gradient</span>
+    <span class="ref-author">Nesterov YE.</span>
+    <span class="ref-title"> A method for solving the convex programming problem with convergence rate O(1/k²). </span>
+    <em>Dokl Akad Nauk SSSR</em> 269, 543–547 (1983).
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · AdaGrad</span>
+    <span class="ref-author">Duchi J, Hazan E, Singer Y.</span>
+    <span class="ref-title"> Adaptive Subgradient Methods for Online Learning and Stochastic Optimization. </span>
+    <em>JMLR</em> 12, 2121–2159 (2011).
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · RMSProp（講義）</span>
+    <span class="ref-author">Tieleman T, Hinton G.</span>
+    <span class="ref-title"> Lecture 6.5 — RMSProp. </span>
+    Coursera: Neural Networks for Machine Learning (2012).
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Adam</span>
+    <span class="ref-author">Kingma DP, Ba J.</span>
+    <span class="ref-title"> Adam: A Method for Stochastic Optimization. </span>
+    <em>ICLR</em> (2015).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">1412.6980</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">1412.6980</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · AdamW</span>
+    <span class="ref-author">Loshchilov I, Hutter F.</span>
+    <span class="ref-title"> Decoupled Weight Decay Regularization. </span>
+    <em>ICLR</em> (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener">1711.05101</a> · <strong>BERT / Transformer 訓練標配</strong></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1711.05101" target="_blank" rel="noopener">1711.05101</a> · <strong>Standard for BERT / Transformer training</strong></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · SGDR / Cosine</span>
+    <span class="ref-author">Loshchilov I, Hutter F.</span>
+    <span class="ref-title"> SGDR: Stochastic Gradient Descent with Warm Restarts. </span>
+    <em>ICLR</em> (2017).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1608.03983" target="_blank" rel="noopener">1608.03983</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1608.03983" target="_blank" rel="noopener">1608.03983</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · OneCycle / LR Finder</span>
+    <span class="ref-author">Smith LN.</span>
+    <span class="ref-title"> Cyclical Learning Rates for Training Neural Networks. </span>
+    <em>WACV</em> (2017).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1506.01186" target="_blank" rel="noopener">1506.01186</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1506.01186" target="_blank" rel="noopener">1506.01186</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ TIP</span>
+    <span class="ref-author">Ruder S.</span>
+    <span class="ref-title"> An overview of gradient descent optimization algorithms. </span>
+    <span class="ref-meta"><span data-lang="zh">部落格綜述 <a href="https://www.ruder.io/optimizing-gradient-descent/" target="_blank" rel="noopener">ruder.io</a></span><span data-lang="en">Blog review <a href="https://www.ruder.io/optimizing-gradient-descent/" target="_blank" rel="noopener">ruder.io</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.5 Regularization ===================== -->
+<section class="section section-anchor" id="ch5">
+<div class="section-label">Chapter 5</div>
+<h2 data-zh="🛡️ 正則化與訓練技巧" data-en="🛡️ Regularization & Training Tricks">🛡️ 正則化與訓練技巧</h2>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · Dropout</span>
+    <span class="ref-author">Srivastava N, Hinton G, Krizhevsky A, Sutskever I, Salakhutdinov R.</span>
+    <span class="ref-title"> Dropout: A Simple Way to Prevent Neural Networks from Overfitting. </span>
+    <em>JMLR</em> 15, 1929–1958 (2014).
+    <span class="ref-meta"><span data-lang="zh"><a href="https://jmlr.org/papers/v15/srivastava14a.html" target="_blank" rel="noopener">JMLR</a></span><span data-lang="en"><a href="https://jmlr.org/papers/v15/srivastava14a.html" target="_blank" rel="noopener">JMLR</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Batch Normalization</span>
+    <span class="ref-author">Ioffe S, Szegedy C.</span>
+    <span class="ref-title"> Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift. </span>
+    <em>ICML</em> (2015).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1502.03167" target="_blank" rel="noopener">1502.03167</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1502.03167" target="_blank" rel="noopener">1502.03167</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Layer Normalization</span>
+    <span class="ref-author">Ba JL, Kiros JR, Hinton GE.</span>
+    <span class="ref-title"> Layer Normalization. </span>
+    arXiv (2016).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">1607.06450</a> · <strong>RNN / Transformer 採用</strong></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">1607.06450</a> · <strong>Used in RNN / Transformer</strong></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Group / Instance Norm</span>
+    <span class="ref-author">Wu Y, He K.</span>
+    <span class="ref-title"> Group Normalization. </span>
+    <em>ECCV</em> (2018).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1803.08494" target="_blank" rel="noopener">1803.08494</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1803.08494" target="_blank" rel="noopener">1803.08494</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Label Smoothing</span>
+    <span class="ref-author">Szegedy C, Vanhoucke V, Ioffe S, Shlens J, Wojna Z.</span>
+    <span class="ref-title"> Rethinking the Inception Architecture for Computer Vision. </span>
+    <em>CVPR</em> (2016).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1512.00567" target="_blank" rel="noopener">1512.00567</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1512.00567" target="_blank" rel="noopener">1512.00567</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Mixup</span>
+    <span class="ref-author">Zhang H, Cisse M, Dauphin YN, Lopez-Paz D.</span>
+    <span class="ref-title"> mixup: Beyond Empirical Risk Minimization. </span>
+    <em>ICLR</em> (2018).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1710.09412" target="_blank" rel="noopener">1710.09412</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1710.09412" target="_blank" rel="noopener">1710.09412</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · CutMix</span>
+    <span class="ref-author">Yun S, Han D, Oh SJ, et al.</span>
+    <span class="ref-title"> CutMix: Regularization Strategy to Train Strong Classifiers with Localizable Features. </span>
+    <em>ICCV</em> (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1905.04899" target="_blank" rel="noopener">1905.04899</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1905.04899" target="_blank" rel="noopener">1905.04899</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Stochastic Depth</span>
+    <span class="ref-author">Huang G, Sun Y, Liu Z, Sedra D, Weinberger KQ.</span>
+    <span class="ref-title"> Deep Networks with Stochastic Depth. </span>
+    <em>ECCV</em> (2016).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1603.09382" target="_blank" rel="noopener">1603.09382</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1603.09382" target="_blank" rel="noopener">1603.09382</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.6 CNN ===================== -->
+<section class="section section-anchor" id="ch6">
+<div class="section-label">Chapter 6</div>
+<h2 data-zh="🖼️ 卷積神經網路" data-en="🖼️ Convolutional Neural Networks">🖼️ 卷積神經網路</h2>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · LeNet-5</span>
+    <span class="ref-author">LeCun Y, Bottou L, Bengio Y, Haffner P.</span>
+    <span class="ref-title"> Gradient-based learning applied to document recognition. </span>
+    <em>Proc IEEE</em> 86(11), 2278–2324 (1998).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1109/5.726791" target="_blank" rel="noopener">10.1109/5.726791</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1109/5.726791" target="_blank" rel="noopener">10.1109/5.726791</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · AlexNet</span>
+    <span class="ref-author">Krizhevsky A, Sutskever I, Hinton GE.</span>
+    <span class="ref-title"> ImageNet Classification with Deep CNN. </span>
+    <em>NeurIPS</em> (2012).
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · VGG</span>
+    <span class="ref-author">Simonyan K, Zisserman A.</span>
+    <span class="ref-title"> Very Deep Convolutional Networks for Large-Scale Image Recognition. </span>
+    <em>ICLR</em> (2015).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1409.1556" target="_blank" rel="noopener">1409.1556</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1409.1556" target="_blank" rel="noopener">1409.1556</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · GoogLeNet / Inception</span>
+    <span class="ref-author">Szegedy C, Liu W, Jia Y, et al.</span>
+    <span class="ref-title"> Going Deeper with Convolutions. </span>
+    <em>CVPR</em> (2015).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1409.4842" target="_blank" rel="noopener">1409.4842</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1409.4842" target="_blank" rel="noopener">1409.4842</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ResNet</span>
+    <span class="ref-author">He K, Zhang X, Ren S, Sun J.</span>
+    <span class="ref-title"> Deep Residual Learning for Image Recognition. </span>
+    <em>CVPR</em> (2016). <strong>(殘差連接，DL 史上最高引用論文之一)</strong>
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1512.03385" target="_blank" rel="noopener">1512.03385</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1512.03385" target="_blank" rel="noopener">1512.03385</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · DenseNet</span>
+    <span class="ref-author">Huang G, Liu Z, van der Maaten L, Weinberger KQ.</span>
+    <span class="ref-title"> Densely Connected Convolutional Networks. </span>
+    <em>CVPR</em> (2017).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1608.06993" target="_blank" rel="noopener">1608.06993</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1608.06993" target="_blank" rel="noopener">1608.06993</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · EfficientNet</span>
+    <span class="ref-author">Tan M, Le QV.</span>
+    <span class="ref-title"> EfficientNet: Rethinking Model Scaling for Convolutional Neural Networks. </span>
+    <em>ICML</em> (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1905.11946" target="_blank" rel="noopener">1905.11946</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1905.11946" target="_blank" rel="noopener">1905.11946</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ConvNeXt</span>
+    <span class="ref-author">Liu Z, Mao H, Wu CY, et al.</span>
+    <span class="ref-title"> A ConvNet for the 2020s. </span>
+    <em>CVPR</em> (2022).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2201.03545" target="_blank" rel="noopener">2201.03545</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2201.03545" target="_blank" rel="noopener">2201.03545</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Dilated Convolution</span>
+    <span class="ref-author">Yu F, Koltun V.</span>
+    <span class="ref-title"> Multi-Scale Context Aggregation by Dilated Convolutions. </span>
+    <em>ICLR</em> (2016).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1511.07122" target="_blank" rel="noopener">1511.07122</a> · SpliceAI / Basenji 使用</span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1511.07122" target="_blank" rel="noopener">1511.07122</a> · Used by SpliceAI / Basenji</span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ NOTES</span>
+    <span class="ref-title"><span data-lang="zh">Stanford CS231n: Convolutional Neural Networks for Visual Recognition。</span><span data-lang="en">Stanford CS231n: Convolutional Neural Networks for Visual Recognition.</span></span>
+    <span class="ref-meta"><span data-lang="zh"><a href="https://cs231n.github.io/" target="_blank" rel="noopener">cs231n.github.io</a></span><span data-lang="en"><a href="https://cs231n.github.io/" target="_blank" rel="noopener">cs231n.github.io</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.7 RNN / LSTM ===================== -->
+<section class="section section-anchor" id="ch7">
+<div class="section-label">Chapter 7</div>
+<h2 data-zh="🔁 RNN / LSTM / GRU" data-en="🔁 RNN / LSTM / GRU">🔁 RNN / LSTM / GRU</h2>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · LSTM</span>
+    <span class="ref-author">Hochreiter S, Schmidhuber J.</span>
+    <span class="ref-title"> Long Short-Term Memory. </span>
+    <em>Neural Computation</em> 9(8), 1735–1780 (1997).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1162/neco.1997.9.8.1735" target="_blank" rel="noopener">10.1162/neco.1997.9.8.1735</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1162/neco.1997.9.8.1735" target="_blank" rel="noopener">10.1162/neco.1997.9.8.1735</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · GRU</span>
+    <span class="ref-author">Cho K, van Merriënboer B, Gulcehre C, et al.</span>
+    <span class="ref-title"> Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation. </span>
+    <em>EMNLP</em> (2014).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1406.1078" target="_blank" rel="noopener">1406.1078</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1406.1078" target="_blank" rel="noopener">1406.1078</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Seq2Seq</span>
+    <span class="ref-author">Sutskever I, Vinyals O, Le QV.</span>
+    <span class="ref-title"> Sequence to Sequence Learning with Neural Networks. </span>
+    <em>NeurIPS</em> (2014).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1409.3215" target="_blank" rel="noopener">1409.3215</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1409.3215" target="_blank" rel="noopener">1409.3215</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Bidirectional RNN</span>
+    <span class="ref-author">Schuster M, Paliwal KK.</span>
+    <span class="ref-title"> Bidirectional Recurrent Neural Networks. </span>
+    <em>IEEE Trans Signal Process</em> 45(11), 2673–2681 (1997).
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Attention (early)</span>
+    <span class="ref-author">Bahdanau D, Cho K, Bengio Y.</span>
+    <span class="ref-title"> Neural Machine Translation by Jointly Learning to Align and Translate. </span>
+    <em>ICLR</em> (2015).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">1409.0473</a> · <strong>Attention 機制首篇</strong></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1409.0473" target="_blank" rel="noopener">1409.0473</a> · <strong>First Attention paper</strong></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ BLOG</span>
+    <span class="ref-author">Karpathy A.</span>
+    <span class="ref-title"> The Unreasonable Effectiveness of Recurrent Neural Networks. </span>
+    <span class="ref-meta"><span data-lang="zh"><a href="http://karpathy.github.io/2015/05/21/rnn-effectiveness/" target="_blank" rel="noopener">karpathy.github.io</a></span><span data-lang="en"><a href="http://karpathy.github.io/2015/05/21/rnn-effectiveness/" target="_blank" rel="noopener">karpathy.github.io</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ BLOG</span>
+    <span class="ref-author">Olah C.</span>
+    <span class="ref-title"> Understanding LSTM Networks. </span>
+    <span class="ref-meta"><span data-lang="zh"><a href="https://colah.github.io/posts/2015-08-Understanding-LSTMs/" target="_blank" rel="noopener">colah.github.io</a></span><span data-lang="en"><a href="https://colah.github.io/posts/2015-08-Understanding-LSTMs/" target="_blank" rel="noopener">colah.github.io</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.8 Transformer ===================== -->
+<section class="section section-anchor" id="ch8">
+<div class="section-label">Chapter 8</div>
+<h2 data-zh="⚡ Transformer 與注意力" data-en="⚡ Transformer & Attention">⚡ Transformer 與注意力</h2>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · Transformer 原始論文</span>
+    <span class="ref-author">Vaswani A, Shazeer N, Parmar N, et al.</span>
+    <span class="ref-title"> Attention Is All You Need. </span>
+    <em>NeurIPS</em> (2017). <strong>(NLP / 多領域里程碑)</strong>
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">1706.03762</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">1706.03762</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · BERT</span>
+    <span class="ref-author">Devlin J, Chang MW, Lee K, Toutanova K.</span>
+    <span class="ref-title"> BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. </span>
+    <em>NAACL</em> (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">1810.04805</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">1810.04805</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · GPT-3</span>
+    <span class="ref-author">Brown TB, Mann B, Ryder N, et al.</span>
+    <span class="ref-title"> Language Models are Few-Shot Learners. </span>
+    <em>NeurIPS</em> (2020).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">2005.14165</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">2005.14165</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Vision Transformer (ViT)</span>
+    <span class="ref-author">Dosovitskiy A, Beyer L, Kolesnikov A, et al.</span>
+    <span class="ref-title"> An Image is Worth 16×16 Words: Transformers for Image Recognition at Scale. </span>
+    <em>ICLR</em> (2021).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener">2010.11929</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2010.11929" target="_blank" rel="noopener">2010.11929</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · RoPE</span>
+    <span class="ref-author">Su J, Lu Y, Pan S, et al.</span>
+    <span class="ref-title"> RoFormer: Enhanced Transformer with Rotary Position Embedding. </span>
+    arXiv (2021).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">2104.09864</a> · <strong>LLaMA / PaLM 採用</strong></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">2104.09864</a> · <strong>Used by LLaMA / PaLM</strong></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ALiBi</span>
+    <span class="ref-author">Press O, Smith NA, Lewis M.</span>
+    <span class="ref-title"> Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation. </span>
+    <em>ICLR</em> (2022).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2108.12409" target="_blank" rel="noopener">2108.12409</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2108.12409" target="_blank" rel="noopener">2108.12409</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · FlashAttention</span>
+    <span class="ref-author">Dao T, Fu DY, Ermon S, Rudra A, Ré C.</span>
+    <span class="ref-title"> FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness. </span>
+    <em>NeurIPS</em> (2022).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">2205.14135</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">2205.14135</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ BLOG</span>
+    <span class="ref-author">Alammar J.</span>
+    <span class="ref-title"> The Illustrated Transformer. </span>
+    <span class="ref-meta"><span data-lang="zh"><a href="https://jalammar.github.io/illustrated-transformer/" target="_blank" rel="noopener">jalammar.github.io</a></span><span data-lang="en"><a href="https://jalammar.github.io/illustrated-transformer/" target="_blank" rel="noopener">jalammar.github.io</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.9 VAE ===================== -->
+<section class="section section-anchor" id="ch9">
+<div class="section-label">Chapter 9</div>
+<h2 data-zh="🪞 Autoencoder 與 VAE" data-en="🪞 Autoencoder & VAE">🪞 Autoencoder 與 VAE</h2>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · 自編碼器降維 (Hinton 2006)</span>
+    <span class="ref-author">Hinton GE, Salakhutdinov RR.</span>
+    <span class="ref-title"> Reducing the Dimensionality of Data with Neural Networks. </span>
+    <em>Science</em> 313(5786), 504–507 (2006).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1126/science.1127647" target="_blank" rel="noopener">10.1126/science.1127647</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1126/science.1127647" target="_blank" rel="noopener">10.1126/science.1127647</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Denoising Autoencoder</span>
+    <span class="ref-author">Vincent P, Larochelle H, Lajoie I, Bengio Y, Manzagol PA.</span>
+    <span class="ref-title"> Stacked Denoising Autoencoders. </span>
+    <em>JMLR</em> 11, 3371–3408 (2010).
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · VAE</span>
+    <span class="ref-author">Kingma DP, Welling M.</span>
+    <span class="ref-title"> Auto-Encoding Variational Bayes. </span>
+    <em>ICLR</em> (2014).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1312.6114" target="_blank" rel="noopener">1312.6114</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1312.6114" target="_blank" rel="noopener">1312.6114</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Stochastic Backprop in DGM</span>
+    <span class="ref-author">Rezende DJ, Mohamed S, Wierstra D.</span>
+    <span class="ref-title"> Stochastic Backpropagation and Approximate Inference in Deep Generative Models. </span>
+    <em>ICML</em> (2014).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1401.4082" target="_blank" rel="noopener">1401.4082</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1401.4082" target="_blank" rel="noopener">1401.4082</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · β-VAE</span>
+    <span class="ref-author">Higgins I, Matthey L, Pal A, et al.</span>
+    <span class="ref-title"> β-VAE: Learning Basic Visual Concepts with a Constrained Variational Framework. </span>
+    <em>ICLR</em> (2017).
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · VQ-VAE</span>
+    <span class="ref-author">van den Oord A, Vinyals O, Kavukcuoglu K.</span>
+    <span class="ref-title"> Neural Discrete Representation Learning. </span>
+    <em>NeurIPS</em> (2017).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1711.00937" target="_blank" rel="noopener">1711.00937</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1711.00937" target="_blank" rel="noopener">1711.00937</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ TUTORIAL</span>
+    <span class="ref-author">Kingma DP, Welling M.</span>
+    <span class="ref-title"> An Introduction to Variational Autoencoders. </span>
+    <em>Foundations and Trends in ML</em> 12(4), 307–392 (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1906.02691" target="_blank" rel="noopener">1906.02691</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1906.02691" target="_blank" rel="noopener">1906.02691</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.10 GAN / Diffusion ===================== -->
+<section class="section section-anchor" id="ch10">
+<div class="section-label">Chapter 10</div>
+<h2 data-zh="✨ GAN 與 Diffusion" data-en="✨ GAN & Diffusion">✨ GAN 與 Diffusion</h2>
+
+<h3 data-zh="GAN 系列" data-en="GAN family">GAN 系列</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · GAN 原始論文</span>
+    <span class="ref-author">Goodfellow I, Pouget-Abadie J, Mirza M, et al.</span>
+    <span class="ref-title"> Generative Adversarial Nets. </span>
+    <em>NeurIPS</em> (2014).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1406.2661" target="_blank" rel="noopener">1406.2661</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1406.2661" target="_blank" rel="noopener">1406.2661</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · DCGAN</span>
+    <span class="ref-author">Radford A, Metz L, Chintala S.</span>
+    <span class="ref-title"> Unsupervised Representation Learning with Deep Convolutional GANs. </span>
+    <em>ICLR</em> (2016).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1511.06434" target="_blank" rel="noopener">1511.06434</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1511.06434" target="_blank" rel="noopener">1511.06434</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · WGAN</span>
+    <span class="ref-author">Arjovsky M, Chintala S, Bottou L.</span>
+    <span class="ref-title"> Wasserstein GAN. </span>
+    <em>ICML</em> (2017).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1701.07875" target="_blank" rel="noopener">1701.07875</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1701.07875" target="_blank" rel="noopener">1701.07875</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · WGAN-GP</span>
+    <span class="ref-author">Gulrajani I, Ahmed F, Arjovsky M, Dumoulin V, Courville A.</span>
+    <span class="ref-title"> Improved Training of Wasserstein GANs. </span>
+    <em>NeurIPS</em> (2017).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1704.00028" target="_blank" rel="noopener">1704.00028</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1704.00028" target="_blank" rel="noopener">1704.00028</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · StyleGAN2</span>
+    <span class="ref-author">Karras T, Laine S, Aittala M, et al.</span>
+    <span class="ref-title"> Analyzing and Improving the Image Quality of StyleGAN. </span>
+    <em>CVPR</em> (2020).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1912.04958" target="_blank" rel="noopener">1912.04958</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1912.04958" target="_blank" rel="noopener">1912.04958</a></span></span>
+  </li>
+</ul>
+
+<h3 data-zh="Diffusion 系列" data-en="Diffusion family">Diffusion 系列</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · 早期 Diffusion (Sohl-Dickstein)</span>
+    <span class="ref-author">Sohl-Dickstein J, Weiss E, Maheswaranathan N, Ganguli S.</span>
+    <span class="ref-title"> Deep Unsupervised Learning using Nonequilibrium Thermodynamics. </span>
+    <em>ICML</em> (2015).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1503.03585" target="_blank" rel="noopener">1503.03585</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1503.03585" target="_blank" rel="noopener">1503.03585</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · DDPM</span>
+    <span class="ref-author">Ho J, Jain A, Abbeel P.</span>
+    <span class="ref-title"> Denoising Diffusion Probabilistic Models. </span>
+    <em>NeurIPS</em> (2020). <strong>(現代 diffusion 起點)</strong>
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2006.11239" target="_blank" rel="noopener">2006.11239</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2006.11239" target="_blank" rel="noopener">2006.11239</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Score-based</span>
+    <span class="ref-author">Song Y, Ermon S.</span>
+    <span class="ref-title"> Generative Modeling by Estimating Gradients of the Data Distribution. </span>
+    <em>NeurIPS</em> (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1907.05600" target="_blank" rel="noopener">1907.05600</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1907.05600" target="_blank" rel="noopener">1907.05600</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Score-based SDE</span>
+    <span class="ref-author">Song Y, Sohl-Dickstein J, Kingma DP, et al.</span>
+    <span class="ref-title"> Score-Based Generative Modeling through Stochastic Differential Equations. </span>
+    <em>ICLR</em> (2021).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2011.13456" target="_blank" rel="noopener">2011.13456</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2011.13456" target="_blank" rel="noopener">2011.13456</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Classifier-free Guidance</span>
+    <span class="ref-author">Ho J, Salimans T.</span>
+    <span class="ref-title"> Classifier-Free Diffusion Guidance. </span>
+    <em>NeurIPS Workshop</em> (2021).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2207.12598" target="_blank" rel="noopener">2207.12598</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2207.12598" target="_blank" rel="noopener">2207.12598</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Latent Diffusion / Stable Diffusion</span>
+    <span class="ref-author">Rombach R, Blattmann A, Lorenz D, Esser P, Ommer B.</span>
+    <span class="ref-title"> High-Resolution Image Synthesis with Latent Diffusion Models. </span>
+    <em>CVPR</em> (2022).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2112.10752" target="_blank" rel="noopener">2112.10752</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2112.10752" target="_blank" rel="noopener">2112.10752</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · EDM</span>
+    <span class="ref-author">Karras T, Aittala M, Aila T, Laine S.</span>
+    <span class="ref-title"> Elucidating the Design Space of Diffusion-Based Generative Models. </span>
+    <em>NeurIPS</em> (2022).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2206.00364" target="_blank" rel="noopener">2206.00364</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2206.00364" target="_blank" rel="noopener">2206.00364</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ BLOG</span>
+    <span class="ref-author">Weng L.</span>
+    <span class="ref-title"> What are Diffusion Models? </span>
+    Lil'Log (2021–).
+    <span class="ref-meta"><span data-lang="zh"><a href="https://lilianweng.github.io/posts/2021-07-11-diffusion-models/" target="_blank" rel="noopener">lilianweng.github.io</a></span><span data-lang="en"><a href="https://lilianweng.github.io/posts/2021-07-11-diffusion-models/" target="_blank" rel="noopener">lilianweng.github.io</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.11 Genomic Sequences ===================== -->
+<section class="section section-anchor" id="ch11">
+<div class="section-label">Chapter 11</div>
+<h2 data-zh="🧬 基因組序列模型" data-en="🧬 Genomic Sequence Models">🧬 基因組序列模型</h2>
+
+<h3 data-zh="奠基性 CNN 模型" data-en="Foundational CNN models">奠基性 CNN 模型</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · DeepBind</span>
+    <span class="ref-author">Alipanahi B, Delong A, Weirauch MT, Frey BJ.</span>
+    <span class="ref-title"> Predicting the sequence specificities of DNA- and RNA-binding proteins by deep learning. </span>
+    <em>Nat Biotechnol</em> 33, 831–838 (2015). <strong>(第一個用 CNN 預測 TF/RBP 結合的代表作)</strong>
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/nbt.3300" target="_blank" rel="noopener">10.1038/nbt.3300</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/nbt.3300" target="_blank" rel="noopener">10.1038/nbt.3300</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · DeepSEA</span>
+    <span class="ref-author">Zhou J, Troyanskaya OG.</span>
+    <span class="ref-title"> Predicting effects of noncoding variants with deep learning–based sequence model. </span>
+    <em>Nat Methods</em> 12, 931–934 (2015).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/nmeth.3547" target="_blank" rel="noopener">10.1038/nmeth.3547</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/nmeth.3547" target="_blank" rel="noopener">10.1038/nmeth.3547</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Basset / Basenji</span>
+    <span class="ref-author">Kelley DR, Snoek J, Rinn JL.</span>
+    <span class="ref-title"> Basset: Learning the regulatory code of the accessible genome with deep convolutional neural networks. </span>
+    <em>Genome Res</em> 26, 990–999 (2016).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1101/gr.200535.115" target="_blank" rel="noopener">10.1101/gr.200535.115</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1101/gr.200535.115" target="_blank" rel="noopener">10.1101/gr.200535.115</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Basenji</span>
+    <span class="ref-author">Kelley DR, Reshef YA, Bileschi M, et al.</span>
+    <span class="ref-title"> Sequential regulatory activity prediction across chromosomes with convolutional neural networks. </span>
+    <em>Genome Res</em> 28, 739–750 (2018).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1101/gr.227819.117" target="_blank" rel="noopener">10.1101/gr.227819.117</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1101/gr.227819.117" target="_blank" rel="noopener">10.1101/gr.227819.117</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · SpliceAI</span>
+    <span class="ref-author">Jaganathan K, Kyriazopoulou Panagiotopoulou S, McRae JF, et al.</span>
+    <span class="ref-title"> Predicting Splicing from Primary Sequence with Deep Learning. </span>
+    <em>Cell</em> 176(3), 535–548 (2019). <strong>(臨床採用之 cryptic splice 變異預測器)</strong>
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1016/j.cell.2018.12.015" target="_blank" rel="noopener">10.1016/j.cell.2018.12.015</a> · GitHub <a href="https://github.com/Illumina/SpliceAI" target="_blank" rel="noopener">Illumina/SpliceAI</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1016/j.cell.2018.12.015" target="_blank" rel="noopener">10.1016/j.cell.2018.12.015</a> · GitHub <a href="https://github.com/Illumina/SpliceAI" target="_blank" rel="noopener">Illumina/SpliceAI</a></span></span>
+  </li>
+</ul>
+
+<h3 data-zh="Transformer 與基礎模型" data-en="Transformers & Foundation Models">Transformer 與基礎模型</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · Enformer</span>
+    <span class="ref-author">Avsec Ž, Agarwal V, Visentin D, et al.</span>
+    <span class="ref-title"> Effective gene expression prediction from sequence by integrating long-range interactions. </span>
+    <em>Nat Methods</em> 18, 1196–1203 (2021).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41592-021-01252-x" target="_blank" rel="noopener">10.1038/s41592-021-01252-x</a> · GitHub <a href="https://github.com/lucidrains/enformer-pytorch" target="_blank" rel="noopener">enformer-pytorch</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41592-021-01252-x" target="_blank" rel="noopener">10.1038/s41592-021-01252-x</a> · GitHub <a href="https://github.com/lucidrains/enformer-pytorch" target="_blank" rel="noopener">enformer-pytorch</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · DNABERT</span>
+    <span class="ref-author">Ji Y, Zhou Z, Liu H, Davuluri RV.</span>
+    <span class="ref-title"> DNABERT: pre-trained Bidirectional Encoder Representations from Transformers model for DNA-language in genome. </span>
+    <em>Bioinformatics</em> 37(15), 2112–2120 (2021).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1093/bioinformatics/btab083" target="_blank" rel="noopener">10.1093/bioinformatics/btab083</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1093/bioinformatics/btab083" target="_blank" rel="noopener">10.1093/bioinformatics/btab083</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · DNABERT-2</span>
+    <span class="ref-author">Zhou Z, Ji Y, Li W, et al.</span>
+    <span class="ref-title"> DNABERT-2: Efficient Foundation Model and Benchmark For Multi-Species Genomes. </span>
+    <em>ICLR</em> (2024).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2306.15006" target="_blank" rel="noopener">2306.15006</a> · HF <a href="https://huggingface.co/zhihan1996/DNABERT-2-117M" target="_blank" rel="noopener">DNABERT-2-117M</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2306.15006" target="_blank" rel="noopener">2306.15006</a> · HF <a href="https://huggingface.co/zhihan1996/DNABERT-2-117M" target="_blank" rel="noopener">DNABERT-2-117M</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Nucleotide Transformer</span>
+    <span class="ref-author">Dalla-Torre H, Gonzalez L, Mendoza-Revilla J, et al.</span>
+    <span class="ref-title"> Nucleotide Transformer: building and evaluating robust foundation models for human genomics. </span>
+    <em>Nat Methods</em> (2024).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41592-024-02523-z" target="_blank" rel="noopener">10.1038/s41592-024-02523-z</a> · GitHub <a href="https://github.com/instadeepai/nucleotide-transformer" target="_blank" rel="noopener">instadeepai/nucleotide-transformer</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41592-024-02523-z" target="_blank" rel="noopener">10.1038/s41592-024-02523-z</a> · GitHub <a href="https://github.com/instadeepai/nucleotide-transformer" target="_blank" rel="noopener">instadeepai/nucleotide-transformer</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · HyenaDNA</span>
+    <span class="ref-author">Nguyen E, Poli M, Faizi M, et al.</span>
+    <span class="ref-title"> HyenaDNA: Long-Range Genomic Sequence Modeling at Single Nucleotide Resolution. </span>
+    <em>NeurIPS</em> (2023).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2306.15794" target="_blank" rel="noopener">2306.15794</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2306.15794" target="_blank" rel="noopener">2306.15794</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Caduceus (RC-equivariant)</span>
+    <span class="ref-author">Schiff Y, Kao CH, Gokaslan A, et al.</span>
+    <span class="ref-title"> Caduceus: Bi-Directional Equivariant Long-Range DNA Sequence Modeling. </span>
+    <em>ICML</em> (2024).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2403.03234" target="_blank" rel="noopener">2403.03234</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2403.03234" target="_blank" rel="noopener">2403.03234</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bench">BENCH · DNA Foundation Models</span>
+    <span class="ref-author">Marin FI, Teufel F, Horlacher M, et al.</span>
+    <span class="ref-title"> Benchmarking DNA foundation models for genomic and genetic tasks. </span>
+    <em>Nat Commun</em> (2025).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41467-025-65823-8" target="_blank" rel="noopener">10.1038/s41467-025-65823-8</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41467-025-65823-8" target="_blank" rel="noopener">10.1038/s41467-025-65823-8</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ REVIEW</span>
+    <span class="ref-author">Zhao J, et al.</span>
+    <span class="ref-title"> Deep learning for regulatory genomics: a survey of models, challenges, and applications. </span>
+    <em>Bioinformatics Advances</em> 6(1):vbaf271 (2025).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1093/bioadv/vbaf271" target="_blank" rel="noopener">10.1093/bioadv/vbaf271</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1093/bioadv/vbaf271" target="_blank" rel="noopener">10.1093/bioadv/vbaf271</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.12 Protein Models ===================== -->
+<section class="section section-anchor" id="ch12">
+<div class="section-label">Chapter 12</div>
+<h2 data-zh="🧪 蛋白質結構與語言模型" data-en="🧪 Protein Structure & Language Models">🧪 蛋白質結構與語言模型</h2>
+
+<h3 data-zh="結構預測：AlphaFold 系列" data-en="Structure prediction: AlphaFold family">結構預測：AlphaFold 系列</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · AlphaFold 2</span>
+    <span class="ref-author">Jumper J, Evans R, Pritzel A, et al.</span>
+    <span class="ref-title"> Highly accurate protein structure prediction with AlphaFold. </span>
+    <em>Nature</em> 596, 583–589 (2021). <strong>(50 年難題的解答 · Science 年度突破)</strong>
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41586-021-03819-2" target="_blank" rel="noopener">10.1038/s41586-021-03819-2</a> · GitHub <a href="https://github.com/google-deepmind/alphafold" target="_blank" rel="noopener">deepmind/alphafold</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41586-021-03819-2" target="_blank" rel="noopener">10.1038/s41586-021-03819-2</a> · GitHub <a href="https://github.com/google-deepmind/alphafold" target="_blank" rel="noopener">deepmind/alphafold</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · AlphaFold 3</span>
+    <span class="ref-author">Abramson J, Adler J, Dunger J, et al.</span>
+    <span class="ref-title"> Accurate structure prediction of biomolecular interactions with AlphaFold 3. </span>
+    <em>Nature</em> 630, 493–500 (2024). <strong>(Diffusion-based 多分子複合物)</strong>
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41586-024-07487-w" target="_blank" rel="noopener">10.1038/s41586-024-07487-w</a> · Server <a href="https://alphafoldserver.com/" target="_blank" rel="noopener">alphafoldserver.com</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41586-024-07487-w" target="_blank" rel="noopener">10.1038/s41586-024-07487-w</a> · Server <a href="https://alphafoldserver.com/" target="_blank" rel="noopener">alphafoldserver.com</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · RoseTTAFold</span>
+    <span class="ref-author">Baek M, DiMaio F, Anishchenko I, et al.</span>
+    <span class="ref-title"> Accurate prediction of protein structures and interactions using a three-track neural network. </span>
+    <em>Science</em> 373(6557), 871–876 (2021).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1126/science.abj8754" target="_blank" rel="noopener">10.1126/science.abj8754</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1126/science.abj8754" target="_blank" rel="noopener">10.1126/science.abj8754</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · OpenFold (重現/再訓練)</span>
+    <span class="ref-author">Ahdritz G, Bouatta N, Floristean C, et al.</span>
+    <span class="ref-title"> OpenFold: retraining AlphaFold2 yields new insights into its learning mechanisms and capacity for generalization. </span>
+    <em>Nat Methods</em> 21, 1514–1524 (2024).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41592-024-02272-z" target="_blank" rel="noopener">10.1038/s41592-024-02272-z</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41592-024-02272-z" target="_blank" rel="noopener">10.1038/s41592-024-02272-z</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag db">DB · AlphaFold DB</span>
+    <span class="ref-title"><span data-lang="zh">AlphaFold DB · 超過 2 億個預測結構，覆蓋大多數已知蛋白質。</span><span data-lang="en">AlphaFold DB · Over 200 million predicted structures covering most known proteins.</span></span>
+    <span class="ref-meta"><span data-lang="zh"><a href="https://alphafold.ebi.ac.uk/" target="_blank" rel="noopener">alphafold.ebi.ac.uk</a></span><span data-lang="en"><a href="https://alphafold.ebi.ac.uk/" target="_blank" rel="noopener">alphafold.ebi.ac.uk</a></span></span>
+  </li>
+</ul>
+
+<h3 data-zh="蛋白質語言模型 (PLM)" data-en="Protein Language Models (PLM)">蛋白質語言模型 (PLM)</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · ESM-1b (TAPE 之後第一個大規模 PLM)</span>
+    <span class="ref-author">Rives A, Meier J, Sercu T, et al.</span>
+    <span class="ref-title"> Biological structure and function emerge from scaling unsupervised learning to 250 million protein sequences. </span>
+    <em>PNAS</em> 118(15) e2016239118 (2021).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1073/pnas.2016239118" target="_blank" rel="noopener">10.1073/pnas.2016239118</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1073/pnas.2016239118" target="_blank" rel="noopener">10.1073/pnas.2016239118</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ESM-2 / ESMFold</span>
+    <span class="ref-author">Lin Z, Akin H, Rao R, et al.</span>
+    <span class="ref-title"> Evolutionary-scale prediction of atomic-level protein structure with a language model. </span>
+    <em>Science</em> 379(6637), 1123–1130 (2023). <strong>(免 MSA、快 60×)</strong>
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1126/science.ade2574" target="_blank" rel="noopener">10.1126/science.ade2574</a> · GitHub <a href="https://github.com/facebookresearch/esm" target="_blank" rel="noopener">facebookresearch/esm</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1126/science.ade2574" target="_blank" rel="noopener">10.1126/science.ade2574</a> · GitHub <a href="https://github.com/facebookresearch/esm" target="_blank" rel="noopener">facebookresearch/esm</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ESM3</span>
+    <span class="ref-author">Hayes T, Rao R, Akin H, et al.</span>
+    <span class="ref-title"> Simulating 500 million years of evolution with a language model. </span>
+    <em>Science</em> (2025). <strong>(多模態：序列+結構+功能)</strong>
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1126/science.ads0018" target="_blank" rel="noopener">10.1126/science.ads0018</a> · 部落格 <a href="https://www.evolutionaryscale.ai/blog/esm3-release" target="_blank" rel="noopener">evolutionaryscale.ai</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1126/science.ads0018" target="_blank" rel="noopener">10.1126/science.ads0018</a> · Blog <a href="https://www.evolutionaryscale.ai/blog/esm3-release" target="_blank" rel="noopener">evolutionaryscale.ai</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ProtT5 / ProtBert</span>
+    <span class="ref-author">Elnaggar A, Heinzinger M, Dallago C, et al.</span>
+    <span class="ref-title"> ProtTrans: Toward Understanding the Language of Life Through Self-Supervised Learning. </span>
+    <em>IEEE TPAMI</em> 44(10), 7112–7127 (2022).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1109/TPAMI.2021.3095381" target="_blank" rel="noopener">10.1109/TPAMI.2021.3095381</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1109/TPAMI.2021.3095381" target="_blank" rel="noopener">10.1109/TPAMI.2021.3095381</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ProGen2</span>
+    <span class="ref-author">Nijkamp E, Ruffolo JA, Weinstein EN, Naik N, Madani A.</span>
+    <span class="ref-title"> ProGen2: Exploring the Boundaries of Protein Language Models. </span>
+    <em>Cell Systems</em> 14(11) (2023).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2206.13517" target="_blank" rel="noopener">2206.13517</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2206.13517" target="_blank" rel="noopener">2206.13517</a></span></span>
+  </li>
+</ul>
+
+<h3 data-zh="蛋白質設計" data-en="Protein design">蛋白質設計</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · RFdiffusion</span>
+    <span class="ref-author">Watson JL, Juergens D, Bennett NR, et al.</span>
+    <span class="ref-title"> De novo design of protein structure and function with RFdiffusion. </span>
+    <em>Nature</em> 620, 1089–1100 (2023).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41586-023-06415-8" target="_blank" rel="noopener">10.1038/s41586-023-06415-8</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41586-023-06415-8" target="_blank" rel="noopener">10.1038/s41586-023-06415-8</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · ProteinMPNN</span>
+    <span class="ref-author">Dauparas J, Anishchenko I, Bennett N, et al.</span>
+    <span class="ref-title"> Robust deep learning–based protein sequence design using ProteinMPNN. </span>
+    <em>Science</em> 378(6615), 49–56 (2022).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1126/science.add2187" target="_blank" rel="noopener">10.1126/science.add2187</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1126/science.add2187" target="_blank" rel="noopener">10.1126/science.add2187</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Chroma (diffusion 蛋白生成)</span>
+    <span class="ref-author">Ingraham J, Baranov M, Costello Z, et al.</span>
+    <span class="ref-title"> Illuminating protein space with a programmable generative model. </span>
+    <em>Nature</em> 623, 1070–1078 (2023).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41586-023-06728-8" target="_blank" rel="noopener">10.1038/s41586-023-06728-8</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41586-023-06728-8" target="_blank" rel="noopener">10.1038/s41586-023-06728-8</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.13 Single-cell DL ===================== -->
+<section class="section section-anchor" id="ch13">
+<div class="section-label">Chapter 13</div>
+<h2 data-zh="🔬 單細胞深度學習" data-en="🔬 Single-cell Deep Learning">🔬 單細胞深度學習</h2>
+
+<h3 data-zh="VAE-based 模型" data-en="VAE-based models">VAE-based 模型</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · scVI</span>
+    <span class="ref-author">Lopez R, Regier J, Cole MB, Jordan MI, Yosef N.</span>
+    <span class="ref-title"> Deep generative modeling for single-cell transcriptomics. </span>
+    <em>Nat Methods</em> 15, 1053–1058 (2018).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41592-018-0229-2" target="_blank" rel="noopener">10.1038/s41592-018-0229-2</a> · 工具 <a href="https://scvi-tools.org/" target="_blank" rel="noopener">scvi-tools.org</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41592-018-0229-2" target="_blank" rel="noopener">10.1038/s41592-018-0229-2</a> · Toolkit <a href="https://scvi-tools.org/" target="_blank" rel="noopener">scvi-tools.org</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · scGen</span>
+    <span class="ref-author">Lotfollahi M, Wolf FA, Theis FJ.</span>
+    <span class="ref-title"> scGen predicts single-cell perturbation responses. </span>
+    <em>Nat Methods</em> 16, 715–721 (2019).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41592-019-0494-8" target="_blank" rel="noopener">10.1038/s41592-019-0494-8</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41592-019-0494-8" target="_blank" rel="noopener">10.1038/s41592-019-0494-8</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · CPA</span>
+    <span class="ref-author">Lotfollahi M, Klimovskaia Susmelj A, De Donno C, et al.</span>
+    <span class="ref-title"> Predicting cellular responses to complex perturbations in high-throughput screens. </span>
+    <em>Mol Syst Biol</em> 19:e11517 (2023).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.15252/msb.202211517" target="_blank" rel="noopener">10.15252/msb.202211517</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.15252/msb.202211517" target="_blank" rel="noopener">10.15252/msb.202211517</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · totalVI</span>
+    <span class="ref-author">Gayoso A, Steier Z, Lopez R, et al.</span>
+    <span class="ref-title"> Joint probabilistic modeling of single-cell multi-omic data with totalVI. </span>
+    <em>Nat Methods</em> 18, 272–282 (2021).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41592-020-01050-x" target="_blank" rel="noopener">10.1038/s41592-020-01050-x</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41592-020-01050-x" target="_blank" rel="noopener">10.1038/s41592-020-01050-x</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · scANVI</span>
+    <span class="ref-author">Xu C, Lopez R, Mehlman E, et al.</span>
+    <span class="ref-title"> Probabilistic harmonization and annotation of single-cell transcriptomics data with deep generative models. </span>
+    <em>Mol Syst Biol</em> 17:e9620 (2021).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.15252/msb.20209620" target="_blank" rel="noopener">10.15252/msb.20209620</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.15252/msb.20209620" target="_blank" rel="noopener">10.15252/msb.20209620</a></span></span>
+  </li>
+</ul>
+
+<h3 data-zh="Transformer-based 基礎模型" data-en="Transformer-based foundation models">Transformer-based 基礎模型</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · scBERT</span>
+    <span class="ref-author">Yang F, Wang W, Wang F, et al.</span>
+    <span class="ref-title"> scBERT as a large-scale pretrained deep language model for cell type annotation of single-cell RNA-seq data. </span>
+    <em>Nat Mach Intell</em> 4, 852–866 (2022).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s42256-022-00534-z" target="_blank" rel="noopener">10.1038/s42256-022-00534-z</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s42256-022-00534-z" target="_blank" rel="noopener">10.1038/s42256-022-00534-z</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Geneformer</span>
+    <span class="ref-author">Theodoris CV, Xiao L, Chopra A, et al.</span>
+    <span class="ref-title"> Transfer learning enables predictions in network biology. </span>
+    <em>Nature</em> 618, 616–624 (2023).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41586-023-06139-9" target="_blank" rel="noopener">10.1038/s41586-023-06139-9</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41586-023-06139-9" target="_blank" rel="noopener">10.1038/s41586-023-06139-9</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · scGPT</span>
+    <span class="ref-author">Cui H, Wang C, Maan H, et al.</span>
+    <span class="ref-title"> scGPT: toward building a foundation model for single-cell multi-omics using generative AI. </span>
+    <em>Nat Methods</em> 21, 1470–1480 (2024).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41592-024-02201-0" target="_blank" rel="noopener">10.1038/s41592-024-02201-0</a> · GitHub <a href="https://github.com/bowang-lab/scGPT" target="_blank" rel="noopener">bowang-lab/scGPT</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41592-024-02201-0" target="_blank" rel="noopener">10.1038/s41592-024-02201-0</a> · GitHub <a href="https://github.com/bowang-lab/scGPT" target="_blank" rel="noopener">bowang-lab/scGPT</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · UCE (Universal Cell Embeddings)</span>
+    <span class="ref-author">Rosen Y, Roohani Y, Agrawal A, et al.</span>
+    <span class="ref-title"> Universal Cell Embeddings: A Foundation Model for Cell Biology. </span>
+    bioRxiv (2023).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1101/2023.11.28.568918" target="_blank" rel="noopener">10.1101/2023.11.28.568918</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1101/2023.11.28.568918" target="_blank" rel="noopener">10.1101/2023.11.28.568918</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ REVIEW</span>
+    <span class="ref-author">Heimberg G, Kuo T, DePianto D, et al.</span>
+    <span class="ref-title"> Single-cell foundation models: bringing artificial intelligence into cell biology. </span>
+    <em>Exp Mol Med</em> 57, 657–664 (2025).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s12276-025-01547-5" target="_blank" rel="noopener">10.1038/s12276-025-01547-5</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s12276-025-01547-5" target="_blank" rel="noopener">10.1038/s12276-025-01547-5</a></span></span>
+  </li>
+</ul>
+
+<h3 data-zh="空間轉錄組學 DL" data-en="Spatial transcriptomics DL">空間轉錄組學 DL</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · Tangram</span>
+    <span class="ref-author">Biancalani T, Scalia G, Buffoni L, et al.</span>
+    <span class="ref-title"> Deep learning and alignment of spatially resolved single-cell transcriptomes with Tangram. </span>
+    <em>Nat Methods</em> 18, 1352–1362 (2021).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41592-021-01264-7" target="_blank" rel="noopener">10.1038/s41592-021-01264-7</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41592-021-01264-7" target="_blank" rel="noopener">10.1038/s41592-021-01264-7</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Cell2location</span>
+    <span class="ref-author">Kleshchevnikov V, Shmatko A, Dann E, et al.</span>
+    <span class="ref-title"> Cell2location maps fine-grained cell types in spatial transcriptomics. </span>
+    <em>Nat Biotechnol</em> 40, 661–671 (2022).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41587-021-01139-4" target="_blank" rel="noopener">10.1038/s41587-021-01139-4</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41587-021-01139-4" target="_blank" rel="noopener">10.1038/s41587-021-01139-4</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · STAGATE</span>
+    <span class="ref-author">Dong K, Zhang S.</span>
+    <span class="ref-title"> Deciphering spatial domains from spatially resolved transcriptomics with an adaptive graph attention auto-encoder. </span>
+    <em>Nat Commun</em> 13:1739 (2022).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s41467-022-29439-6" target="_blank" rel="noopener">10.1038/s41467-022-29439-6</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s41467-022-29439-6" target="_blank" rel="noopener">10.1038/s41467-022-29439-6</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Ch.14 Drug Discovery ===================== -->
+<section class="section section-anchor" id="ch14">
+<div class="section-label">Chapter 14</div>
+<h2 data-zh="💊 藥物開發" data-en="💊 Drug Discovery">💊 藥物開發</h2>
+
+<h3 data-zh="分子表示與性質預測 (GNN)" data-en="Molecular representation & property prediction (GNN)">分子表示與性質預測 (GNN)</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · MPNN 框架</span>
+    <span class="ref-author">Gilmer J, Schoenholz SS, Riley PF, Vinyals O, Dahl GE.</span>
+    <span class="ref-title"> Neural Message Passing for Quantum Chemistry. </span>
+    <em>ICML</em> (2017).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1704.01212" target="_blank" rel="noopener">1704.01212</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1704.01212" target="_blank" rel="noopener">1704.01212</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · GCN</span>
+    <span class="ref-author">Kipf TN, Welling M.</span>
+    <span class="ref-title"> Semi-Supervised Classification with Graph Convolutional Networks. </span>
+    <em>ICLR</em> (2017).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1609.02907" target="_blank" rel="noopener">1609.02907</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1609.02907" target="_blank" rel="noopener">1609.02907</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · GAT</span>
+    <span class="ref-author">Veličković P, Cucurull G, Casanova A, et al.</span>
+    <span class="ref-title"> Graph Attention Networks. </span>
+    <em>ICLR</em> (2018).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1710.10903" target="_blank" rel="noopener">1710.10903</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1710.10903" target="_blank" rel="noopener">1710.10903</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · GIN</span>
+    <span class="ref-author">Xu K, Hu W, Leskovec J, Jegelka S.</span>
+    <span class="ref-title"> How Powerful are Graph Neural Networks? </span>
+    <em>ICLR</em> (2019).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1810.00826" target="_blank" rel="noopener">1810.00826</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1810.00826" target="_blank" rel="noopener">1810.00826</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · D-MPNN / Chemprop</span>
+    <span class="ref-author">Yang K, Swanson K, Jin W, et al.</span>
+    <span class="ref-title"> Analyzing Learned Molecular Representations for Property Prediction. </span>
+    <em>J Chem Inf Model</em> 59(8), 3370–3388 (2019).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1021/acs.jcim.9b00237" target="_blank" rel="noopener">10.1021/acs.jcim.9b00237</a> · GitHub <a href="https://github.com/chemprop/chemprop" target="_blank" rel="noopener">chemprop/chemprop</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1021/acs.jcim.9b00237" target="_blank" rel="noopener">10.1021/acs.jcim.9b00237</a> · GitHub <a href="https://github.com/chemprop/chemprop" target="_blank" rel="noopener">chemprop/chemprop</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · SchNet (3D 等變)</span>
+    <span class="ref-author">Schütt KT, Sauceda HE, Kindermans PJ, Tkatchenko A, Müller KR.</span>
+    <span class="ref-title"> SchNet — A deep learning architecture for molecules and materials. </span>
+    <em>J Chem Phys</em> 148, 241722 (2018).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1063/1.5019779" target="_blank" rel="noopener">10.1063/1.5019779</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1063/1.5019779" target="_blank" rel="noopener">10.1063/1.5019779</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · EGNN</span>
+    <span class="ref-author">Satorras VG, Hoogeboom E, Welling M.</span>
+    <span class="ref-title"> E(n) Equivariant Graph Neural Networks. </span>
+    <em>ICML</em> (2021).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2102.09844" target="_blank" rel="noopener">2102.09844</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2102.09844" target="_blank" rel="noopener">2102.09844</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · MoLFormer-XL</span>
+    <span class="ref-author">Ross J, Belgodere B, Chenthamarakshan V, et al.</span>
+    <span class="ref-title"> Large-scale chemical language representations capture molecular structure and properties. </span>
+    <em>Nat Mach Intell</em> 4, 1256–1264 (2022).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1038/s42256-022-00580-7" target="_blank" rel="noopener">10.1038/s42256-022-00580-7</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1038/s42256-022-00580-7" target="_blank" rel="noopener">10.1038/s42256-022-00580-7</a></span></span>
+  </li>
+</ul>
+
+<h3 data-zh="分子生成與藥物-標靶結合" data-en="Molecular generation & drug-target binding">分子生成與藥物-標靶結合</h3>
+<ul class="ref-list">
+  <li>
+    <span class="ref-tag paper">PAPER · halicin (Chemprop)</span>
+    <span class="ref-author">Stokes JM, Yang K, Swanson K, et al.</span>
+    <span class="ref-title"> A Deep Learning Approach to Antibiotic Discovery. </span>
+    <em>Cell</em> 180(4), 688–702 (2020). <strong>(發現 halicin 抗多重抗藥 E. coli)</strong>
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1016/j.cell.2020.01.021" target="_blank" rel="noopener">10.1016/j.cell.2020.01.021</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1016/j.cell.2020.01.021" target="_blank" rel="noopener">10.1016/j.cell.2020.01.021</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · JT-VAE</span>
+    <span class="ref-author">Jin W, Barzilay R, Jaakkola T.</span>
+    <span class="ref-title"> Junction Tree Variational Autoencoder for Molecular Graph Generation. </span>
+    <em>ICML</em> (2018).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1802.04364" target="_blank" rel="noopener">1802.04364</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1802.04364" target="_blank" rel="noopener">1802.04364</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · DiffDock</span>
+    <span class="ref-author">Corso G, Stärk H, Jing B, Barzilay R, Jaakkola T.</span>
+    <span class="ref-title"> DiffDock: Diffusion Steps, Twists, and Turns for Molecular Docking. </span>
+    <em>ICLR</em> (2023).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2210.01776" target="_blank" rel="noopener">2210.01776</a> · GitHub <a href="https://github.com/gcorso/DiffDock" target="_blank" rel="noopener">gcorso/DiffDock</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2210.01776" target="_blank" rel="noopener">2210.01776</a> · GitHub <a href="https://github.com/gcorso/DiffDock" target="_blank" rel="noopener">gcorso/DiffDock</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · EquiBind</span>
+    <span class="ref-author">Stärk H, Ganea OE, Pattanaik L, Barzilay R, Jaakkola T.</span>
+    <span class="ref-title"> EquiBind: Geometric Deep Learning for Drug Binding Structure Prediction. </span>
+    <em>ICML</em> (2022).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2202.05146" target="_blank" rel="noopener">2202.05146</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2202.05146" target="_blank" rel="noopener">2202.05146</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · EDM (Equivariant Diffusion 分子生成)</span>
+    <span class="ref-author">Hoogeboom E, Satorras VG, Vignac C, Welling M.</span>
+    <span class="ref-title"> Equivariant Diffusion for Molecule Generation in 3D. </span>
+    <em>ICML</em> (2022).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2203.17003" target="_blank" rel="noopener">2203.17003</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2203.17003" target="_blank" rel="noopener">2203.17003</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · GFlowNet</span>
+    <span class="ref-author">Bengio E, Jain M, Korablyov M, Precup D, Bengio Y.</span>
+    <span class="ref-title"> Flow Network based Generative Models for Non-Iterative Diverse Candidate Generation. </span>
+    <em>NeurIPS</em> (2021).
+    <span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/2106.04399" target="_blank" rel="noopener">2106.04399</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/2106.04399" target="_blank" rel="noopener">2106.04399</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag paper">PAPER · Molecular Transformer (逆合成)</span>
+    <span class="ref-author">Schwaller P, Laino T, Gaudin T, et al.</span>
+    <span class="ref-title"> Molecular Transformer: A Model for Uncertainty-Calibrated Chemical Reaction Prediction. </span>
+    <em>ACS Cent Sci</em> 5(9), 1572–1583 (2019).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://doi.org/10.1021/acscentsci.9b00576" target="_blank" rel="noopener">10.1021/acscentsci.9b00576</a></span><span data-lang="en">DOI: <a href="https://doi.org/10.1021/acscentsci.9b00576" target="_blank" rel="noopener">10.1021/acscentsci.9b00576</a></span></span>
+  </li>
+  <li>
+    <span class="ref-tag bestp">⭐ REVIEW · Chem Rev 2025</span>
+    <span class="ref-author">Reichel K, Bongers H, Atz K, et al.</span>
+    <span class="ref-title"> Graph Neural Networks in Modern AI-Aided Drug Discovery. </span>
+    <em>Chemical Reviews</em> (2025).
+    <span class="ref-meta"><span data-lang="zh">DOI: <a href="https://pubs.acs.org/doi/10.1021/acs.chemrev.5c00461" target="_blank" rel="noopener">10.1021/acs.chemrev.5c00461</a></span><span data-lang="en">DOI: <a href="https://pubs.acs.org/doi/10.1021/acs.chemrev.5c00461" target="_blank" rel="noopener">10.1021/acs.chemrev.5c00461</a></span></span>
+  </li>
+</ul>
+</section>
+
+<!-- ===================== Datasets ===================== -->
+<section class="section section-anchor" id="datasets">
+<div class="section-label" data-zh="資料集" data-en="DATASETS">資料集</div>
+<h2 data-zh="🗄️ 資料集與基準" data-en="🗄️ Datasets & Benchmarks">🗄️ 資料集與基準</h2>
+
+<h3 data-zh="影像 / 通用" data-en="Image / General">影像 / 通用</h3>
+<ul class="ref-list">
+  <li><span class="ref-tag db">DB</span><span class="ref-title">ImageNet · Russakovsky et al. 2015, <em>IJCV</em>.</span><span class="ref-meta"><span data-lang="zh"><a href="https://www.image-net.org/" target="_blank" rel="noopener">image-net.org</a> · DOI: <a href="https://doi.org/10.1007/s11263-015-0816-y" target="_blank" rel="noopener">10.1007/s11263-015-0816-y</a></span><span data-lang="en"><a href="https://www.image-net.org/" target="_blank" rel="noopener">image-net.org</a> · DOI: <a href="https://doi.org/10.1007/s11263-015-0816-y" target="_blank" rel="noopener">10.1007/s11263-015-0816-y</a></span></span></li>
+  <li><span class="ref-tag db">DB</span><span class="ref-title">CIFAR-10 / CIFAR-100 · Krizhevsky 2009.</span><span class="ref-meta"><span data-lang="zh"><a href="https://www.cs.toronto.edu/~kriz/cifar.html" target="_blank" rel="noopener">cs.toronto.edu/~kriz/cifar</a></span><span data-lang="en"><a href="https://www.cs.toronto.edu/~kriz/cifar.html" target="_blank" rel="noopener">cs.toronto.edu/~kriz/cifar</a></span></span></li>
+  <li><span class="ref-tag db">DB</span><span class="ref-title">MNIST · LeCun et al. 1998.</span><span class="ref-meta"><span data-lang="zh"><a href="http://yann.lecun.com/exdb/mnist/" target="_blank" rel="noopener">yann.lecun.com/exdb/mnist</a></span><span data-lang="en"><a href="http://yann.lecun.com/exdb/mnist/" target="_blank" rel="noopener">yann.lecun.com/exdb/mnist</a></span></span></li>
+</ul>
+
+<h3 data-zh="基因組 / 表觀基因組" data-en="Genomics / Epigenomics">基因組 / 表觀基因組</h3>
+<ul class="ref-list">
+  <li><span class="ref-tag db">DB · ENCODE</span><span class="ref-title"><span data-lang="zh">ENCODE Consortium · 人類與小鼠的功能性元件圖譜，DeepSEA / Enformer 訓練資料來源。</span><span data-lang="en">ENCODE Consortium · Functional element atlas for human and mouse; training data source for DeepSEA / Enformer.</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://www.encodeproject.org/" target="_blank" rel="noopener">encodeproject.org</a></span><span data-lang="en"><a href="https://www.encodeproject.org/" target="_blank" rel="noopener">encodeproject.org</a></span></span></li>
+  <li><span class="ref-tag db">DB · GTEx</span><span class="ref-title"><span data-lang="zh">GTEx · 跨組織 RNA-seq 與 eQTL 資料庫。</span><span data-lang="en">GTEx · Cross-tissue RNA-seq and eQTL database.</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://gtexportal.org/" target="_blank" rel="noopener">gtexportal.org</a></span><span data-lang="en"><a href="https://gtexportal.org/" target="_blank" rel="noopener">gtexportal.org</a></span></span></li>
+  <li><span class="ref-tag db">DB · Genomic Benchmarks</span><span class="ref-title"><span data-lang="zh">Genomic Benchmarks · DNA 任務基準。</span><span data-lang="en">Genomic Benchmarks · DNA task benchmark suite.</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://github.com/ML-Bioinfo-CEITEC/genomic_benchmarks" target="_blank" rel="noopener">GitHub</a></span><span data-lang="en"><a href="https://github.com/ML-Bioinfo-CEITEC/genomic_benchmarks" target="_blank" rel="noopener">GitHub</a></span></span></li>
+  <li><span class="ref-tag db">DB · BEND</span><span class="ref-title">BEND · DNA foundation model benchmark (Marin et al. 2025).</span><span class="ref-meta"><span data-lang="zh"><a href="https://github.com/frederikkemarin/BEND" target="_blank" rel="noopener">GitHub</a></span><span data-lang="en"><a href="https://github.com/frederikkemarin/BEND" target="_blank" rel="noopener">GitHub</a></span></span></li>
+</ul>
+
+<h3 data-zh="蛋白質" data-en="Proteins">蛋白質</h3>
+<ul class="ref-list">
+  <li><span class="ref-tag db">DB · UniProt</span><span class="ref-title"><span data-lang="zh">UniProt · 序列與功能註釋的權威資料庫。</span><span data-lang="en">UniProt · The authoritative database for sequences and functional annotations.</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://www.uniprot.org/" target="_blank" rel="noopener">uniprot.org</a></span><span data-lang="en"><a href="https://www.uniprot.org/" target="_blank" rel="noopener">uniprot.org</a></span></span></li>
+  <li><span class="ref-tag db">DB · PDB</span><span class="ref-title"><span data-lang="zh">RCSB Protein Data Bank · 實驗結構資料庫（AF3 訓練資料）。</span><span data-lang="en">RCSB Protein Data Bank · Experimental structure database (AF3 training data).</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://www.rcsb.org/" target="_blank" rel="noopener">rcsb.org</a></span><span data-lang="en"><a href="https://www.rcsb.org/" target="_blank" rel="noopener">rcsb.org</a></span></span></li>
+  <li><span class="ref-tag db">DB · CASP</span><span class="ref-title"><span data-lang="zh">CASP · 結構預測雙年競賽（AF2/AF3 進展指標）。</span><span data-lang="en">CASP · Biennial structure prediction competition (the benchmark behind AF2 / AF3 progress).</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://predictioncenter.org/" target="_blank" rel="noopener">predictioncenter.org</a></span><span data-lang="en"><a href="https://predictioncenter.org/" target="_blank" rel="noopener">predictioncenter.org</a></span></span></li>
+  <li><span class="ref-tag db">DB · TAPE</span><span class="ref-title"><span data-lang="zh">TAPE · 蛋白質 representation benchmark。</span><span data-lang="en">TAPE · Protein representation benchmark.</span></span><span class="ref-meta"><span data-lang="zh">arXiv: <a href="https://arxiv.org/abs/1906.08230" target="_blank" rel="noopener">1906.08230</a></span><span data-lang="en">arXiv: <a href="https://arxiv.org/abs/1906.08230" target="_blank" rel="noopener">1906.08230</a></span></span></li>
+</ul>
+
+<h3 data-zh="單細胞" data-en="Single-cell">單細胞</h3>
+<ul class="ref-list">
+  <li><span class="ref-tag db">DB · CELLxGENE Census</span><span class="ref-title"><span data-lang="zh">Chan Zuckerberg Initiative · 統一格式收錄 50M+ 細胞，scGPT / UCE 預訓練資料。</span><span data-lang="en">Chan Zuckerberg Initiative · 50M+ cells in a unified format; pretraining data for scGPT / UCE.</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://chanzuckerberg.github.io/cellxgene-census/" target="_blank" rel="noopener">cellxgene-census</a></span><span data-lang="en"><a href="https://chanzuckerberg.github.io/cellxgene-census/" target="_blank" rel="noopener">cellxgene-census</a></span></span></li>
+  <li><span class="ref-tag db">DB · Human Cell Atlas</span><span class="ref-meta"><span data-lang="zh"><a href="https://www.humancellatlas.org/" target="_blank" rel="noopener">humancellatlas.org</a></span><span data-lang="en"><a href="https://www.humancellatlas.org/" target="_blank" rel="noopener">humancellatlas.org</a></span></span></li>
+  <li><span class="ref-tag db">DB · Tabula Sapiens / Tabula Muris</span><span class="ref-meta"><span data-lang="zh"><a href="https://tabula-sapiens-portal.ds.czbiohub.org/" target="_blank" rel="noopener">tabula-sapiens</a></span><span data-lang="en"><a href="https://tabula-sapiens-portal.ds.czbiohub.org/" target="_blank" rel="noopener">tabula-sapiens</a></span></span></li>
+</ul>
+
+<h3 data-zh="藥物 / 小分子" data-en="Drugs / Small Molecules">藥物 / 小分子</h3>
+<ul class="ref-list">
+  <li><span class="ref-tag db">DB · ChEMBL</span><span class="ref-meta"><span data-lang="zh"><a href="https://www.ebi.ac.uk/chembl/" target="_blank" rel="noopener">ebi.ac.uk/chembl</a></span><span data-lang="en"><a href="https://www.ebi.ac.uk/chembl/" target="_blank" rel="noopener">ebi.ac.uk/chembl</a></span></span></li>
+  <li><span class="ref-tag db">DB · PubChem</span><span class="ref-meta"><span data-lang="zh"><a href="https://pubchem.ncbi.nlm.nih.gov/" target="_blank" rel="noopener">pubchem.ncbi.nlm.nih.gov</a></span><span data-lang="en"><a href="https://pubchem.ncbi.nlm.nih.gov/" target="_blank" rel="noopener">pubchem.ncbi.nlm.nih.gov</a></span></span></li>
+  <li><span class="ref-tag db">DB · ZINC20</span><span class="ref-title"><span data-lang="zh">ZINC20 · 大規模商用化合物庫（halicin 篩選來源）。</span><span data-lang="en">ZINC20 · Large-scale commercial compound library (source of the halicin screen).</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://zinc.docking.org/" target="_blank" rel="noopener">zinc.docking.org</a></span><span data-lang="en"><a href="https://zinc.docking.org/" target="_blank" rel="noopener">zinc.docking.org</a></span></span></li>
+  <li><span class="ref-tag db">DB · MoleculeNet</span><span class="ref-title"><span data-lang="zh">MoleculeNet · 分子性質基準（含 Tox21、QM9、ESOL）。</span><span data-lang="en">MoleculeNet · Molecular-property benchmark (includes Tox21, QM9, ESOL).</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://moleculenet.org/" target="_blank" rel="noopener">moleculenet.org</a></span><span data-lang="en"><a href="https://moleculenet.org/" target="_blank" rel="noopener">moleculenet.org</a></span></span></li>
+  <li><span class="ref-tag db">DB · Therapeutic Data Commons</span><span class="ref-title"><span data-lang="zh">TDC · ADMET、藥物-標靶、生成等多任務基準。</span><span data-lang="en">TDC · Multi-task benchmark covering ADMET, drug-target interaction, and generation.</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://tdcommons.ai/" target="_blank" rel="noopener">tdcommons.ai</a></span><span data-lang="en"><a href="https://tdcommons.ai/" target="_blank" rel="noopener">tdcommons.ai</a></span></span></li>
+  <li><span class="ref-tag db">DB · PDBBind</span><span class="ref-title"><span data-lang="zh">PDBBind · 蛋白-配體結合親和力資料集（DiffDock blind test）。</span><span data-lang="en">PDBBind · Protein-ligand binding affinity dataset (DiffDock blind test).</span></span><span class="ref-meta"><span data-lang="zh"><a href="http://www.pdbbind.org.cn/" target="_blank" rel="noopener">pdbbind.org.cn</a></span><span data-lang="en"><a href="http://www.pdbbind.org.cn/" target="_blank" rel="noopener">pdbbind.org.cn</a></span></span></li>
+</ul>
+</section>
+
+<!-- ===================== Books / Courses ===================== -->
+<section class="section section-anchor" id="books">
+<div class="section-label" data-zh="教科書" data-en="TEXTBOOKS">教科書</div>
+<h2 data-zh="📚 教科書與課程" data-en="📚 Textbooks & Courses">📚 教科書與課程</h2>
+<ul class="ref-list">
+  <li><span class="ref-tag book">📚 BOOK</span><span class="ref-title">Goodfellow, Bengio, Courville · <em>Deep Learning</em> (MIT Press 2016).</span><span class="ref-meta"><span data-lang="zh"><a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">deeplearningbook.org</a></span><span data-lang="en"><a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">deeplearningbook.org</a></span></span></li>
+  <li><span class="ref-tag book">📚 BOOK</span><span class="ref-title">Murphy KP · <em>Probabilistic Machine Learning</em> (MIT Press 2022–23).</span><span class="ref-meta"><span data-lang="zh"><a href="https://probml.github.io/pml-book/" target="_blank" rel="noopener">probml.github.io</a></span><span data-lang="en"><a href="https://probml.github.io/pml-book/" target="_blank" rel="noopener">probml.github.io</a></span></span></li>
+  <li><span class="ref-tag book">📚 BOOK</span><span class="ref-title">Bishop CM · <em>Pattern Recognition and Machine Learning</em> (Springer 2006).</span></li>
+  <li><span class="ref-tag book">📚 BOOK</span><span class="ref-title"><span data-lang="zh">Zhang et al. · <em>Dive into Deep Learning (D2L)</em>，免費、含 PyTorch/TF/JAX 程式碼。</span><span data-lang="en">Zhang et al. · <em>Dive into Deep Learning (D2L)</em> — free, with PyTorch / TF / JAX code.</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://d2l.ai/" target="_blank" rel="noopener">d2l.ai</a></span><span data-lang="en"><a href="https://d2l.ai/" target="_blank" rel="noopener">d2l.ai</a></span></span></li>
+  <li><span class="ref-tag book">📚 COURSE</span><span class="ref-title">Stanford CS231n · <em>Convolutional Neural Networks for Visual Recognition</em>.</span><span class="ref-meta"><span data-lang="zh"><a href="https://cs231n.stanford.edu/" target="_blank" rel="noopener">cs231n.stanford.edu</a></span><span data-lang="en"><a href="https://cs231n.stanford.edu/" target="_blank" rel="noopener">cs231n.stanford.edu</a></span></span></li>
+  <li><span class="ref-tag book">📚 COURSE</span><span class="ref-title">Stanford CS224n · <em>NLP with Deep Learning</em>.</span><span class="ref-meta"><span data-lang="zh"><a href="https://web.stanford.edu/class/cs224n/" target="_blank" rel="noopener">cs224n</a></span><span data-lang="en"><a href="https://web.stanford.edu/class/cs224n/" target="_blank" rel="noopener">cs224n</a></span></span></li>
+  <li><span class="ref-tag book">📚 COURSE</span><span class="ref-title"><span data-lang="zh">Stanford CS25 · <em>Transformers United</em>（領域專家系列講座）。</span><span data-lang="en">Stanford CS25 · <em>Transformers United</em> (guest lecture series by domain experts).</span></span><span class="ref-meta"><span data-lang="zh"><a href="https://web.stanford.edu/class/cs25/" target="_blank" rel="noopener">cs25</a></span><span data-lang="en"><a href="https://web.stanford.edu/class/cs25/" target="_blank" rel="noopener">cs25</a></span></span></li>
+  <li><span class="ref-tag book">📚 COURSE</span><span class="ref-title">MIT 6.S898 · <em>Deep Learning</em>.</span></li>
+</ul>
+</section>
+
+<!-- ===================== Errata ===================== -->
+<section class="section section-anchor" id="errata">
+<div class="section-label" data-zh="教學註記" data-en="TUTORIAL NOTES">教學註記</div>
+<h2 data-zh="📌 教學註記與細節" data-en="📌 Tutorial Notes & Details">📌 教學註記與細節</h2>
+<p data-lang="zh">深度學習領域演進極快，部分教材陳述需配合最新文獻修正。以下為已知需注意之處：</p>
+<p data-lang="en">Deep learning evolves quickly; some claims in the tutorial require updates against recent literature. Known caveats are listed below.</p>
+
+<div class="errata">
+  
+  <span class="errata-label" data-zh="補充說明" data-en="Notes" style="display:inline-block;background:#e0e7ff;color:#3730a3;padding:2px 10px;border-radius:4px;font-size:.72rem;font-weight:700;letter-spacing:.5px;margin-bottom:8px">補充說明 · Notes</span><h4 data-zh="Ch 08 · Attention 不等於可解釋性" data-en="Ch 08 · Attention is not interpretability">Ch 08 · Attention 不等於可解釋性</h4>
+  <p data-lang="zh">過去常把 attention weight 直接當作「模型在看哪裡」的解釋，但 Jain &amp; Wallace 2019 NAACL（DOI: <a href="https://doi.org/10.18653/v1/N19-1357" target="_blank" rel="noopener">10.18653/v1/N19-1357</a>）證明：在同樣預測下，存在多組差異極大的 attention 分布，因此單看 attention map 不能宣稱 explanation。Wiegreffe &amp; Pinter 2019 EMNLP（DOI: <a href="https://doi.org/10.18653/v1/D19-1002" target="_blank" rel="noopener">10.18653/v1/D19-1002</a>）部分反駁但仍指出需明確定義「explanation」的測試。實務上建議搭配 Integrated Gradients / SHAP / probing 多管齊下。</p>
+  <p data-lang="en">Treating attention weights as "what the model is looking at" is unsafe. Jain &amp; Wallace 2019 NAACL (DOI: <a href="https://doi.org/10.18653/v1/N19-1357" target="_blank" rel="noopener">10.18653/v1/N19-1357</a>) show that very different attention distributions can yield the same prediction, so attention maps alone do not constitute an explanation. Wiegreffe &amp; Pinter 2019 EMNLP (DOI: <a href="https://doi.org/10.18653/v1/D19-1002" target="_blank" rel="noopener">10.18653/v1/D19-1002</a>) partially rebut but emphasise defining the explanation test. Use Integrated Gradients / SHAP / probing alongside attention.</p>
+
+  <span class="errata-label" data-zh="補充說明" data-en="Notes" style="display:inline-block;background:#e0e7ff;color:#3730a3;padding:2px 10px;border-radius:4px;font-size:.72rem;font-weight:700;letter-spacing:.5px;margin:14px 0 8px">補充說明 · Notes</span><h4 data-zh="Ch 08 · Transformer O(n²) 計算成本與長序列替代" data-en="Ch 08 · Transformer O(n²) compute and long-sequence alternatives">Ch 08 · Transformer O(n²) 計算成本與長序列替代</h4>
+  <p data-lang="zh">標準 self-attention 的時間與記憶體成本對序列長度 n 為 O(n²)，在基因體 / 長病歷 / 整張 WSI patch 序列上會迅速爆炸。教學若只介紹 vanilla Transformer，應補上：(1) <strong>FlashAttention</strong> Dao et al. 2022（arXiv:<a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">2205.14135</a>）及 FlashAttention-2 / 3，透過 tiling 與 IO-aware kernel 把 wall-clock 降到接近線性但仍是 O(n²) FLOPs；(2) <strong>線性 / 稀疏注意力</strong>（Performer Choromanski 2021, Longformer Beltagy 2020, BigBird Zaheer 2020）；(3) <strong>狀態空間模型</strong> Mamba Gu &amp; Dao 2024（arXiv:<a href="https://arxiv.org/abs/2312.00752" target="_blank" rel="noopener">2312.00752</a>）與基因體領域的 <strong>HyenaDNA</strong> Nguyen et al. NeurIPS 2023（arXiv:<a href="https://arxiv.org/abs/2306.15794" target="_blank" rel="noopener">2306.15794</a>）支援百萬 token 上下文，是長序列任務的真正解方。</p>
+  <p data-lang="en">Standard self-attention scales as O(n²) in time and memory, which blows up on genomes, long EHRs, and WSI patch sequences. If the tutorial only shows vanilla Transformer, add: (1) <strong>FlashAttention</strong> Dao et al. 2022 (arXiv:<a href="https://arxiv.org/abs/2205.14135" target="_blank" rel="noopener">2205.14135</a>) and FlashAttention-2/3 — IO-aware tiled kernels with near-linear wall-clock but still O(n²) FLOPs; (2) <strong>linear/sparse attention</strong> (Performer 2021, Longformer 2020, BigBird 2020); (3) <strong>state-space models</strong> Mamba Gu &amp; Dao 2024 (arXiv:<a href="https://arxiv.org/abs/2312.00752" target="_blank" rel="noopener">2312.00752</a>) and genomic <strong>HyenaDNA</strong> Nguyen et al. NeurIPS 2023 (arXiv:<a href="https://arxiv.org/abs/2306.15794" target="_blank" rel="noopener">2306.15794</a>) for million-token context — these are the real long-sequence solutions.</p>
+
+  <span class="errata-label" data-zh="補充說明" data-en="Notes" style="display:inline-block;background:#e0e7ff;color:#3730a3;padding:2px 10px;border-radius:4px;font-size:.72rem;font-weight:700;letter-spacing:.5px;margin:14px 0 8px">補充說明 · Notes</span><h4 data-zh="Ch 05 / 06 · ResNet 殘差連接的替代與互補" data-en="Ch 05 / 06 · Alternatives and complements to ResNet skip connections">Ch 05 / 06 · ResNet 殘差連接的替代與互補</h4>
+  <p data-lang="zh">教學常以 ResNet（He 2016, DOI:<a href="https://doi.org/10.1109/CVPR.2016.90" target="_blank" rel="noopener">10.1109/CVPR.2016.90</a>）為「解決深度網路退化」的唯一答案，但同樣解決梯度流動的替代很多：<strong>DenseNet</strong> Huang et al. 2017 CVPR（DOI:<a href="https://doi.org/10.1109/CVPR.2017.243" target="_blank" rel="noopener">10.1109/CVPR.2017.243</a>）每層串接所有先前 feature map、參數效率更高；<strong>U-Net</strong> Ronneberger et al. 2015（DOI:<a href="https://doi.org/10.1007/978-3-319-24574-4_28" target="_blank" rel="noopener">10.1007/978-3-319-24574-4_28</a>）以 encoder-decoder + skip 把低階空間細節送到 decoder，成為 nnU-Net / MedSAM / Stable Diffusion 的骨架；<strong>Highway Networks</strong> Srivastava 2015 比 ResNet 更早提出 gating 形式的 skip。生醫影像 segmentation 幾乎都用 U-Net 系而非純 ResNet。</p>
+  <p data-lang="en">ResNet (He 2016, DOI:<a href="https://doi.org/10.1109/CVPR.2016.90" target="_blank" rel="noopener">10.1109/CVPR.2016.90</a>) is often taught as the sole answer to depth degradation, but multiple alternatives address gradient flow: <strong>DenseNet</strong> Huang et al. 2017 CVPR (DOI:<a href="https://doi.org/10.1109/CVPR.2017.243" target="_blank" rel="noopener">10.1109/CVPR.2017.243</a>) concatenates all previous feature maps and is more parameter-efficient; <strong>U-Net</strong> Ronneberger 2015 (DOI:<a href="https://doi.org/10.1007/978-3-319-24574-4_28" target="_blank" rel="noopener">10.1007/978-3-319-24574-4_28</a>) uses encoder–decoder skip connections to preserve spatial detail and forms the backbone of nnU-Net / MedSAM / Stable Diffusion; <strong>Highway Networks</strong> Srivastava 2015 introduced gated skip earlier. Biomedical segmentation almost universally uses U-Net-style, not plain ResNet.</p>
+
+  <span class="errata-label" data-zh="補充說明" data-en="Notes" style="display:inline-block;background:#e0e7ff;color:#3730a3;padding:2px 10px;border-radius:4px;font-size:.72rem;font-weight:700;letter-spacing:.5px;margin:14px 0 8px">補充說明 · Notes</span><h4 data-zh="Ch 14 · AlphaFold 2 vs AlphaFold 3 授權條款差異" data-en="Ch 14 · AlphaFold 2 vs AlphaFold 3 licensing">Ch 14 · AlphaFold 2 vs AlphaFold 3 授權條款差異</h4>
+  <p data-lang="zh">教學如僅說「AlphaFold 開源」需釐清：<strong>AlphaFold 2</strong>（Jumper et al. 2021, DOI:<a href="https://doi.org/10.1038/s41586-021-03819-2" target="_blank" rel="noopener">10.1038/s41586-021-03819-2</a>）程式碼以 <strong>Apache 2.0</strong> 釋出於 GitHub，模型權重可商用。<strong>AlphaFold 3</strong>（Abramson et al. 2024, DOI:<a href="https://doi.org/10.1038/s41586-024-07487-w" target="_blank" rel="noopener">10.1038/s41586-024-07487-w</a>）原本只開放 web server，2024-11 釋出程式碼但採 <strong>Creative Commons BY-NC-SA 4.0</strong>，模型權重需單獨申請且僅限非商業學術用途；Isomorphic Labs 保留商業權利。Fair-use 替代為 <strong>Boltz-1</strong> Wohlwend et al. 2024（biorxiv 2024.11.19.624167，MIT license）與 <strong>Chai-1</strong>（chaibio，Apache-style）。在教學案例中如要 fine-tune 或部署，務必先確認版本與授權。</p>
+  <p data-lang="en">If the tutorial says "AlphaFold is open source," clarify: <strong>AlphaFold 2</strong> (Jumper 2021, DOI:<a href="https://doi.org/10.1038/s41586-021-03819-2" target="_blank" rel="noopener">10.1038/s41586-021-03819-2</a>) — code is <strong>Apache 2.0</strong>, weights are commercially usable. <strong>AlphaFold 3</strong> (Abramson 2024, DOI:<a href="https://doi.org/10.1038/s41586-024-07487-w" target="_blank" rel="noopener">10.1038/s41586-024-07487-w</a>) — initially server-only; in 2024-11 code was released under <strong>CC BY-NC-SA 4.0</strong> and weights require separate non-commercial-only application. Isomorphic Labs retains commercial rights. Permissive alternatives: <strong>Boltz-1</strong> Wohlwend et al. 2024 (biorxiv 2024.11.19.624167, MIT) and <strong>Chai-1</strong> (Apache-style). For fine-tuning or deployment, verify the version and license first.</p>
+
+  <span class="errata-label" data-zh="補充說明" data-en="Notes" style="display:inline-block;background:#e0e7ff;color:#3730a3;padding:2px 10px;border-radius:4px;font-size:.72rem;font-weight:700;letter-spacing:.5px;margin:14px 0 8px">補充說明 · Notes</span><h4 data-zh="Ch 12 / 15 · 基礎模型評估缺口" data-en="Ch 12 / 15 · Foundation model evaluation gap">Ch 12 / 15 · 基礎模型評估缺口</h4>
+  <p data-lang="zh">教材中常以 scGPT / Geneformer / scFoundation 等 single-cell foundation models 的下游任務（cell type annotation、perturbation prediction）報告高分為證據，但 <strong>Kedzierska et al. 2025 Nat Methods / bioRxiv</strong>（<a href="https://www.biorxiv.org/content/10.1101/2023.10.16.561085" target="_blank" rel="noopener">biorxiv 2023.10.16.561085</a>）對 zero-shot 設定下做系統評估後發現：在 batch correction、cell type clustering 等任務上，這些 foundation models 並未顯著優於 PCA + Harmony 或 scVI 等較簡單 baseline，部分任務甚至更差。Liu et al. 2025 Adv. Sci.（DOI:<a href="https://doi.org/10.1002/advs.202514490" target="_blank" rel="noopener">10.1002/advs.202514490</a>）亦得到一致結論。教學引用 FM 成果時需同時呈現 negative results 與 baseline 對照。</p>
+  <p data-lang="en">Tutorials often cite scGPT / Geneformer / scFoundation downstream scores as evidence that single-cell foundation models work. <strong>Kedzierska et al. 2025 Nat Methods / bioRxiv</strong> (<a href="https://www.biorxiv.org/content/10.1101/2023.10.16.561085" target="_blank" rel="noopener">biorxiv 2023.10.16.561085</a>) systematically evaluated zero-shot settings and found that for batch correction and cell-type clustering, these foundation models do not significantly outperform PCA + Harmony or scVI, and are sometimes worse. Liu et al. 2025 Adv. Sci. (DOI:<a href="https://doi.org/10.1002/advs.202514490" target="_blank" rel="noopener">10.1002/advs.202514490</a>) report consistent findings. Present negative results and baselines whenever citing FM gains.</p>
+
+  <span class="errata-label" data-zh="補充說明" data-en="Notes" style="display:inline-block;background:#e0e7ff;color:#3730a3;padding:2px 10px;border-radius:4px;font-size:.72rem;font-weight:700;letter-spacing:.5px;margin:14px 0 8px">補充說明 · Notes</span><h4 data-zh="Ch 06 / 09 · BatchNorm vs LayerNorm — 用對地方" data-en="Ch 06 / 09 · BatchNorm vs LayerNorm — pick by context">Ch 06 / 09 · BatchNorm vs LayerNorm — 用對地方</h4>
+  <p data-lang="zh">教學常把 BatchNorm 與 LayerNorm 並列為「normalization 選一個就好」，但兩者適用場景差異很大。<strong>BatchNorm</strong> Ioffe &amp; Szegedy 2015（arXiv:<a href="https://arxiv.org/abs/1502.03167" target="_blank" rel="noopener">1502.03167</a>）依賴 batch 統計，對 CNN 大 batch 影像（ImageNet, CIFAR）效果好，但在 small batch / variable-length / 醫療影像 3D 體素 batch size=1~2 時統計不穩；train/eval 模式切換還會引入 distribution shift。<strong>LayerNorm</strong> Ba et al. 2016（arXiv:<a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">1607.06450</a>）對每個 sample 內所有 feature 正規化，獨立於 batch，是 Transformer / RNN / 單細胞 FM 預設選擇。另有 <strong>GroupNorm</strong> Wu &amp; He 2018 ECCV（arXiv:<a href="https://arxiv.org/abs/1803.08494" target="_blank" rel="noopener">1803.08494</a>）為小 batch CNN 的折衷，<strong>RMSNorm</strong> Zhang &amp; Sennrich 2019（arXiv:<a href="https://arxiv.org/abs/1910.07467" target="_blank" rel="noopener">1910.07467</a>）為 LLaMA 等大模型常用。選擇前先看 batch size、序列性質與部署設定。</p>
+  <p data-lang="en">Tutorials often present BatchNorm and LayerNorm as interchangeable, but contexts differ. <strong>BatchNorm</strong> Ioffe &amp; Szegedy 2015 (arXiv:<a href="https://arxiv.org/abs/1502.03167" target="_blank" rel="noopener">1502.03167</a>) relies on batch statistics — strong on large-batch CNNs but unstable at small batch / variable length / 3D medical volumes with batch size 1–2, and the train/eval switch introduces distribution shift. <strong>LayerNorm</strong> Ba et al. 2016 (arXiv:<a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">1607.06450</a>) normalises per-sample across features and is the default for Transformers / RNNs / single-cell FMs. <strong>GroupNorm</strong> Wu &amp; He 2018 ECCV (arXiv:<a href="https://arxiv.org/abs/1803.08494" target="_blank" rel="noopener">1803.08494</a>) is a small-batch CNN compromise; <strong>RMSNorm</strong> Zhang &amp; Sennrich 2019 (arXiv:<a href="https://arxiv.org/abs/1910.07467" target="_blank" rel="noopener">1910.07467</a>) is now standard in LLaMA-style models. Pick by batch size, sequence nature, and deployment.</p>
+</div>
+</section>
+<nav class="page-nav">
+  <a href="../index.html"><span class="nav-dir" data-zh="← 教學首頁" data-en="← Tutorial home">← 教學首頁</span><span class="nav-title" data-zh="回到主教學頁" data-en="Back to tutorial hub">回到主教學頁</span></a>
+  <a href="../dl-quiz/index.html" target="_blank" rel="noopener"><span class="nav-dir" data-zh="互動考題 →" data-en="Interactive quiz →">互動考題 →</span><span class="nav-title" data-zh="互動式考題" data-en="Interactive Quiz">互動式考題</span></a>
+</nav>
+
+</main>
+<script src="../i18n.js"></script>
+</body>
+</html>

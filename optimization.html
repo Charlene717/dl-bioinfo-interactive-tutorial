@@ -1,0 +1,126 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Optimization — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html" class=active>Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 4 / 14</div><h1 data-zh="優化器" data-en="Optimization">優化器</h1><p class="subtitle" data-lang="zh">從 SGD 到 AdamW——梯度下降家族的數學與直覺。</p><p class="subtitle" data-lang="en">From SGD to AdamW — the math and intuition of the gradient-descent family.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="核心概念" data-en="CONCEPT">核心概念</div><h2 data-zh="梯度下降的三種尺度" data-en="Three Flavors of Gradient Descent">三種尺度</h2>
+<table class="comp-table">
+<thead><tr><th>Variant</th><th data-zh="每次用多少資料" data-en="Per step">每次用多少資料</th><th data-zh="特性" data-en="Property">特性</th></tr></thead>
+<tbody>
+<tr><td>Batch GD</td><td data-zh="全部 N 筆" data-en="All N samples">全部 N 筆</td><td data-zh="梯度準確但慢；對深度模型不可行" data-en="Accurate but slow; infeasible for deep models">準確但慢</td></tr>
+<tr><td>SGD</td><td>1</td><td data-zh="噪聲大但跳得出鞍點" data-en="Noisy but can escape saddle points">噪聲大</td></tr>
+<tr><td>Mini-batch SGD</td><td data-zh="B=32–512" data-en="B=32–512">B=32–512</td><td data-zh="折衷，GPU 友善（標配）" data-en="Compromise, GPU-friendly (default)">標配</td></tr>
+</tbody></table>
+</section>
+
+<section class="section"><div class="section-label" data-zh="數學" data-en="MATH">數學</h2></div><h2 data-zh="SGD → Momentum → Adam 的數學演進" data-en="Math evolution: SGD → Momentum → Adam">SGD → Momentum → Adam</h2>
+
+<div class="math-block"><span class="math-label">EQ 4.1 · Vanilla SGD</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">θₜ₊₁ = θₜ − η · gₜ , &nbsp; gₜ = ∇<sub>θ</sub>L(θₜ; B<sub>t</sub>)</div>
+<div class="math-note" data-lang="zh">單純沿梯度反向走 η 步。η 太大會震盪，太小收斂慢。</div>
+<div class="math-note" data-lang="en">Walk η in negative-gradient direction. Too large → oscillate; too small → slow.</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 4.2 · SGD with Momentum (Polyak)</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">vₜ = β vₜ₋₁ + gₜ &nbsp;&nbsp;,&nbsp;&nbsp; θₜ₊₁ = θₜ − η vₜ &nbsp;&nbsp;(β≈0.9)</div>
+<div class="math-note" data-lang="zh">把梯度想成「加速度」，累積成「速度」v：相關方向上指數加權平均，無關方向上互相抵消。可大幅加速狹長谷地的收斂並抑制震盪。</div>
+<div class="math-note" data-lang="en">Treat gradients as acceleration that build up velocity v: aligned directions reinforce, perpendicular ones cancel. Greatly accelerates long-valley convergence and damps oscillations.</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 4.3 · RMSProp (Hinton)</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">sₜ = ρ sₜ₋₁ + (1−ρ) gₜ² &nbsp;&nbsp;,&nbsp;&nbsp; θₜ₊₁ = θₜ − η · gₜ / (√sₜ + ε)</div>
+<div class="math-note" data-lang="zh">每個參數有自己的學習率：用「平方梯度的指數移動平均」做正規化，讓陡峭方向學習率縮小、平緩方向學習率放大。</div>
+<div class="math-note" data-lang="en">Per-parameter learning rate: normalize by EMA of squared gradients — shrinks lr on steep directions, enlarges on flat ones.</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 4.4 · Adam (Kingma & Ba, 2014)</span>
+<div style="font-size:1rem;text-align:left;padding:6px 0;line-height:1.9">
+&nbsp; m<sub>t</sub> = β₁ m<sub>t−1</sub> + (1−β₁) g<sub>t</sub> &nbsp;&nbsp;<em>(一階動量，估計梯度均值)</em><br>
+&nbsp; v<sub>t</sub> = β₂ v<sub>t−1</sub> + (1−β₂) g<sub>t</sub>² &nbsp;<em>(二階動量，估計梯度變異)</em><br>
+&nbsp; m̂<sub>t</sub> = m<sub>t</sub>/(1−β₁<sup>t</sup>) , &nbsp; v̂<sub>t</sub> = v<sub>t</sub>/(1−β₂<sup>t</sup>) &nbsp;<em>(偏差校正)</em><br>
+&nbsp; θ<sub>t+1</sub> = θ<sub>t</sub> − η · m̂<sub>t</sub> / (√v̂<sub>t</sub> + ε)
+</div>
+<div class="math-note" data-lang="zh">Adam = Momentum + RMSProp + 偏差校正。預設 β₁=0.9, β₂=0.999, ε=1e-8，η=1e-3。直觀理解：m̂ 給「方向感」，√v̂ 給「步幅自適應」。</div>
+<div class="math-note" data-lang="en">Adam = Momentum + RMSProp + bias correction. Defaults β₁=0.9, β₂=0.999, ε=1e-8, η=1e-3. Intuition: m̂ provides direction, √v̂ adapts step size.</div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>AdamW（Loshchilov 2019）</strong>：把 weight decay 從梯度中「解耦」，直接在更新時 θ ← θ(1−ηλ) − η·... 。這是 BERT、Transformer 訓練的標配。</div><div data-lang="en"><strong>AdamW (Loshchilov 2019):</strong> decouples weight decay from gradients — applies θ ← θ(1−ηλ) − η·... directly. The default for BERT and Transformer training.</div></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="學習率排程" data-en="LR SCHEDULES">學習率排程</div><h2 data-zh="學習率不該是常數" data-en="Learning rate should not be constant">學習率不該是常數</h2>
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">📉</div><h4>Step / Cosine</h4><p data-lang="zh">CosineAnnealing 隨訓練平滑遞減；ImageNet 與大型 CNN 主流。</p><p data-lang="en">CosineAnnealing decreases smoothly; standard for ImageNet and large CNNs.</p></div>
+<div class="card"><div class="card-icon">🔥</div><h4>Warmup</h4><p data-lang="zh">前幾百 step 從 0 線性升到目標，避免一開始 m/v 估計不穩。Transformer 必用。</p><p data-lang="en">Linear ramp from 0 over a few hundred steps; mandatory for Transformers.</p></div>
+<div class="card"><div class="card-icon">📊</div><h4>OneCycle</h4><p data-lang="zh">先升後降，配合「LR finder」找峰值；fast.ai 推廣。</p><p data-lang="en">Up-then-down; pair with an LR-finder. Popularized by fast.ai.</p></div>
+<div class="card"><div class="card-icon">🎯</div><h4>ReduceLROnPlateau</h4><p data-lang="zh">驗證 loss 停滯時自動 × 0.1；簡單實用。</p><p data-lang="en">Multiply lr by 0.1 when val-loss plateaus; simple and effective.</p></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="優化器在二次函數上的軌跡" data-en="Optimizer Trajectories on a Quadratic">優化器軌跡比較</h2>
+<div data-lang="zh"><p>在 Rosenbrock-like 損失上比較 SGD、Momentum、Adam 的收斂路徑。</p></div>
+<div data-lang="en"><p>Compare convergence paths of SGD, Momentum, Adam on a Rosenbrock-like loss.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>η (learning rate) <span id="valEta">0.05</span></label><input type="range" id="sliderEta" min="0.01" max="0.3" value="0.05" step="0.01"></div>
+<div id="optDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:340px;"><canvas id="optChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<div class="code-tab-content active" id="pt1"><pre>optimizer = torch.optim.<span class="func">AdamW</span>(model.<span class="func">parameters</span>(), lr=<span class="num">1e-3</span>, weight_decay=<span class="num">1e-2</span>)
+scheduler = torch.optim.lr_scheduler.<span class="func">CosineAnnealingLR</span>(optimizer, T_max=<span class="num">100</span>)
+
+<span class="kw">for</span> epoch <span class="kw">in</span> <span class="func">range</span>(epochs):
+    <span class="kw">for</span> x, y <span class="kw">in</span> loader:
+        optimizer.<span class="func">zero_grad</span>()
+        loss = criterion(model(x), y)
+        loss.<span class="func">backward</span>()
+        torch.nn.utils.<span class="func">clip_grad_norm_</span>(model.<span class="func">parameters</span>(), <span class="num">1.0</span>)   <span class="comment"># 梯度裁剪</span>
+        optimizer.<span class="func">step</span>()
+    scheduler.<span class="func">step</span>()</pre></div>
+<div class="code-tab-content" id="tf1"><pre>optimizer = tf.keras.optimizers.<span class="func">AdamW</span>(learning_rate=<span class="num">1e-3</span>, weight_decay=<span class="num">1e-2</span>, clipnorm=<span class="num">1.0</span>)
+schedule = tf.keras.optimizers.schedules.<span class="func">CosineDecay</span>(initial_learning_rate=<span class="num">1e-3</span>, decay_steps=<span class="num">10000</span>)
+optimizer = tf.keras.optimizers.<span class="func">AdamW</span>(learning_rate=schedule, weight_decay=<span class="num">1e-2</span>)
+
+model.<span class="func">compile</span>(optimizer=optimizer, loss=<span class="str">'sparse_categorical_crossentropy'</span>, metrics=[<span class="str">'accuracy'</span>])
+model.<span class="func">fit</span>(x_train, y_train, epochs=<span class="num">100</span>, batch_size=<span class="num">128</span>)</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Adam 中的「偏差校正」是為了？</p><p data-lang="en">Adam's "bias correction" is for?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 修正梯度方向錯誤</span><span data-lang="en">A. Fix wrong gradient direction</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 修正 batch 大小不一</span><span data-lang="en">B. Fix uneven batch sizes</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 補償 m、v 在訓練初期被初始化為 0 的偏差</span><span data-lang="en">C. Compensate for m, v initialized at 0 (early steps)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 抵消數值精度誤差</span><span data-lang="en">D. Offset numerical precision errors</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">為什麼 Transformer 訓練幾乎必用 warmup？</p><p data-lang="en">Why do Transformers almost always need warmup?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 訓練初期 Adam 的 v 估計不穩，立即大學習率會發散</span><span data-lang="en">A. Adam's v estimate is unstable early; large lr immediately diverges</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 為了讓 GPU 暖機</span><span data-lang="en">B. To warm up the GPU</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Attention 計算成本高</span><span data-lang="en">C. Attention is expensive</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 需要先載入 pretrained 權重</span><span data-lang="en">D. Need to load pretrained weights first</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="backpropagation.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.3 反向傳播" data-en="Ch.3 Backpropagation">Ch.3 反向傳播</span></a><a href="regularization.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.5 正則化" data-en="Ch.5 Regularization">Ch.5 正則化</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// Optimizer trajectory on  f(x,y)=10x²+y²
+function gradF(x,y){return [20*x, 2*y];}
+function runOpt(opt,eta){const pts=[[3.5,3.5]];let x=3.5,y=3.5,vx=0,vy=0,mx=0,my=0,sx=0,sy=0;const beta1=0.9,beta2=0.999;for(let t=1;t<=80;t++){const [gx,gy]=gradF(x,y);if(opt==='sgd'){x-=eta*gx;y-=eta*gy;}else if(opt==='mom'){vx=0.9*vx+gx;vy=0.9*vy+gy;x-=eta*vx;y-=eta*vy;}else{mx=beta1*mx+(1-beta1)*gx;my=beta1*my+(1-beta1)*gy;sx=beta2*sx+(1-beta2)*gx*gx;sy=beta2*sy+(1-beta2)*gy*gy;const mhx=mx/(1-beta1**t),mhy=my/(1-beta1**t),shx=sx/(1-beta2**t),shy=sy/(1-beta2**t);x-=eta*mhx/(Math.sqrt(shx)+1e-8);y-=eta*mhy/(Math.sqrt(shy)+1e-8);}pts.push([x,y]);}return pts;}
+const optChart=new Chart(document.getElementById('optChart'),{type:'scatter',data:{datasets:[{label:'SGD',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.2)',showLine:true,pointRadius:2},{label:'Momentum',data:[],borderColor:'#d4a03c',showLine:true,pointRadius:2},{label:'Adam',data:[],borderColor:'#1a6b5a',showLine:true,pointRadius:2}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{min:-4,max:4,title:{display:true,text:'x'}},y:{min:-4,max:4,title:{display:true,text:'y'}}}}});
+function upOpt(){const eta=+document.getElementById('sliderEta').value;document.getElementById('valEta').textContent=eta.toFixed(2);const sgd=runOpt('sgd',eta).map(([x,y])=>({x,y}));const mom=runOpt('mom',eta*0.3).map(([x,y])=>({x,y}));const adam=runOpt('adam',eta*5).map(([x,y])=>({x,y}));optChart.data.datasets[0].data=sgd;optChart.data.datasets[1].data=mom;optChart.data.datasets[2].data=adam;optChart.update('none');const L=I18n.get();document.getElementById('optDesc').innerHTML=L==='zh'?'損失 f(x,y)=10x²+y²（狹長谷地）；'+(eta>0.2?'⚠️ η 偏大，SGD 可能發散；':'')+'Adam 不受方向梯度大小影響，路徑最直接':'Loss f(x,y)=10x²+y² (narrow valley); '+(eta>0.2?'⚠️ η large, SGD may diverge; ':'')+'Adam normalizes per-direction so its path is most direct';}
+document.getElementById('sliderEta').addEventListener('input',upOpt);document.addEventListener('langchange',upOpt);upOpt();
+
+window._QF={zh:{q1_y:'正確！m=v=0 起始造成早期估計偏向 0。',q1_n:'答案是 C。初始化 0 導致前幾步 m̂、v̂ 需放大。',q2_y:'正確！這正是 Vaswani et al. 2017 強調的關鍵細節。',q2_n:'答案是 A。沒有 warmup，Transformer 訓練常常 NaN。'},en:{q1_y:'Correct! m=v=0 init biases early estimates toward 0.',q1_n:'Answer: C. Bias correction undoes the zero-init bias.',q2_y:'Correct — emphasized in Vaswani et al. 2017.',q2_n:'Answer: A. Without warmup Transformers frequently diverge to NaN.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

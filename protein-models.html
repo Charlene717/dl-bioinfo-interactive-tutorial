@@ -1,0 +1,141 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Protein Models — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html" class=active>Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 12 / 14</div><h1 data-zh="蛋白質結構與語言模型" data-en="Protein Structure & Language Models">蛋白質結構與語言模型</h1><p class="subtitle" data-lang="zh">AlphaFold 2 / 3、ESM2 / 3 與 ESMFold——50 年難題的 DL 解答。</p><p class="subtitle" data-lang="en">AlphaFold 2 / 3, ESM2 / 3, ESMFold — DL's answer to a 50-year-old problem.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="問題" data-en="THE PROBLEM">問題</div><h2 data-zh="蛋白質摺疊問題" data-en="The Protein Folding Problem">蛋白質摺疊問題</h2>
+<div data-lang="zh"><p>Anfinsen 1961 證明：蛋白質的 3D 結構由其胺基酸序列決定。但給定序列預測結構，是計算生物學 50 年的大魔王。CASP 競賽 1994 開辦，DL 出現前最佳結構預測 GDT-TS 約 40 分；AlphaFold 1 (2018) 拉到 58，<strong>AlphaFold 2 (2020) 飆到 92.4 分</strong>——這個結果被《Science》譽為 2021 年度突破。</p></div>
+<div data-lang="en"><p>Anfinsen (1961) showed: a protein's 3D structure is determined by its sequence. Yet predicting structure from sequence has been a 50-year grand challenge. CASP started in 1994; pre-DL best GDT-TS was ~40; AlphaFold 1 (2018) reached 58; <strong>AlphaFold 2 (2020) hit 92.4</strong> — Science's 2021 Breakthrough of the Year.</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="AlphaFold 2" data-en="AlphaFold 2">AlphaFold 2</div><h2 data-zh="AlphaFold 2 架構解析" data-en="AlphaFold 2 Architecture">AlphaFold 2</h2>
+<div data-lang="zh"><p>核心三組件：</p>
+<ol style="margin-left:24px">
+<li><strong>Input embedder：</strong>序列 + MSA（多序列比對，由 HMMer/HHblits 抓取演化資訊）+ template，建立成兩條 representation：MSA repr 與 pair repr (殘基對特徵)。</li>
+<li><strong>Evoformer（48 個 block）：</strong>用<strong>三角形多頭注意力</strong>讓 MSA 與 pair repr 反覆精煉，同時注入幾何一致性約束（triangle inequality）。</li>
+<li><strong>Structure module：</strong>把 pair repr 翻譯成原子 3D 座標，使用 IPA (Invariant Point Attention) 保證 SE(3) 等變。loss 包含 FAPE (Frame-Aligned Point Error) 與 confidence (pLDDT)。</li>
+</ol>
+<p>關鍵創新：<strong>遞迴精煉 (recycling)</strong>——把輸出再餵回輸入 3 次；<strong>self-distillation</strong>——用模型自己預測的結構擴充訓練集。</p></div>
+<div data-lang="en"><p>Three core components:</p>
+<ol style="margin-left:24px">
+<li><strong>Input embedder:</strong> sequence + MSA (multi-sequence alignment from HMMer/HHblits) + templates → two streams: MSA repr and pair repr (per-residue-pair features).</li>
+<li><strong>Evoformer (48 blocks):</strong> uses <strong>triangular multi-head attention</strong> to refine MSA and pair reprs jointly while enforcing geometric consistency (triangle inequality).</li>
+<li><strong>Structure module:</strong> turns pair repr into atom 3D coordinates via IPA (Invariant Point Attention), preserving SE(3) equivariance. Loss = FAPE (Frame-Aligned Point Error) + pLDDT confidence.</li>
+</ol>
+<p>Key innovations: <strong>recycling</strong> (feed output back as input ×3) and <strong>self-distillation</strong> (augment training with model's own confident predictions).</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="AlphaFold 3" data-en="AlphaFold 3">AlphaFold 3</div><h2 data-zh="AlphaFold 3 (Nature 2024)" data-en="AlphaFold 3 (Nature 2024)">AlphaFold 3</h2>
+<div data-lang="zh"><p>2024 年 5 月發布的 AF3 是 DeepMind + Isomorphic Labs 的新一代模型，能預測蛋白質 + 核酸 + 小分子 + 離子 + 修飾殘基的<strong>複合物結構</strong>。重大改動：</p>
+<ul style="margin-left:24px">
+<li><strong>Pairformer 取代 Evoformer：</strong>MSA embedding block 變小變簡單，但保留 pair representation。</li>
+<li><strong>Diffusion-based structure decoder：</strong>把 Structure module 換成<strong>原子座標 diffusion model</strong>，從噪聲開始反向去噪生成 3D 結構。</li>
+<li>多模態同步預測：可同時處理蛋白-蛋白、蛋白-DNA、蛋白-小分子複合物。</li>
+</ul>
+<p><strong>效能：</strong>蛋白-配體互動 76% accuracy（AF2+docking 僅 22%）；抗體-抗原預測大幅優於 AF-Multimer v2.3。</p></div>
+<div data-lang="en"><p>AF3 (DeepMind + Isomorphic Labs, May 2024) predicts joint structures of proteins + nucleic acids + small molecules + ions + modified residues. Major changes:</p>
+<ul style="margin-left:24px">
+<li><strong>Pairformer replaces Evoformer:</strong> smaller, simpler MSA block; pair representation preserved.</li>
+<li><strong>Diffusion-based structure decoder:</strong> structure module replaced by an <strong>atom-coordinate diffusion model</strong> that denoises from random noise to 3D structure.</li>
+<li>Multimodal: handles protein-protein, protein-DNA, protein-ligand complexes jointly.</li>
+</ul>
+<p><strong>Performance:</strong> 76% accuracy on protein-ligand poses (AF2+docking: 22%); much better antibody-antigen than AF-Multimer v2.3.</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="蛋白質語言模型" data-en="Protein Language Models">蛋白質語言模型</h2></div><h2 data-zh="ESM 系列：蛋白質的 BERT/GPT" data-en="ESM Family: BERT/GPT for proteins">ESM 系列</h2>
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">🧬</div><h4>ESM-1b / ESM-2 (2021-2023)</h4><p data-lang="zh">Meta AI 的蛋白質 Transformer，masked language model 訓練 (UniRef 250M 序列)。ESM-2-15B 學到「無 MSA」也能編碼結構資訊。輸出 embeddings 廣用於功能預測、變異效應、結合位識別。</p><p data-lang="en">Meta AI's protein Transformer, masked LM trained on 250M UniRef sequences. ESM-2-15B encodes structural information without MSA. Embeddings power function prediction, variant effect, binding site detection.</p></div>
+<div class="card"><div class="card-icon">⚡</div><h4>ESMFold (2023)</h4><p data-lang="zh">直接從 ESM-2 embedding 預測結構，<strong>不需 MSA</strong>。速度比 AF2 快 60×，準確度略低但對 metagenomic 序列有用。</p><p data-lang="en">Predicts structure directly from ESM-2 embeddings — <strong>no MSA</strong>. 60× faster than AF2; slightly less accurate but invaluable for metagenomic sequences.</p></div>
+<div class="card"><div class="card-icon">🚀</div><h4>ESM3 (Science 2025)</h4><p data-lang="zh">EvolutionaryScale 推出，<strong>多模態生成模型</strong>：把序列、結構（VQ tokenized）、功能描述都當成 token 流，同時學三種模態。最大版本 98B 參數，2.78B 蛋白質訓練。可條件生成新蛋白：給定功能描述 + 局部結構 → 完整序列+結構。</p><p data-lang="en">EvolutionaryScale's <strong>multimodal generative</strong> model: sequence + structure (VQ tokenized) + function descriptions are unified as discrete tokens. Largest version: 98B params, 2.78B proteins. Can prompt-generate new proteins from function + partial structure.</p></div>
+<div class="card"><div class="card-icon">🎨</div><h4>RFdiffusion / ProteinMPNN</h4><p data-lang="zh">Baker lab：RFdiffusion 用 diffusion 從頭設計骨架；ProteinMPNN 給骨架反向設計序列。已用於設計新型結合蛋白、酶。</p><p data-lang="en">Baker lab: RFdiffusion designs backbones via diffusion; ProteinMPNN inverse-designs sequence for a backbone. Used to design new binders, enzymes.</p></div>
+</div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="MSA 深度 × 結構準確度" data-en="MSA Depth × Structure Accuracy">MSA 深度的影響</h2>
+<div data-lang="zh"><p>AlphaFold 2 強烈依賴 MSA 深度——拖動觀察 GDT-TS 的飽和曲線。ESMFold 不需 MSA，所以是水平線。</p></div>
+<div data-lang="en"><p>AlphaFold 2 depends strongly on MSA depth — drag to see the saturation curve. ESMFold needs no MSA, so its line is flat.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>log₁₀(MSA depth) <span id="valM">2</span></label><input type="range" id="sliderM" min="0" max="4" value="2" step="0.1"></div>
+<div id="msaDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
+<div class="chart-container" style="height:300px;"><canvas id="msaChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'h1')">ESMFold (HF)</button><button class="code-tab-btn" onclick="switchTab(this,'h2')">ESM-2 embedding</button><button class="code-tab-btn" onclick="switchTab(this,'h3')">AlphaFold 3 (API)</button></div>
+<div class="code-tab-content active" id="h1"><pre><span class="kw">from</span> transformers <span class="kw">import</span> EsmForProteinFolding, AutoTokenizer
+<span class="kw">import</span> torch
+
+model = EsmForProteinFolding.<span class="func">from_pretrained</span>(<span class="str">"facebook/esmfold_v1"</span>)
+tok = AutoTokenizer.<span class="func">from_pretrained</span>(<span class="str">"facebook/esmfold_v1"</span>)
+model = model.<span class="func">cuda</span>().<span class="func">eval</span>()
+
+seq = <span class="str">"MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAP..."</span>
+inp = tok([seq], return_tensors=<span class="str">"pt"</span>, add_special_tokens=<span class="kw">False</span>).<span class="func">to</span>(<span class="str">"cuda"</span>)
+<span class="kw">with</span> torch.<span class="func">no_grad</span>():
+    out = model(**inp)
+pdb = model.<span class="func">output_to_pdb</span>(out)[<span class="num">0</span>]
+<span class="kw">with</span> <span class="func">open</span>(<span class="str">"pred.pdb"</span>, <span class="str">"w"</span>) <span class="kw">as</span> f: f.<span class="func">write</span>(pdb)</pre></div>
+<div class="code-tab-content" id="h2"><pre><span class="kw">from</span> transformers <span class="kw">import</span> AutoTokenizer, AutoModel
+tok = AutoTokenizer.<span class="func">from_pretrained</span>(<span class="str">"facebook/esm2_t33_650M_UR50D"</span>)
+m   = AutoModel.<span class="func">from_pretrained</span>(<span class="str">"facebook/esm2_t33_650M_UR50D"</span>)
+
+inputs = tok([seq], return_tensors=<span class="str">"pt"</span>, padding=<span class="kw">True</span>)
+embed = m(**inputs).last_hidden_state    <span class="comment"># (1, L+2, 1280)</span>
+<span class="comment"># 取 mean pool → 蛋白質級別 fingerprint，可餵入下游分類器</span>
+fp = embed.<span class="func">mean</span>(<span class="num">1</span>)</pre></div>
+<div class="code-tab-content" id="h3"><pre><span class="comment"># AlphaFold 3 目前透過 AlphaFold Server (web) 提供推論服務</span>
+<span class="comment"># 或使用 2024 年釋出的開源權重（學術用途）</span>
+<span class="comment"># 1. https://alphafoldserver.com 上傳序列/SMILES → 拿 PDB/CIF</span>
+<span class="comment"># 2. 開源實作 alphafold3 (GitHub: deepmind/alphafold3)</span>
+
+<span class="kw">from</span> alphafold3.model.run <span class="kw">import</span> Pipeline
+pipe = <span class="func">Pipeline</span>(weights_dir=<span class="str">"./af3_weights"</span>)
+result = pipe.<span class="func">predict</span>(
+    proteins=[<span class="str">"MKTAY..."</span>],
+    ligands=[<span class="str">"CCO"</span>],       <span class="comment"># SMILES of ethanol</span>
+    n_recycles=<span class="num">10</span>,
+)
+result.<span class="func">save_pdb</span>(<span class="str">"complex.pdb"</span>)</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">AlphaFold 3 相較 AlphaFold 2 的最重大架構改動是？</p><p data-lang="en">AlphaFold 3's biggest architectural change vs. AF2?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 移除 Transformer</span><span data-lang="en">A. Removed Transformer</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 改用 RNN</span><span data-lang="en">B. Switched to RNN</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Structure module 換成 diffusion-based atom coordinate decoder</span><span data-lang="en">C. Structure module replaced by a diffusion-based atom coordinate decoder</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 移除所有 attention</span><span data-lang="en">D. Removed all attention</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">ESMFold 相較 AlphaFold 2 的關鍵差異是？</p><p data-lang="en">Key difference of ESMFold vs. AlphaFold 2?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 不需要 MSA，速度快 ~60×</span><span data-lang="en">A. No MSA required; ~60× faster</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 準確度永遠更高</span><span data-lang="en">B. Always more accurate</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 用 CNN 取代 Transformer</span><span data-lang="en">C. Replaces Transformer with CNN</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 只能預測單一胺基酸</span><span data-lang="en">D. Predicts only single residues</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="genomic-sequences.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.11 基因組序列" data-en="Ch.11 Genomic Sequences">Ch.11 基因組序列</span></a><a href="single-cell-dl.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.13 單細胞 DL" data-en="Ch.13 Single-cell DL">Ch.13 單細胞 DL</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// MSA depth chart
+const xs=Array.from({length:50},(_,i)=>i*0.08);
+const af2Curve=xs.map(x=>40+55*(1-Math.exp(-(x-0.3)/0.8)));
+const af1Curve=xs.map(x=>30+30*(1-Math.exp(-(x-0.3)/0.6)));
+const esmCurve=xs.map(()=>78);
+const msaChart=new Chart(document.getElementById('msaChart'),{type:'line',data:{labels:xs.map(x=>x.toFixed(1)),datasets:[{label:'AlphaFold 2',data:af2Curve,borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.3,fill:false,pointRadius:0},{label:'AlphaFold 1',data:af1Curve,borderColor:'#d4a03c',tension:0.3,fill:false,pointRadius:0},{label:'ESMFold (no MSA)',data:esmCurve,borderColor:'#c0392b',borderDash:[6,4],tension:0,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'log₁₀(MSA depth)'}},y:{min:20,max:100,title:{display:true,text:'GDT-TS'}}}}});
+function upMSA(){const m=+document.getElementById('sliderM').value;document.getElementById('valM').textContent=m.toFixed(1);const idx=Math.min(Math.round(m/0.08),xs.length-1);const af2=af2Curve[idx],af1=af1Curve[idx];const L=I18n.get();document.getElementById('msaDesc').innerHTML=(L==='zh'?'MSA 約 10^'+m.toFixed(1)+' 序列：AF2='+af2.toFixed(1)+', AF1='+af1.toFixed(1)+', ESMFold=78':'MSA ~10^'+m.toFixed(1)+': AF2='+af2.toFixed(1)+', AF1='+af1.toFixed(1)+', ESMFold=78')+' · '+(m<1?(L==='zh'?'⚠️ MSA 不足，AF2 表現大降':'⚠️ Shallow MSA hurts AF2'):'');}
+document.getElementById('sliderM').addEventListener('input',upMSA);document.addEventListener('langchange',upMSA);upMSA();
+
+window._QF={zh:{q1_y:'正確！AF3 把 structure module 換成 diffusion，這是最大改動。',q1_n:'答案是 C。AF3 用 diffusion-based atom coordinate decoder。',q2_y:'正確！ESMFold 直接用 PLM embedding，不需做 MSA 搜尋。',q2_n:'答案是 A。免去 MSA 是 ESMFold 的速度關鍵。'},en:{q1_y:'Correct — replacing the structure module with diffusion is AF3’s biggest change.',q1_n:'Answer: C. AF3 uses a diffusion-based atom coordinate decoder.',q2_y:'Correct — ESMFold uses PLM embeddings directly, no MSA search.',q2_n:'Answer: A. Skipping MSA is what makes ESMFold fast.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>
