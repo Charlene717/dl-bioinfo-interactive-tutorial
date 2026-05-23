@@ -3,92 +3,678 @@
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 4 / 14</div><h1 data-zh="優化器" data-en="Optimization">優化器</h1><p class="subtitle" data-lang="zh">從 SGD 到 AdamW——梯度下降家族的數學與直覺。</p><p class="subtitle" data-lang="en">From SGD to AdamW — the math and intuition of the gradient-descent family.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 4 / 14</div><h1 data-zh="優化器" data-en="Optimization">優化器</h1><p class="subtitle" data-lang="zh">從 SGD 到 AdamW、Lion、Sophia——梯度下降家族的數學、直覺與實戰選用指南。</p><p class="subtitle" data-lang="en">From SGD to AdamW, Lion, and Sophia — the math, intuition, and practical playbook of the gradient-descent family.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="核心概念" data-en="CONCEPT">核心概念</div><h2 data-zh="梯度下降的三種尺度" data-en="Three Flavors of Gradient Descent">三種尺度</h2>
-<table class="comp-table">
-<thead><tr><th>Variant</th><th data-zh="每次用多少資料" data-en="Per step">每次用多少資料</th><th data-zh="特性" data-en="Property">特性</th></tr></thead>
-<tbody>
-<tr><td>Batch GD</td><td data-zh="全部 N 筆" data-en="All N samples">全部 N 筆</td><td data-zh="梯度準確但慢；對深度模型不可行" data-en="Accurate but slow; infeasible for deep models">準確但慢</td></tr>
-<tr><td>SGD</td><td>1</td><td data-zh="噪聲大但跳得出鞍點" data-en="Noisy but can escape saddle points">噪聲大</td></tr>
-<tr><td>Mini-batch SGD</td><td data-zh="B=32–512" data-en="B=32–512">B=32–512</td><td data-zh="折衷，GPU 友善（標配）" data-en="Compromise, GPU-friendly (default)">標配</td></tr>
-</tbody></table>
+
+<div class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="概覽：優化是 DL 的引擎" data-en="Overview: Optimization is the engine">概覽：優化是 DL 的引擎</a></li>
+<li><a href="#landscape" data-zh="核心問題：loss 景觀" data-en="The core problem: loss landscape">核心問題：loss 景觀</a></li>
+<li><a href="#scales" data-zh="三種尺度的梯度下降" data-en="Three scales of gradient descent">三種尺度的梯度下降</a></li>
+<li><a href="#timeline" data-zh="歷史脈絡（1847→2024）" data-en="Historical timeline (1847→2024)">歷史脈絡</a></li>
+<li><a href="#math" data-zh="數學深入：SGD → Adam → AdamW" data-en="Math deep-dive: SGD → Adam → AdamW">數學深入</a></li>
+<li><a href="#compare" data-zh="直覺對比：Momentum vs Adam" data-en="Intuition compare: Momentum vs Adam">直覺對比</a></li>
+<li><a href="#interact1" data-zh="互動 1：優化器軌跡" data-en="Interactive 1: Optimizer trajectories">互動 1：優化器軌跡</a></li>
+<li><a href="#interact2" data-zh="互動 2：學習率影響" data-en="Interactive 2: lr sensitivity">互動 2：學習率影響</a></li>
+<li><a href="#interact3" data-zh="互動 3：LR 排程視覺化" data-en="Interactive 3: LR schedules">互動 3：LR 排程</a></li>
+<li><a href="#schedules" data-zh="學習率排程詳解" data-en="LR schedules deep-dive">學習率排程詳解</a></li>
+<li><a href="#glossary" data-zh="專有名詞" data-en="Glossary">專有名詞</a></li>
+<li><a href="#tuning" data-zh="超參數調整決策樹" data-en="Hyperparameter decision tree">超參數調整</a></li>
+<li><a href="#pitfalls" data-zh="常見陷阱" data-en="Common pitfalls">常見陷阱</a></li>
+<li><a href="#largebatch" data-zh="大批量訓練" data-en="Large-batch training">大批量訓練</a></li>
+<li><a href="#cases" data-zh="案例研究" data-en="Case studies">案例研究</a></li>
+<li><a href="#discussion" data-zh="討論點" data-en="Discussion points">討論點</a></li>
+<li><a href="#bio" data-zh="生物應用" data-en="Bio applications">生物應用</a></li>
+<li><a href="#code" data-zh="程式碼範例" data-en="Code examples">程式碼範例</a></li>
+<li><a href="#faq" data-zh="FAQ" data-en="FAQ">FAQ</a></li>
+<li><a href="#further" data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</a></li>
+<li><a href="#quiz" data-zh="自我檢測" data-en="Self-check">自我檢測</a></li>
+</ol>
+</div>
+
+<section class="section" id="overview"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="優化是 DL 的引擎" data-en="Optimization is the engine of DL">優化是 DL 的引擎</span></h2>
+<div data-lang="zh"><p>深度學習的訓練本質上就是<strong>解一個有上億參數的非凸最小化問題</strong>。一次 ImageNet（120 萬張圖）在 8 張 A100 GPU 上跑 ResNet-50 完整 90 epoch 約需 6 小時；同樣的網路用「不好的優化器」可能多花 30–50% 時間，甚至完全收斂不到能用的準確率。所以「優化器」不只是「跑梯度下降」這麼簡單——它決定了模型最終會落在 loss 景觀的哪個盆地、能跑多快、是否在數值上穩定。</p>
+<p>本章帶你從 1847 年 Cauchy 寫下第一個梯度下降公式，一路走到 2024 年的 Sophia/Lion；我們會看 SGD 為何仍在 ResNet 上稱王、Adam 為何成了 Transformer 的代名詞、AdamW 為何取代了原版 Adam，以及學習率排程（warmup、cosine、OneCycle）為何往往比換優化器影響更大。</p></div>
+<div data-lang="en"><p>Training a deep model is fundamentally <strong>solving a non-convex minimization problem with hundreds of millions of parameters</strong>. One epoch of ImageNet (1.2M images) takes ResNet-50 about 1 hour even on 8 GPUs; the wrong optimizer can stretch the same job 30–50% longer or fail to reach a usable accuracy at all. So "the optimizer" is more than "run gradient descent": it decides which basin of the loss landscape your model lands in, how quickly it gets there, and whether the run is numerically stable.</p>
+<p>This chapter spans 1847 (Cauchy's gradient descent) to 2024 (Sophia/Lion). We'll see why SGD still rules ResNet/ImageNet, why Adam is the default for Transformers, why AdamW supplanted plain Adam, and why learning-rate scheduling (warmup, cosine, OneCycle) often matters more than the choice of optimizer itself.</p></div>
+
+<div class="analogy-box" data-lang-marker="zh">
+<h4>🎯 蒙眼下山 / Blindfolded mountain hike</h4>
+<p data-lang="zh">想像你被矇住眼放在阿爾卑斯山某處山腰，目標是走到海拔最低的山谷。每一步你只能<strong>用腳感受地面坡度</strong>（梯度），然後決定：要朝哪個方向走？步子要多大？要不要慣性繼續滑一下？要不要在陡坡上小步走、平地上大步走？這些決策對應到的就是 <strong>方向（momentum）、步幅（learning rate）、自適應（Adam 的 v）、排程（schedule）</strong>。SGD 是「每一步都重新摸地」；Momentum 是「順著前一步的方向滑」；Adam 則像「每隻腳都有 GPS，依地面崎嶇程度調步幅」。</p>
+<p data-lang="en">Picture being blindfolded on an Alpine slope; the goal is to find the lowest valley. Each step, you can only <strong>feel the ground tilt</strong> (gradient) and decide: which direction? how big a step? do I keep coasting from inertia? small steps on cliffs, long strides on flats? These are precisely <strong>direction (momentum), step size (lr), adaptive scaling (Adam's v), and scheduling</strong>. SGD = re-feel-ground every step; Momentum = coast in the previous direction; Adam = each foot has GPS and adjusts stride to ruggedness.</p>
+</div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">10⁸–10¹²</span><span class="kpi-label" data-zh="模型參數量" data-en="Model parameters">模型參數量</span></div>
+<div class="kpi-card"><span class="kpi-val">10⁵–10⁷</span><span class="kpi-label" data-zh="訓練 step 數" data-en="Training steps">訓練 step 數</span></div>
+<div class="kpi-card warn"><span class="kpi-val">2–5×</span><span class="kpi-label" data-zh="優化器差距" data-en="Optimizer speedup">優化器差距</span></div>
+<div class="kpi-card"><span class="kpi-val">~3</span><span class="kpi-label" data-zh="必調超參數" data-en="Must-tune HPs">必調超參數</span></div>
+</div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="數學" data-en="MATH">數學</h2></div><h2 data-zh="SGD → Momentum → Adam 的數學演進" data-en="Math evolution: SGD → Momentum → Adam">SGD → Momentum → Adam</h2>
+<section class="section" id="landscape"><div class="section-label" data-zh="景觀" data-en="LANDSCAPE">景觀</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="核心問題：loss 景觀" data-en="The core problem: loss landscape">核心問題：loss 景觀</span></h2>
+<div data-lang="zh"><p>DL 的 loss 函數 L(θ) 是參數空間 ℝᴺ 上的高維曲面（N 可達 10¹⁰）。我們對它幾乎一無所知，只能靠局部梯度往低處走。<strong>Dauphin et al. 2014</strong>（NeurIPS）用隨機矩陣理論證明：在高維 N→∞ 的情境下，「局部極小值」幾乎都<em>退化成全域最佳的近似</em>，而<strong>鞍點（saddle points）才是真正的瓶頸</strong>——梯度也是 0，但有些方向繼續下降。SGD 的噪聲恰好能踹出鞍點，這是它在實務上表現好的關鍵之一。</p>
+<p><strong>平坦解（flat minima）vs 尖銳解（sharp minima）</strong>：Hochreiter & Schmidhuber 1997、Keskar et al. 2017 觀察到，<em>泛化能力與最小值的「平坦度」相關</em>——平坦谷地中參數小幅擾動仍維持低 loss，對應到驗證 loss 也低。大 batch 訓練容易陷入 sharp minima、泛化差；小 batch SGD 的隨機性偏好 flat minima。</p></div>
+<div data-lang="en"><p>The loss L(θ) is a surface in ℝᴺ with N up to 10¹⁰. We know almost nothing globally — only the local gradient. <strong>Dauphin et al. 2014</strong> (NeurIPS) used random matrix theory to argue that in the N→∞ regime, almost all "local minima" are <em>near-global</em> while <strong>saddle points</strong> are the real bottleneck: gradient is zero but some directions still go down. SGD's noise kicks the iterate off saddles — one of the practical reasons it works.</p>
+<p><strong>Flat vs sharp minima</strong>: Hochreiter & Schmidhuber (1997) and Keskar et al. (2017) showed generalization correlates with flatness — small perturbations of θ in a flat basin keep loss low, so val-loss is also low. Large-batch training tends to land in sharp minima with poor generalization; small-batch SGD's stochasticity prefers flat basins.</p></div>
+
+<div class="matrix-vis">  L(θ)
+        ╱│╲           saddle (gradient=0, indefinite Hessian)
+       ╱ │ ╲          ↓
+      ╱  ●  ╲ ╱╲     ╭─────╮
+     ╱   │   ╳  ╲   ╱       ╲   ← flat min (good generalization)
+    ╱    │   ╱╲  ╲ ╱         ╲
+═══╧═════╧══╧══╲══╧═══════════╧═══  θ
+                ╲                 ↑
+                 sharp min (overfit-prone)
+              <span class="hl-row">SGD noise tends to bounce out of sharp basins → flatter solutions</span></div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>flat-vs-sharp 之爭</strong>：Dinh et al. 2017 指出「平坦度」並非<em>重新參數化</em>不變的（rescale 權重可任意改變 Hessian 譜），所以「flat minima 泛化好」的因果關係仍有爭議。但 PAC-Bayes 視角（Dziugaite & Roy 2017、Foret et al. 2021 SAM）依然把它當作有用的歸納偏置。</div><div data-lang="en"><strong>The flat-vs-sharp debate</strong>: Dinh et al. (2017) showed "flatness" isn't reparametrization-invariant — rescaling weights can change the Hessian spectrum arbitrarily — so the causal link is contested. Still, the PAC-Bayes view (Dziugaite & Roy 2017; Foret et al. 2021, SAM) treats flatness as a useful inductive bias.</div></div>
+</section>
+
+<section class="section" id="scales"><div class="section-label" data-zh="尺度" data-en="SCALES">尺度</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="三種尺度的梯度下降" data-en="Three scales of gradient descent">三種尺度的梯度下降</span></h2>
+<div data-lang="zh"><p>所有梯度下降演算法都要回答一個問題：<strong>計算梯度時，要用多少筆資料？</strong>三種尺度在「梯度準確度 vs 計算成本 vs 噪聲水準」之間做不同權衡。</p></div>
+<div data-lang="en"><p>Every gradient-descent algorithm answers the same first question: <strong>how many samples to compute the gradient on?</strong> The three regimes trade off accuracy vs cost vs noise.</p></div>
+
+<table class="comp-table">
+<thead><tr><th>Variant</th><th data-zh="每步資料" data-en="Per step">每步資料</th><th data-zh="梯度準確" data-en="Grad accuracy">梯度準確</th><th data-zh="噪聲" data-en="Noise">噪聲</th><th data-zh="GPU 利用率" data-en="GPU util">GPU 利用率</th><th data-zh="收斂速度" data-en="Convergence">收斂速度</th><th data-zh="實務地位" data-en="Status">實務地位</th></tr></thead>
+<tbody>
+<tr><td><strong>Batch GD</strong></td><td data-zh="全部 N 筆" data-en="All N samples">全部 N 筆</td><td data-zh="幾乎完美" data-en="Near-perfect">幾乎完美</td><td data-zh="0" data-en="0">0</td><td data-zh="不可能（顯卡裝不下）" data-en="impossible (OOM)">不可能</td><td data-zh="每步進步大但 step 太貴" data-en="big steps but expensive">每步進步大</td><td data-zh="僅理論討論" data-en="theory only">理論</td></tr>
+<tr><td><strong>SGD（純）</strong></td><td>1</td><td data-zh="差，方差大" data-en="poor, high variance">差</td><td data-zh="極高" data-en="very high">極高</td><td data-zh="極低（無批次平行）" data-en="very low">極低</td><td data-zh="震盪但易跳出鞍點" data-en="bouncy, escapes saddles">易跳鞍點</td><td data-zh="罕用" data-en="rare">罕用</td></tr>
+<tr><td><strong>Mini-batch SGD</strong></td><td>B=32–4096</td><td data-zh="中等（B 越大越準）" data-en="medium">中等</td><td data-zh="中等" data-en="medium">中等</td><td data-zh="高（GPU 偏好 B≥64）" data-en="high">高</td><td data-zh="實務最快" data-en="best in practice">最快</td><td data-zh="✅ 業界標配" data-en="✅ industry default">✅ 標配</td></tr>
+</tbody></table>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">32–512</span><span class="kpi-label" data-zh="CV 典型 batch" data-en="CV typical batch">CV 典型 batch</span></div>
+<div class="kpi-card"><span class="kpi-val">128–8192</span><span class="kpi-label" data-zh="NLP 典型 batch" data-en="NLP typical batch">NLP 典型 batch</span></div>
+<div class="kpi-card"><span class="kpi-val">4M</span><span class="kpi-label" data-zh="GPT-3 token batch" data-en="GPT-3 token batch">GPT-3 token batch</span></div>
+<div class="kpi-card warn"><span class="kpi-val">~B</span><span class="kpi-label" data-zh="梯度方差 ∝ 1/B" data-en="Var(g) ∝ 1/B">梯度方差 ∝ 1/B</span></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>術語對齊</strong>：學術論文常把「SGD」當成「mini-batch SGD」的代稱，幾乎沒有人真的用 B=1。本章後文也採此慣例。</div><div data-lang="en"><strong>Naming convention</strong>: papers usually say "SGD" to mean "mini-batch SGD" — almost nobody actually uses B=1. We follow the same convention below.</div></div>
+</section>
+
+<section class="section" id="timeline"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="歷史脈絡（1847→2024）" data-en="Historical timeline (1847→2024)">歷史脈絡（1847→2024）</span></h2>
+<div data-lang="zh"><p>梯度下降的歷史橫跨將近 180 年——但深度學習用的關鍵變體（Adam、AdamW、warmup）多數出生在 2012 年後，與 GPU 訓練深度模型的崛起同步。</p></div>
+<div data-lang="en"><p>Gradient descent spans nearly 180 years, but the variants that matter for deep learning (Adam, AdamW, warmup) were all born after 2012 — alongside GPU-driven deep model training.</p></div>
+
+<div class="timeline">
+<div class="tl-event"><span class="tl-year">1847</span><h4 data-zh="Cauchy 提出梯度下降" data-en="Cauchy proposes gradient descent">Cauchy 提出梯度下降</h4><p data-lang="zh">Augustin-Louis Cauchy 在《C. R. Acad. Sci.》發表 <em>Méthode générale</em>：沿負梯度走可使函數遞減。距離 NN 還有一個世紀。</p><p data-lang="en">Augustin-Louis Cauchy publishes <em>Méthode générale</em> in C. R. Acad. Sci. — move along the negative gradient to decrease a function. A century before neural nets.</p></div>
+
+<div class="tl-event"><span class="tl-year">1951</span><h4 data-zh="Robbins–Monro 隨機近似" data-en="Robbins–Monro stochastic approximation">Robbins–Monro 隨機近似</h4><p data-lang="zh">Annals of Math. Stat.：在期望意義下用「樣本梯度」逼近真實梯度仍能收斂，前提是 ∑ηₜ=∞ 且 ∑ηₜ²&lt;∞。這是 SGD 的理論基礎。</p><p data-lang="en">Annals of Math. Stat.: sample-gradient updates still converge in expectation if ∑ηₜ=∞ and ∑ηₜ²&lt;∞ — the theoretical foundation of SGD.</p></div>
+
+<div class="tl-event"><span class="tl-year">1964</span><h4 data-zh="Polyak 重球法（Momentum）" data-en="Polyak heavy-ball (Momentum)">Polyak 重球法（Momentum）</h4><p data-lang="zh">Boris Polyak《USSR Comp. Math.》提出「重球」更新：保留前一步的方向作為慣性，能在條件數差的問題上大幅加速。</p><p data-lang="en">Boris Polyak's "heavy ball": carry a fraction of the previous step as inertia — major speedup on ill-conditioned problems.</p></div>
+
+<div class="tl-event"><span class="tl-year">1983</span><h4 data-zh="Nesterov 加速梯度（NAG）" data-en="Nesterov accelerated gradient (NAG)">Nesterov 加速梯度（NAG）</h4><p data-lang="zh">Yurii Nesterov 提出「先按慣性走一步，再在那裡算梯度」。在凸問題上達到 O(1/t²) 收斂速率，是 Polyak momentum 的最優化版本。</p><p data-lang="en">Yurii Nesterov: "step with momentum first, then compute gradient at the look-ahead point". Achieves O(1/t²) convergence on convex problems — the optimal version of momentum.</p></div>
+
+<div class="tl-event"><span class="tl-year">2011</span><h4 data-zh="AdaGrad（Duchi et al.）" data-en="AdaGrad (Duchi et al.)">AdaGrad（Duchi et al.）</h4><p data-lang="zh">JMLR：第一個「每參數學習率」演算法。累積歷史梯度平方來縮放步幅；對稀疏特徵特別有效，但分母單調遞增→步幅最終消失，不適合 DL。</p><p data-lang="en">JMLR: the first per-parameter learning rate. Accumulates squared gradients to scale step size — great for sparse features but the denominator only grows, so the step size eventually vanishes — bad for DL.</p></div>
+
+<div class="tl-event"><span class="tl-year">2012</span><h4 data-zh="RMSProp（Hinton 課堂）" data-en="RMSProp (Hinton lecture)">RMSProp（Hinton 課堂）</h4><p data-lang="zh">Geoffrey Hinton 在 Coursera《Neural Networks for Machine Learning》Lecture 6 提出：把 AdaGrad 的「累積」換成「指數移動平均」，分母不再單調增大。從未正式發表卻被廣泛採用。</p><p data-lang="en">In Hinton's Coursera course (Lecture 6): replace AdaGrad's cumulative sum with an exponential moving average — the denominator no longer grows unbounded. Never formally published yet ubiquitously used.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2014</span><h4 data-zh="Adam（Kingma & Ba）⭐ 里程碑" data-en="Adam (Kingma & Ba) ⭐ Milestone">Adam（Kingma & Ba）⭐ 里程碑</h4><p data-lang="zh">ICLR：把 Momentum（一階動量 m）、RMSProp（二階動量 v）、偏差校正合而為一。預設 β₁=0.9, β₂=0.999, η=1e-3 對絕大多數問題「先丟進去就有得跑」。論文引用數 &gt;15 萬，現代 DL 預設選擇。</p><p data-lang="en">ICLR: combines Momentum (1st moment m), RMSProp (2nd moment v), and bias correction. Defaults β₁=0.9, β₂=0.999, η=1e-3 "just work" out of the box. &gt;150k citations and the default of modern DL.</p></div>
+
+<div class="tl-event"><span class="tl-year">2017</span><h4 data-zh="AdamW（Loshchilov & Hutter）" data-en="AdamW (Loshchilov & Hutter)">AdamW（Loshchilov & Hutter）</h4><p data-lang="zh">ICLR 2019：指出 Adam 把 L2 正則寫進梯度後會被 √v̂ 縮放，等價的 weight decay 隨參數大小變化。<strong>解耦</strong>後寫成 θ←θ(1−ηλ)−η·m̂/(√v̂+ε)。BERT、GPT、LLaMA 全用 AdamW。</p><p data-lang="en">ICLR 2019: pointed out that putting L2 inside the gradient gets rescaled by √v̂ in Adam, so the effective weight decay depends on parameter magnitude. <strong>Decouple</strong> it: θ←θ(1−ηλ)−η·m̂/(√v̂+ε). BERT, GPT, LLaMA all use AdamW.</p></div>
+
+<div class="tl-event"><span class="tl-year">2017</span><h4 data-zh="Goyal et al. 大批量線性縮放" data-en="Goyal et al. linear scaling rule">Goyal et al.：大批量線性縮放</h4><p data-lang="zh">Facebook 1 小時內把 ResNet-50 訓完：batch 從 256 放大到 8192，<em>學習率也按比例放大</em>（linear scaling rule），並加 warmup 避免起始震盪。</p><p data-lang="en">Facebook trained ResNet-50 in one hour: scale batch 256→8192 while <em>scaling lr linearly</em>, plus warmup to dampen early oscillation.</p></div>
+
+<div class="tl-event"><span class="tl-year">2019</span><h4 data-zh="LARS / LAMB 層級自適應" data-en="LARS / LAMB layer-wise adaptive">LARS / LAMB：層級自適應</h4><p data-lang="zh">You et al.：對每一層用自己的學習率，由「權重範數 / 梯度範數」決定。LAMB 把它套到 Adam 上，使 BERT 大批量訓練（B=32k）可行——把訓練時間從 3 天壓到 76 分鐘。</p><p data-lang="en">You et al.: per-layer learning rate scaled by ‖w‖/‖g‖. LAMB applies it to Adam, enabling B=32k BERT pre-training and cutting time from 3 days to 76 minutes.</p></div>
+
+<div class="tl-event"><span class="tl-year">2023</span><h4 data-zh="Lion（Chen et al., Google）" data-en="Lion (Chen et al., Google)">Lion（Chen et al., Google）</h4><p data-lang="zh">「Evolved Sign Momentum」：只用 sign(gradient + momentum)，無 v̂、無 ε，省一半記憶體。對 ViT、LLM 微調表現持平甚至略勝 AdamW。</p><p data-lang="en">"Evolved Sign Momentum": uses only sign(gradient + momentum) — no v̂, no ε, half the memory. Matches or beats AdamW on ViT and LLM fine-tuning.</p></div>
+
+<div class="tl-event"><span class="tl-year">2024</span><h4 data-zh="Sophia 二階對角預條件" data-en="Sophia diag-Hessian preconditioner">Sophia：二階對角預條件</h4><p data-lang="zh">Liu et al. ICLR 2024：用「對角 Hessian 估計」當預條件，理論收斂更快。LLM 預訓練可比 AdamW 省 50% step。是當前最有希望取代 AdamW 的候選之一。</p><p data-lang="en">Liu et al. ICLR 2024: diagonal Hessian estimate as preconditioner — provably faster. Cuts LLM pre-training steps ~50% vs AdamW; one of the leading candidates to dethrone AdamW.</p></div>
+</div>
+</section>
+
+<section class="section" id="math"><div class="section-label" data-zh="數學深入" data-en="MATH">數學深入</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="SGD → Momentum → Adam 的數學演進" data-en="Math evolution: SGD → Momentum → Adam">SGD → Momentum → Adam 的數學演進</span></h2>
 
 <div class="math-block"><span class="math-label">EQ 4.1 · Vanilla SGD</span>
 <div style="font-size:1.05rem;text-align:center;padding:6px 0;">θₜ₊₁ = θₜ − η · gₜ , &nbsp; gₜ = ∇<sub>θ</sub>L(θₜ; B<sub>t</sub>)</div>
-<div class="math-note" data-lang="zh">單純沿梯度反向走 η 步。η 太大會震盪，太小收斂慢。</div>
-<div class="math-note" data-lang="en">Walk η in negative-gradient direction. Too large → oscillate; too small → slow.</div>
+<div class="math-note" data-lang="zh">沿負梯度走 η 步。η 太大會震盪甚至發散，太小則收斂慢。在強凸 + Lipschitz 假設下，學習率 η &lt; 2/L 才保證單調下降（L 為 Lipschitz 常數）。</div>
+<div class="math-note" data-lang="en">Walk η along −gradient. Too large → oscillate or diverge; too small → slow. Under strong-convex + Lipschitz assumptions, η &lt; 2/L (L = Lipschitz constant) guarantees monotone descent.</div>
 </div>
 
-<div class="math-block"><span class="math-label">EQ 4.2 · SGD with Momentum (Polyak)</span>
-<div style="font-size:1.05rem;text-align:center;padding:6px 0;">vₜ = β vₜ₋₁ + gₜ &nbsp;&nbsp;,&nbsp;&nbsp; θₜ₊₁ = θₜ − η vₜ &nbsp;&nbsp;(β≈0.9)</div>
-<div class="math-note" data-lang="zh">把梯度想成「加速度」，累積成「速度」v：相關方向上指數加權平均，無關方向上互相抵消。可大幅加速狹長谷地的收斂並抑制震盪。</div>
-<div class="math-note" data-lang="en">Treat gradients as acceleration that build up velocity v: aligned directions reinforce, perpendicular ones cancel. Greatly accelerates long-valley convergence and damps oscillations.</div>
+<div class="math-block"><span class="math-label">EQ 4.2 · SGD with Momentum（Polyak 重球）</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">vₜ = β·vₜ₋₁ + gₜ &nbsp;&nbsp;,&nbsp;&nbsp; θₜ₊₁ = θₜ − η·vₜ &nbsp;&nbsp;(β≈0.9)</div>
+<div class="math-note" data-lang="zh">把梯度視為「加速度」，累積成「速度」v：與當前方向相關的梯度被指數加權平均放大，與當前無關的橫向震盪在 EMA 中互相抵消。在狹長谷地（一個方向曲率遠大於另一個）能大幅加速收斂並抑制震盪。β=0.9 等效於「最近 ~10 步的指數平均」。</div>
+<div class="math-note" data-lang="en">Treat gradient as acceleration accumulating to velocity v: aligned gradients reinforce via EMA, perpendicular noise cancels. Greatly accelerates convergence in narrow valleys (one direction's curvature ≫ the other's) and damps oscillation. β=0.9 ≈ EMA over the last ~10 steps.</div>
 </div>
 
-<div class="math-block"><span class="math-label">EQ 4.3 · RMSProp (Hinton)</span>
-<div style="font-size:1.05rem;text-align:center;padding:6px 0;">sₜ = ρ sₜ₋₁ + (1−ρ) gₜ² &nbsp;&nbsp;,&nbsp;&nbsp; θₜ₊₁ = θₜ − η · gₜ / (√sₜ + ε)</div>
-<div class="math-note" data-lang="zh">每個參數有自己的學習率：用「平方梯度的指數移動平均」做正規化，讓陡峭方向學習率縮小、平緩方向學習率放大。</div>
-<div class="math-note" data-lang="en">Per-parameter learning rate: normalize by EMA of squared gradients — shrinks lr on steep directions, enlarges on flat ones.</div>
+<div class="math-block"><span class="math-label">EQ 4.3 · Nesterov Accelerated Gradient</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">vₜ = β·vₜ₋₁ + ∇L(θₜ − η·β·vₜ₋₁) &nbsp;,&nbsp; θₜ₊₁ = θₜ − η·vₜ</div>
+<div class="math-note" data-lang="zh">關鍵差異：梯度不在當前 θ 計算，而在「先按慣性走一步的位置」θ−ηβv 計算——一種「先看再跳」的修正。對凸問題達到最優 O(1/t²) 收斂速率（Nesterov 1983）；對非凸 DL 雖無理論最優，仍常比純 Momentum 略好。PyTorch 寫法：<code>SGD(..., momentum=0.9, nesterov=True)</code>。</div>
+<div class="math-note" data-lang="en">Key difference: compute gradient at the look-ahead point θ−ηβv, not at θ — "peek before you leap". Achieves the optimal O(1/t²) convex rate (Nesterov 1983); on non-convex DL, no optimality, but often slightly better than plain Momentum. PyTorch: <code>SGD(..., momentum=0.9, nesterov=True)</code>.</div>
 </div>
 
-<div class="math-block"><span class="math-label">EQ 4.4 · Adam (Kingma & Ba, 2014)</span>
-<div style="font-size:1rem;text-align:left;padding:6px 0;line-height:1.9">
-&nbsp; m<sub>t</sub> = β₁ m<sub>t−1</sub> + (1−β₁) g<sub>t</sub> &nbsp;&nbsp;<em>(一階動量，估計梯度均值)</em><br>
-&nbsp; v<sub>t</sub> = β₂ v<sub>t−1</sub> + (1−β₂) g<sub>t</sub>² &nbsp;<em>(二階動量，估計梯度變異)</em><br>
-&nbsp; m̂<sub>t</sub> = m<sub>t</sub>/(1−β₁<sup>t</sup>) , &nbsp; v̂<sub>t</sub> = v<sub>t</sub>/(1−β₂<sup>t</sup>) &nbsp;<em>(偏差校正)</em><br>
+<div class="math-block"><span class="math-label">EQ 4.4 · AdaGrad（Duchi et al. 2011）</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">Gₜ = Gₜ₋₁ + gₜ² &nbsp;,&nbsp; θₜ₊₁ = θₜ − η · gₜ / (√Gₜ + ε)</div>
+<div class="math-note" data-lang="zh">每個參數有自己的學習率，由「歷史梯度平方總和」決定。常被忽略的細節：G 是 element-wise 累積（不是矩陣），所以實作上跟參數一樣大小。<strong>致命缺陷</strong>：G 單調遞增 → η/√G 最終→0，DL 訓練到後期就「動不了」。所以 AdaGrad 在 NLP word-embedding 等稀疏特徵上仍有用，但深度模型已被 RMSProp/Adam 取代。</div>
+<div class="math-note" data-lang="en">Each parameter gets its own learning rate driven by cumulative squared gradients. Often-overlooked detail: G is element-wise (not a matrix), same shape as θ. <strong>Fatal flaw</strong>: G grows monotonically so η/√G → 0 — late-stage DL training stalls. AdaGrad still helps on sparse-feature NLP (e.g. word embeddings) but is supplanted by RMSProp/Adam for deep nets.</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 4.5 · RMSProp（Hinton 2012）</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">sₜ = ρ·sₜ₋₁ + (1−ρ)·gₜ² &nbsp;,&nbsp; θₜ₊₁ = θₜ − η · gₜ / (√sₜ + ε)</div>
+<div class="math-note" data-lang="zh">將 AdaGrad 的「累積總和」換成「指數移動平均」，s 不再單調增大；陡峭方向（gₜ²大）→ √s 大 → 步幅小，平緩方向反之。預設 ρ=0.9, η=1e-3, ε=1e-7。LSTM/RNN 早期常用。</div>
+<div class="math-note" data-lang="en">Replace AdaGrad's running sum with an EMA so s doesn't grow unbounded; steep directions (large gₜ²) → large √s → small step; flat ones get larger steps. Defaults ρ=0.9, η=1e-3, ε=1e-7. Popular in early LSTM/RNN work.</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 4.6 · Adam（Kingma & Ba 2014）</span>
+<div style="font-size:1rem;text-align:left;padding:8px 0;line-height:1.95">
+&nbsp; m<sub>t</sub> = β₁·m<sub>t−1</sub> + (1−β₁)·g<sub>t</sub> &nbsp;&nbsp;<em>(一階動量 — 梯度的 EMA)</em><br>
+&nbsp; v<sub>t</sub> = β₂·v<sub>t−1</sub> + (1−β₂)·g<sub>t</sub>² &nbsp;<em>(二階動量 — 梯度平方的 EMA)</em><br>
+&nbsp; m̂<sub>t</sub> = m<sub>t</sub>/(1−β₁<sup>t</sup>) , &nbsp; v̂<sub>t</sub> = v<sub>t</sub>/(1−β₂<sup>t</sup>) &nbsp;<em>(偏差校正 bias correction)</em><br>
 &nbsp; θ<sub>t+1</sub> = θ<sub>t</sub> − η · m̂<sub>t</sub> / (√v̂<sub>t</sub> + ε)
 </div>
-<div class="math-note" data-lang="zh">Adam = Momentum + RMSProp + 偏差校正。預設 β₁=0.9, β₂=0.999, ε=1e-8，η=1e-3。直觀理解：m̂ 給「方向感」，√v̂ 給「步幅自適應」。</div>
-<div class="math-note" data-lang="en">Adam = Momentum + RMSProp + bias correction. Defaults β₁=0.9, β₂=0.999, ε=1e-8, η=1e-3. Intuition: m̂ provides direction, √v̂ adapts step size.</div>
+<div class="math-note" data-lang="zh">Adam = Momentum（m） + RMSProp（v） + 偏差校正。預設 β₁=0.9, β₂=0.999, ε=1e-8, η=1e-3。直觀：m̂ 給「方向感」（哪邊在下降）、√v̂ 給「步幅自適應」（哪邊更崎嶇就走小步）、偏差校正修正 m=v=0 初始化造成的早期低估。</div>
+<div class="math-note" data-lang="en">Adam = Momentum(m) + RMSProp(v) + bias correction. Defaults β₁=0.9, β₂=0.999, ε=1e-8, η=1e-3. Intuition: m̂ gives direction, √v̂ adapts step size, bias correction undoes m=v=0 initialization underestimates.</div>
 </div>
 
-<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>AdamW（Loshchilov 2019）</strong>：把 weight decay 從梯度中「解耦」，直接在更新時 θ ← θ(1−ηλ) − η·... 。這是 BERT、Transformer 訓練的標配。</div><div data-lang="en"><strong>AdamW (Loshchilov 2019):</strong> decouples weight decay from gradients — applies θ ← θ(1−ηλ) − η·... directly. The default for BERT and Transformer training.</div></div>
+<h3 data-zh="逐步推導：Adam 的偏差校正從何而來？" data-en="Step-by-step: where does Adam's bias correction come from?">逐步推導：Adam 的偏差校正</h3>
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh">初始化 m₀=0。第一步後 m₁=(1−β₁)·g₁。如果梯度長期穩定在 g，則經過 t 步後 mₜ=(1−β₁)·∑<sub>k=1..t</sub> β₁<sup>t−k</sup>·g。</div><div class="ds-body" data-lang="en">Init m₀=0. After step 1, m₁=(1−β₁)·g₁. If g stays roughly constant, after t steps mₜ=(1−β₁)·∑<sub>k=1..t</sub> β₁<sup>t−k</sup>·g.</div></div>
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh">代入幾何級數：∑<sub>k=1..t</sub> β₁<sup>t−k</sup> = (1−β₁<sup>t</sup>) / (1−β₁)，所以 𝔼[mₜ] = (1−β₁<sup>t</sup>)·g。</div><div class="ds-body" data-lang="en">Geometric series: ∑<sub>k=1..t</sub> β₁<sup>t−k</sup> = (1−β₁<sup>t</sup>)/(1−β₁), so 𝔼[mₜ] = (1−β₁<sup>t</sup>)·g.</div></div>
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh">第 1 步 t=1: 𝔼[m₁]=(1−β₁)·g = 0.1·g（β₁=0.9）——只佔真實 g 的 10%！這是「向 0 偏差」。</div><div class="ds-body" data-lang="en">At t=1: 𝔼[m₁]=(1−β₁)·g = 0.1·g — only 10% of the true gradient! That's the "bias toward 0".</div></div>
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh">校正：m̂ₜ = mₜ/(1−β₁<sup>t</sup>) → 𝔼[m̂ₜ] = g，無偏。同理 v̂ₜ = vₜ/(1−β₂<sup>t</sup>)。</div><div class="ds-body" data-lang="en">Correction: m̂ₜ = mₜ/(1−β₁<sup>t</sup>) → 𝔼[m̂ₜ] = g, unbiased. Likewise v̂ₜ = vₜ/(1−β₂<sup>t</sup>).</div></div>
+<div class="derive-step"><div class="ds-num">5</div><div class="ds-body" data-lang="zh">當 t 大時 β₁<sup>t</sup> ≈ 0，校正因子 → 1，所以校正只影響「訓練初期幾百步」。但這幾百步若沒校正，會用過小的 m 配上過小的 √v 做出近乎隨機方向、不規律大小的步——容易發散。</div><div class="ds-body" data-lang="en">For large t, β₁<sup>t</sup>≈0 so the correction → 1; it only matters in the first few hundred steps. But without it, those early steps combine a too-small m with a too-small √v, producing erratic step directions and sizes — prone to divergence.</div></div>
+
+<div class="math-block"><span class="math-label">EQ 4.7 · AdamW — decoupled weight decay（Loshchilov & Hutter 2017/2019）</span>
+<div style="font-size:1rem;text-align:left;padding:8px 0;line-height:1.95">
+&nbsp; <em>(Adam 步驟同上得到 m̂, v̂)</em><br>
+&nbsp; θ<sub>t+1</sub> = θ<sub>t</sub> − η · ( m̂<sub>t</sub> / (√v̂<sub>t</sub> + ε) + λ·θ<sub>t</sub> )<br>
+&nbsp; <em>等價於：θ ← θ·(1−η·λ) − η·m̂/(√v̂+ε)</em>
+</div>
+<div class="math-note" data-lang="zh">與「Adam + L2 正則」的差別：原版 Adam 若加 L2，等於把 λθ 寫進梯度 g̃ = g + λθ，然後 m、v 都會把它一起 EMA + 除以 √v——結果是「大 v 的方向上 weight decay 被縮放掉」，等效 λ 隨參數變化、不可控。AdamW 把 weight decay 與梯度更新「解耦」，獨立施加在 θ 上，恢復 L2 正則該有的全局縮減效果。BERT、GPT、LLaMA、ViT 全用 AdamW。</div>
+<div class="math-note" data-lang="en">vs "Adam + L2": vanilla Adam with L2 puts λθ inside g̃ = g + λθ; that term goes through m, v, and √v division — so effective decay shrinks on high-v directions and is parameter-dependent. AdamW <strong>decouples</strong> weight decay from the gradient update and applies it directly to θ, restoring the intended uniform shrinkage. BERT, GPT, LLaMA, ViT all use AdamW.</div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>Lion 簡介（2023, Chen et al.）</strong>：c = β₁·m + (1−β₁)·g；θ ← θ − η·sign(c) − η·λ·θ；m ← β₂·m + (1−β₂)·g。只用 sign（±η）取代 √v̂ 的縮放，少存一份 v 省半記憶體；對大模型微調與 ViT 表現平手或更好，但對學習率更敏感（典型 η ≈ AdamW 的 1/3–1/10）。</div><div data-lang="en"><strong>Lion in a nutshell (2023, Chen et al.)</strong>: c = β₁m + (1−β₁)g; θ ← θ − η·sign(c) − ηλθ; m ← β₂m + (1−β₂)g. sign(±η) replaces √v̂ scaling — drops v entirely, halves optimizer memory. Matches or beats AdamW on ViT and LLM fine-tuning but is more lr-sensitive (typical η ≈ AdamW/3–10).</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="學習率排程" data-en="LR SCHEDULES">學習率排程</div><h2 data-zh="學習率不該是常數" data-en="Learning rate should not be constant">學習率不該是常數</h2>
-<div class="card-grid cols-2">
-<div class="card"><div class="card-icon">📉</div><h4>Step / Cosine</h4><p data-lang="zh">CosineAnnealing 隨訓練平滑遞減；ImageNet 與大型 CNN 主流。</p><p data-lang="en">CosineAnnealing decreases smoothly; standard for ImageNet and large CNNs.</p></div>
-<div class="card"><div class="card-icon">🔥</div><h4>Warmup</h4><p data-lang="zh">前幾百 step 從 0 線性升到目標，避免一開始 m/v 估計不穩。Transformer 必用。</p><p data-lang="en">Linear ramp from 0 over a few hundred steps; mandatory for Transformers.</p></div>
-<div class="card"><div class="card-icon">📊</div><h4>OneCycle</h4><p data-lang="zh">先升後降，配合「LR finder」找峰值；fast.ai 推廣。</p><p data-lang="en">Up-then-down; pair with an LR-finder. Popularized by fast.ai.</p></div>
-<div class="card"><div class="card-icon">🎯</div><h4>ReduceLROnPlateau</h4><p data-lang="zh">驗證 loss 停滯時自動 × 0.1；簡單實用。</p><p data-lang="en">Multiply lr by 0.1 when val-loss plateaus; simple and effective.</p></div>
-</div></section>
+<section class="section" id="compare"><div class="section-label" data-zh="對比" data-en="COMPARE">對比</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="直覺對比：Momentum vs Adam" data-en="Intuition compare: Momentum vs Adam">直覺對比：Momentum vs Adam</span></h2>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="優化器在二次函數上的軌跡" data-en="Optimizer Trajectories on a Quadratic">優化器軌跡比較</h2>
-<div data-lang="zh"><p>在 Rosenbrock-like 損失上比較 SGD、Momentum、Adam 的收斂路徑。</p></div>
-<div data-lang="en"><p>Compare convergence paths of SGD, Momentum, Adam on a Rosenbrock-like loss.</p></div>
+<div class="compare-twoside">
+<div class="cmp-pane good"><h5 data-zh="SGD + Momentum（+ cosine）" data-en="SGD + Momentum (+ cosine)">SGD + Momentum（+ cosine）</h5>
+<ul>
+<li data-lang="zh"><strong>偏好平坦解</strong>：隨機噪聲偏好低曲率盆地，泛化好。</li>
+<li data-lang="en"><strong>Prefers flat minima</strong>: noise biases toward low-curvature basins → better generalization.</li>
+<li data-lang="zh">記憶體小：每個參數只多存一份 v（vs Adam 兩份 m、v）。</li>
+<li data-lang="en">Light memory: one extra buffer v per param (vs two: m, v for Adam).</li>
+<li data-lang="zh">ImageNet、ResNet、ConvNeXt、CLIP 視覺 backbone 都用它。</li>
+<li data-lang="en">ImageNet, ResNet, ConvNeXt, CLIP visual backbones use it.</li>
+<li data-lang="zh">缺點：對學習率很敏感，需要 warmup + schedule 調參。</li>
+<li data-lang="en">Downside: highly lr-sensitive; needs warmup + schedule tuning.</li>
+</ul></div>
+
+<div class="cmp-pane bad"><h5 data-zh="AdamW（+ cosine + warmup）" data-en="AdamW (+ cosine + warmup)">AdamW（+ cosine + warmup）</h5>
+<ul>
+<li data-lang="zh"><strong>對稀疏梯度友善</strong>：NLP/Transformer 詞嵌入有大量稀疏更新。</li>
+<li data-lang="en"><strong>Friendly to sparse gradients</strong>: NLP/Transformer embeddings have many sparse updates.</li>
+<li data-lang="zh">超參數寬容：lr=1e-3、wd=0.01 對絕大多數模型「先丟下去就有得跑」。</li>
+<li data-lang="en">Forgiving HPs: lr=1e-3, wd=0.01 "just work" on most models out of the box.</li>
+<li data-lang="zh">BERT、GPT、LLaMA、ViT、AlphaFold、ESM 全用 AdamW。</li>
+<li data-lang="en">BERT, GPT, LLaMA, ViT, AlphaFold, ESM all use AdamW.</li>
+<li data-lang="zh">缺點：泛化常略遜 SGD（Wilson et al. 2017）；記憶體多吃 2 × 參數量。</li>
+<li data-lang="en">Downside: often slightly worse generalization than SGD (Wilson et al. 2017); 2× param memory for m, v.</li>
+</ul></div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 想一想 Think about it" data-en="🧪 Think about it">🧪 想一想 Think about it</h4>
+<p data-lang="zh">為什麼 CNN 視覺任務 SGD 表現好，但 NLP/Transformer 幾乎全用 Adam？提示：<code>Transformer 的詞嵌入梯度有上萬維、絕大多數是零；CNN filter 梯度則密集。</code>稀疏梯度上，per-parameter learning rate 給出巨大收益。</p>
+<p data-lang="en">Why does SGD beat Adam on CNN vision but Adam dominate NLP/Transformers? Hint: <code>Transformer embeddings have tens of thousands of dims, most gradients zero per step; CNN filter gradients are dense.</code> Per-parameter learning rate pays off massively on sparse gradients.</p>
+</div>
+</section>
+
+<section class="section" id="interact1"><div class="section-label" data-zh="互動 1" data-en="INTERACTIVE 1">互動 1</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="優化器軌跡（五種對比）" data-en="Optimizer trajectories (5 variants)">優化器軌跡（五種對比）</span></h2>
+<div data-lang="zh"><p>在 f(x,y)=10x²+y² 這個「狹長谷地」損失上比較五種優化器路徑：SGD、Momentum、Nesterov、RMSProp、Adam。x 方向曲率是 y 方向 10 倍——天然的 ill-conditioned 二次型。拖動 η 觀察：步幅太大時誰會發散、誰能穩住？</p></div>
+<div data-lang="en"><p>Compare 5 optimizer paths on f(x,y)=10x²+y² — a narrow-valley loss where x-curvature is 10× the y-curvature, a naturally ill-conditioned quadratic. Drag η to see who diverges first and who stays stable.</p></div>
 <div class="interactive-panel">
 <div class="slider-group"><label>η (learning rate) <span id="valEta">0.05</span></label><input type="range" id="sliderEta" min="0.01" max="0.3" value="0.05" step="0.01"></div>
-<div id="optDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
-<div class="chart-container" style="height:340px;"><canvas id="optChart"></canvas></div>
-</div></section>
-
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
-<div class="code-tab-content active" id="pt1"><pre>optimizer = torch.optim.<span class="func">AdamW</span>(model.<span class="func">parameters</span>(), lr=<span class="num">1e-3</span>, weight_decay=<span class="num">1e-2</span>)
-scheduler = torch.optim.lr_scheduler.<span class="func">CosineAnnealingLR</span>(optimizer, T_max=<span class="num">100</span>)
-
-<span class="kw">for</span> epoch <span class="kw">in</span> <span class="func">range</span>(epochs):
-    <span class="kw">for</span> x, y <span class="kw">in</span> loader:
-        optimizer.<span class="func">zero_grad</span>()
-        loss = criterion(model(x), y)
-        loss.<span class="func">backward</span>()
-        torch.nn.utils.<span class="func">clip_grad_norm_</span>(model.<span class="func">parameters</span>(), <span class="num">1.0</span>)   <span class="comment"># 梯度裁剪</span>
-        optimizer.<span class="func">step</span>()
-    scheduler.<span class="func">step</span>()</pre></div>
-<div class="code-tab-content" id="tf1"><pre>optimizer = tf.keras.optimizers.<span class="func">AdamW</span>(learning_rate=<span class="num">1e-3</span>, weight_decay=<span class="num">1e-2</span>, clipnorm=<span class="num">1.0</span>)
-schedule = tf.keras.optimizers.schedules.<span class="func">CosineDecay</span>(initial_learning_rate=<span class="num">1e-3</span>, decay_steps=<span class="num">10000</span>)
-optimizer = tf.keras.optimizers.<span class="func">AdamW</span>(learning_rate=schedule, weight_decay=<span class="num">1e-2</span>)
-
-model.<span class="func">compile</span>(optimizer=optimizer, loss=<span class="str">'sparse_categorical_crossentropy'</span>, metrics=[<span class="str">'accuracy'</span>])
-model.<span class="func">fit</span>(x_train, y_train, epochs=<span class="num">100</span>, batch_size=<span class="num">128</span>)</pre></div></div>
+<div id="optDesc" style="font-size:.88rem;color:var(--c-ink-light);margin:6px 0 10px;"></div>
+<div class="chart-container" style="height:380px;"><canvas id="optChart"></canvas></div>
+</div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<section class="section" id="interact2"><div class="section-label" data-zh="互動 2" data-en="INTERACTIVE 2">互動 2</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="學習率影響：發散 vs 震盪 vs 收斂" data-en="lr sensitivity: diverge vs oscillate vs converge">學習率影響：發散 vs 震盪 vs 收斂</span></h2>
+<div data-lang="zh"><p>在簡單的 f(x)=x² 上 SGD 從 x₀=3 開始迭代。改變 η 觀察三種行為：</p>
+<ul><li>η &lt; 1/L = 0.5 → 平滑單調收斂（L=2 為 Lipschitz 常數）</li>
+<li>0.5 &lt; η &lt; 1 → 震盪但仍收斂</li>
+<li>η &gt; 1 → 發散（每步絕對值放大）</li></ul></div>
+<div data-lang="en"><p>SGD on f(x)=x² starting at x₀=3. Sweep η to see the three regimes:</p>
+<ul><li>η &lt; 1/L = 0.5 → smooth monotone convergence (L=2 is the Lipschitz constant)</li>
+<li>0.5 &lt; η &lt; 1 → oscillates but still converges</li>
+<li>η &gt; 1 → diverges (magnitude grows every step)</li></ul></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>η <span id="valEta2">0.3</span></label><input type="range" id="sliderEta2" min="0.05" max="1.2" value="0.3" step="0.01"></div>
+<div id="lrDesc" style="font-size:.88rem;color:var(--c-ink-light);margin:6px 0 10px;"></div>
+<div class="chart-container" style="height:300px;"><canvas id="lrChart"></canvas></div>
+</div>
+</section>
+
+<section class="section" id="interact3"><div class="section-label" data-zh="互動 3" data-en="INTERACTIVE 3">互動 3</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="LR 排程視覺化" data-en="LR schedule visualization">LR 排程視覺化</span></h2>
+<div data-lang="zh"><p>同一個峰值學習率，不同 schedule 帶來截然不同的訓練動態。下方覆蓋六種典型 schedule：</p></div>
+<div data-lang="en"><p>Same peak lr, very different training dynamics depending on schedule. Below: 6 canonical schedules overlaid.</p></div>
+<div class="interactive-panel">
+<div class="toggle-row" id="schedToggles">
+<button class="toggle-btn active" data-id="const">Constant</button>
+<button class="toggle-btn active" data-id="step">Step decay</button>
+<button class="toggle-btn active" data-id="cos">Cosine</button>
+<button class="toggle-btn active" data-id="warmcos">Warmup+Cosine</button>
+<button class="toggle-btn active" data-id="onecycle">OneCycle</button>
+<button class="toggle-btn active" data-id="linwarm">Linear+Warmup (LLaMA)</button>
+</div>
+<div class="chart-container" style="height:340px;"><canvas id="schedChart"></canvas></div>
+<p style="font-size:.85rem;color:var(--c-ink-light);margin-top:8px;" data-lang="zh">點按鈕切換顯示。每條線都以 peak lr=1e-3、總 step=10,000 為基準。</p>
+<p style="font-size:.85rem;color:var(--c-ink-light);margin-top:8px;" data-lang="en">Toggle to show/hide. All curves use peak lr=1e-3 and 10,000 total steps.</p>
+</div>
+</section>
+
+<section class="section" id="schedules"><div class="section-label" data-zh="排程" data-en="SCHEDULES">排程</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="學習率排程詳解" data-en="LR schedules deep-dive">學習率排程詳解</span></h2>
+<div data-lang="zh"><p>「換優化器」常常只貢獻 0.5% 準確率；「換 schedule」可能直接讓你從訓不出來到 SOTA。以下六種是 2024 年最常用的：</p></div>
+<div data-lang="en"><p>"Switch optimizer" usually buys 0.5% accuracy; "switch schedule" can be the difference between not training at all and SOTA. The six most common as of 2024:</p></div>
+
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">📉</div><h4>Step decay</h4>
+<p data-lang="zh">每 N epoch 把 lr 乘 γ（通常 0.1）。簡單實用，ResNet 原始論文用 epoch 30/60/90 三段衰減。</p>
+<p data-lang="en">Multiply lr by γ (typ. 0.1) every N epochs. Simple; the original ResNet paper used 3 steps at epoch 30/60/90.</p>
+<pre style="font-size:.78rem;background:var(--c-bg-alt);padding:6px 8px;border-radius:4px;margin-top:6px;"><code>η(t) = η₀ · γ<sup>⌊t/N⌋</sup></code></pre>
+<p style="font-size:.78rem;color:var(--c-ink-muted);margin-top:4px;" data-lang="zh">PyTorch: <code>StepLR(opt, step_size=30, gamma=0.1)</code></p>
+<p style="font-size:.78rem;color:var(--c-ink-muted);margin-top:4px;" data-lang="en">PyTorch: <code>StepLR(opt, step_size=30, gamma=0.1)</code></p></div>
+
+<div class="card"><div class="card-icon">🌙</div><h4>Cosine annealing</h4>
+<p data-lang="zh">隨訓練平滑地餘弦遞減到 η_min。ImageNet 與大型 CNN 主流，比 step decay 平均高 0.3–0.5%。</p>
+<p data-lang="en">Smoothly cosine-decays to η_min. Default for ImageNet/CNN; ~0.3–0.5% better than step decay.</p>
+<pre style="font-size:.78rem;background:var(--c-bg-alt);padding:6px 8px;border-radius:4px;margin-top:6px;"><code>η(t) = η_min + ½(η₀−η_min)(1+cos(πt/T))</code></pre>
+<p style="font-size:.78rem;color:var(--c-ink-muted);margin-top:4px;"><code>CosineAnnealingLR(opt, T_max=epochs)</code></p></div>
+
+<div class="card"><div class="card-icon">🔥</div><h4>Warmup</h4>
+<p data-lang="zh">前 N 步從 0 線性升到 η₀，避免訓練初期 m, v 估計不穩造成的 NaN 發散。Transformer 必用、ImageNet 大批量必用。</p>
+<p data-lang="en">Linear ramp 0 → η₀ over N steps; avoids early-step NaN explosions from unstable m, v. Mandatory for Transformers and large-batch ImageNet.</p>
+<pre style="font-size:.78rem;background:var(--c-bg-alt);padding:6px 8px;border-radius:4px;margin-top:6px;"><code>η(t) = η₀ · t/N for t&lt;N, else η₀</code></pre>
+<p style="font-size:.78rem;color:var(--c-ink-muted);margin-top:4px;" data-lang="zh">典型 warmup ≈ 總 step 的 1–5%（BERT: 10000 / GPT-3: 375M tokens）。</p>
+<p style="font-size:.78rem;color:var(--c-ink-muted);margin-top:4px;" data-lang="en">Typical warmup ≈ 1–5% of total steps (BERT: 10000; GPT-3: 375M tokens).</p></div>
+
+<div class="card"><div class="card-icon">📊</div><h4>OneCycle (Smith 2017)</h4>
+<p data-lang="zh">先升後降的三角形；配合「LR finder」找峰值。在 superconvergence 設定下 ResNet 可 1/10 時間達 SOTA（fast.ai）。</p>
+<p data-lang="en">Triangular up-then-down; pair with an LR finder. In the "superconvergence" regime ResNet can hit SOTA in 1/10 time (fast.ai).</p>
+<p style="font-size:.78rem;color:var(--c-ink-muted);margin-top:4px;"><code>OneCycleLR(opt, max_lr=0.1, total_steps=N)</code></p></div>
+
+<div class="card"><div class="card-icon">🎯</div><h4>ReduceLROnPlateau</h4>
+<p data-lang="zh">監控驗證 loss，停滯 patience 個 epoch 就 × γ（典型 0.1–0.5）。對於不知道總 step 數的任務（如 RL）很實用。</p>
+<p data-lang="en">Watch val loss; if it plateaus for patience epochs, multiply lr by γ (typ. 0.1–0.5). Useful when total steps are unknown (e.g. RL).</p>
+<p style="font-size:.78rem;color:var(--c-ink-muted);margin-top:4px;"><code>ReduceLROnPlateau(opt, factor=0.1, patience=10)</code></p></div>
+
+<div class="card"><div class="card-icon">📐</div><h4>Linear decay + Warmup (LLaMA)</h4>
+<p data-lang="zh">LLaMA、GPT-3、PaLM 用：warmup 後從 η₀ 線性遞減到 η_min（通常 η₀ 的 10%）。簡單、可預測、不會像 cosine 在 end 很快趨 0。</p>
+<p data-lang="en">Used in LLaMA, GPT-3, PaLM: warmup then linear decay from η₀ to η_min (typ. 10% of η₀). Simple, predictable; doesn't crash to 0 at the end like cosine.</p>
+<p style="font-size:.78rem;color:var(--c-ink-muted);margin-top:4px;"><code>get_linear_schedule_with_warmup(opt, ...)</code></p></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>選擇指南</strong>：CNN 視覺 → cosine + warmup；Transformer 預訓練 → linear decay + warmup（LLaMA 風格）或 cosine + warmup（BERT 風格）；CNN 比賽（短時間訓練）→ OneCycle；不知道何時結束 → ReduceLROnPlateau。</div><div data-lang="en"><strong>Cheat sheet</strong>: CNN vision → cosine + warmup; Transformer pretrain → linear+warmup (LLaMA) or cosine+warmup (BERT); short-budget vision contest → OneCycle; unknown stopping → ReduceLROnPlateau.</div></div>
+</section>
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞" data-en="GLOSSARY">名詞</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="專有名詞表" data-en="Glossary">專有名詞表</span></h2>
+<div class="term-glossary"><h5 data-zh="優化常用詞彙（16 條）" data-en="Optimization vocabulary (16 entries)">優化常用詞彙</h5>
+<dl>
+<dt>learning rate (η, lr)</dt><dd data-lang="zh">每步沿梯度方向走的步幅。DL 中最關鍵的超參數，沒有之一。Adam 預設 1e-3、SGD 預設 0.01–0.1。</dd><dd data-lang="en">Step size along the gradient direction. The #1 most important hyperparameter in DL. Adam default 1e-3; SGD 0.01–0.1.</dd>
+<dt>batch size (B)</dt><dd data-lang="zh">每步用來計算梯度的樣本數。B 越大梯度越準但 GPU 記憶體越緊；B 越小噪聲越大但泛化常更好（Keskar 2017）。</dd><dd data-lang="en">Samples per gradient step. Larger B → more accurate gradient but more GPU memory; smaller B → noisier but often better generalization (Keskar 2017).</dd>
+<dt>epoch</dt><dd data-lang="zh">完整掃過訓練集一次。50000 張 ImageNet × B=256 → 一個 epoch = 196 step。</dd><dd data-lang="en">One full pass over the training set. 1.28M ImageNet samples ÷ B=256 → 5004 steps per epoch.</dd>
+<dt>iteration / step</dt><dd data-lang="zh">一次參數更新 = 一次梯度計算 + 一次 optimizer.step()。一個 epoch 包含 (資料筆數 / B) 個 step。</dd><dd data-lang="en">One parameter update = one gradient computation + one optimizer.step(). An epoch has (N / B) steps.</dd>
+<dt>gradient (g)</dt><dd data-lang="zh">∂L/∂θ，loss 對參數的偏導數。指向「loss 上升最快」的方向，所以更新走它的反方向。</dd><dd data-lang="en">∂L/∂θ — the direction of steepest loss increase; we update along its negative.</dd>
+<dt>momentum (v 或 m)</dt><dd data-lang="zh">梯度的指數移動平均，捕捉「最近幾步的平均方向」。β=0.9 等效於最近 ~10 步的平均。</dd><dd data-lang="en">EMA of gradients — the average direction of the recent updates. β=0.9 ≈ last ~10 steps' average.</dd>
+<dt>weight decay (λ)</dt><dd data-lang="zh">L2 正則化的耦合版（vanilla SGD）或解耦版（AdamW）。預設 1e-4（SGD）、1e-2（AdamW）。</dd><dd data-lang="en">L2 regularization, coupled form (vanilla SGD) or decoupled (AdamW). Default 1e-4 (SGD) / 1e-2 (AdamW).</dd>
+<dt>β₁, β₂</dt><dd data-lang="zh">Adam 一階、二階動量的衰減率。預設 0.9 / 0.999。提高 β₂ 到 0.99 對短訓練有幫助。</dd><dd data-lang="en">Adam decay rates for 1st and 2nd moments. Default 0.9 / 0.999. Lowering β₂ to 0.99 helps short runs.</dd>
+<dt>epsilon (ε)</dt><dd data-lang="zh">Adam 分母穩定項，避免除以零。預設 1e-8；混合精度下常改為 1e-6 或 1e-4 避免下溢。</dd><dd data-lang="en">Adam denominator stabilizer to avoid divide-by-zero. Default 1e-8; mixed-precision often uses 1e-6 or 1e-4 to avoid underflow.</dd>
+<dt>warmup</dt><dd data-lang="zh">訓練初期 lr 從 0 線性升至 η₀，避免 m, v 不穩造成的 NaN。Transformer 必用。</dd><dd data-lang="en">Linear ramp of lr from 0 to η₀ over the first N steps to avoid NaN from unstable m, v. Mandatory for Transformers.</dd>
+<dt>decay / annealing</dt><dd data-lang="zh">訓練後期把 lr 遞減的策略。常見 cosine, linear, step decay。</dd><dd data-lang="en">Strategy for reducing lr later in training. Common: cosine, linear, step decay.</dd>
+<dt>schedule</dt><dd data-lang="zh">「η 隨 step 變化」的函數。warmup + decay 組合是現代 DL 標配。</dd><dd data-lang="en">Function describing η(t). Warmup + decay is the modern DL default.</dd>
+<dt>decoupled weight decay</dt><dd data-lang="zh">AdamW 把 weight decay 從梯度公式中拉出來、單獨乘在 θ 上，避免被 √v̂ 縮放。</dd><dd data-lang="en">AdamW pulls weight decay out of the gradient and applies it directly to θ — escapes the √v̂ rescaling.</dd>
+<dt>linear scaling rule</dt><dd data-lang="zh">Goyal 2017：batch 放大 k 倍 → lr 也放大 k 倍，前提是大批量需配 warmup。</dd><dd data-lang="en">Goyal 2017: scaling batch by k → scale lr by k too, paired with warmup for stability.</dd>
+<dt>gradient clipping</dt><dd data-lang="zh">把 ‖g‖ 超過閾值的梯度等比縮放回閾值。RNN/Transformer 標配，避免梯度爆炸。</dd><dd data-lang="en">Rescale gradients with ‖g‖ &gt; threshold back to threshold. Mandatory for RNN/Transformer to prevent exploding gradients.</dd>
+<dt>condition number (κ)</dt><dd data-lang="zh">Hessian 最大/最小特徵值之比。κ 大 = ill-conditioned = SGD 慢。Adam 透過 v̂ 自適應緩解。</dd><dd data-lang="en">Ratio of largest/smallest Hessian eigenvalues. Large κ = ill-conditioned = SGD slow. Adam's v̂ mitigates this via per-parameter scaling.</dd>
+</dl></div>
+</section>
+
+<section class="section" id="tuning"><div class="section-label" data-zh="調參" data-en="TUNING">調參</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="超參數調整：決策樹" data-en="Hyperparameter tuning: decision tree">超參數調整：決策樹</span></h2>
+
+<div class="decision-tree">
+<p data-lang="zh"><strong>訓練不收斂 / 不穩？</strong> 按以下順序逐項排查：</p>
+<p data-lang="en"><strong>Training not converging / unstable?</strong> Diagnose in this order:</p>
+<ol>
+<li data-lang="zh"><strong>1. loss = NaN / Inf 從第一步就出現？</strong> → 學習率太大；先 ×0.1 再試；若仍 NaN 改 fp32（混合精度問題）；檢查資料是否包含 NaN/Inf；檢查梯度裁剪是否開啟（clip_grad_norm=1.0）。</li>
+<li data-lang="en"><strong>1. loss = NaN / Inf at step 1?</strong> → lr too high; multiply by 0.1; if still NaN switch to fp32 (mixed-precision issue); check data for NaN/Inf; enable gradient clipping (clip_grad_norm=1.0).</li>
+<li data-lang="zh"><strong>2. loss 起伏不定，無下降趨勢？</strong> → 加 warmup（典型 500–2000 step）；若用 Adam，檢查是否漏了 weight_decay；確認 batch size 不太小（B&lt;16 噪聲過大）。</li>
+<li data-lang="en"><strong>2. loss bouncy, no downward trend?</strong> → add warmup (500–2000 steps); if using Adam, confirm weight_decay isn't 0; ensure batch size ≥ 16.</li>
+<li data-lang="zh"><strong>3. loss 緩慢下降但太慢？</strong> → 用 LR finder（Smith 2015）找最佳峰值 lr；換 Adam→AdamW、SGD→SGD+Momentum；檢查資料 augmentation 是否過強。</li>
+<li data-lang="en"><strong>3. loss decreases too slowly?</strong> → run LR finder (Smith 2015) for peak lr; swap Adam→AdamW, SGD→SGD+Momentum; verify data augmentation isn't too aggressive.</li>
+<li data-lang="zh"><strong>4. train loss ↓ 但 val loss ↑（過擬合）？</strong> → 加 weight_decay、dropout、data augmentation；換更小模型；早停（EarlyStopping）。</li>
+<li data-lang="en"><strong>4. train loss ↓ but val loss ↑ (overfitting)?</strong> → add weight_decay, dropout, data augmentation; try smaller model; early stopping.</li>
+</ol>
+</div>
+
+<div class="callout tip"><span class="callout-icon">🔍</span><div data-lang="zh"><strong>LR finder（Smith 2015, Cyclical Learning Rates）</strong>：從 1e-7 開始指數遞增 lr，每 100 step 增一倍，畫 loss vs lr 圖；最陡的下降段中點就是最佳 lr。<code>fastai</code> 內建；PyTorch 用 <code>torch_lr_finder</code>。</div><div data-lang="en"><strong>LR finder (Smith 2015, Cyclical Learning Rates)</strong>: start from 1e-7, double lr every ~100 steps, plot loss vs lr; the midpoint of the steepest descent region is the best lr. Built into <code>fastai</code>; in PyTorch use <code>torch_lr_finder</code>.</div></div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="七大常見陷阱" data-en="Seven common pitfalls">七大常見陷阱</span></h2>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 1：忘了 warmup 就用大 lr" data-en="Pitfall 1: large lr without warmup">陷阱 1：忘了 warmup 就用大 lr</h5>
+<p data-lang="zh">Adam 訓練 Transformer 從第 1 步就用 1e-3，前 100 步立刻 NaN。原因：v̂ 初始小，分母 √v̂+ε 也小，等效步幅 m̂/√v̂ 巨大。</p>
+<p data-lang="en">Adam on a Transformer at lr=1e-3 from step 1 → NaN within 100 steps. v̂ is small initially, denominator √v̂+ε small, effective step m̂/√v̂ explodes.</p>
+<div class="fix" data-lang="zh">加 500–2000 step linear warmup；峰值 lr 改用 Smith LR finder 找。</div>
+<div class="fix" data-lang="en">Add 500–2000-step linear warmup; pick peak lr via Smith's LR finder.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 2：學習率太高發散" data-en="Pitfall 2: lr too high → diverge">陷阱 2：學習率太高發散</h5>
+<p data-lang="zh">loss 開始正常下降，幾百步後突然爆炸到 Inf。常見於 BN 訓練不穩、混合精度下溢、或 schedule 把 lr 卡在峰值太久。</p>
+<p data-lang="en">Loss decreases for a while then suddenly explodes to Inf. Common with unstable BN, fp16 underflow, or too long at peak lr.</p>
+<div class="fix" data-lang="zh">峰值 lr × 0.5；確認 grad_clip≤1.0；混合精度開 GradScaler（torch.cuda.amp）。</div>
+<div class="fix" data-lang="en">Halve peak lr; ensure grad_clip ≤ 1.0; for fp16 use GradScaler (torch.cuda.amp).</div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 3：學習率太低（訓練太慢）" data-en="Pitfall 3: lr too low → too slow">陷阱 3：學習率太低（訓練太慢）</h5>
+<p data-lang="zh">100 epoch 後 loss 還在很高的水位停滯；很多人誤以為「模型容量不夠」其實只是 lr 太低。</p>
+<p data-lang="en">After 100 epochs loss plateaus at a high level; people mistake this for "model too small" but it's just lr too low.</p>
+<div class="fix" data-lang="zh">先用 LR finder 找峰值，再以 1/3–1/10 作 SGD 的 η₀，AdamW 直接用峰值。</div>
+<div class="fix" data-lang="en">Run LR finder for peak; use 1/3–1/10 of it for SGD η₀, use the peak directly for AdamW.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 4：Adam + L2 正則（沒用 AdamW）" data-en="Pitfall 4: Adam with L2 (use AdamW)">陷阱 4：Adam + L2 正則（沒用 AdamW）</h5>
+<p data-lang="zh">在 Adam 上手動加 <code>loss + 0.5·λ·‖θ‖²</code>，等效 weight decay 在不同參數上被 √v̂ 縮放成不同強度——大梯度方向的 weight decay 被打折，小梯度方向被放大。</p>
+<p data-lang="en">Adding <code>loss + 0.5·λ·‖θ‖²</code> manually on Adam: effective weight decay gets rescaled by √v̂ per parameter — discounted on high-gradient directions, amplified on low ones.</p>
+<div class="fix" data-lang="zh">改用 <code>torch.optim.AdamW(..., weight_decay=0.01)</code>；不要在 loss 加 L2。</div>
+<div class="fix" data-lang="en">Use <code>torch.optim.AdamW(..., weight_decay=0.01)</code>; don't add L2 to the loss.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 5：batch 太小 + BatchNorm" data-en="Pitfall 5: small batch + BatchNorm">陷阱 5：batch 太小 + BatchNorm</h5>
+<p data-lang="zh">B=4 或更小時，BN 的批次均值/變異數估計噪聲過大，準確率掉 2–5%。常出現在多卡訓練每卡 B=2 時。</p>
+<p data-lang="en">B=4 or smaller → BN's batch mean/var estimates are too noisy, accuracy drops 2–5%. Common when multi-GPU has per-card B=2.</p>
+<div class="fix" data-lang="zh">改用 GroupNorm / LayerNorm；或啟用 SyncBatchNorm 合併多卡統計。</div>
+<div class="fix" data-lang="en">Switch to GroupNorm / LayerNorm; or enable SyncBatchNorm to pool stats across GPUs.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 6：放大 batch 沒同步放大 lr" data-en="Pitfall 6: scaling batch but not lr">陷阱 6：放大 batch 沒同步放大 lr</h5>
+<p data-lang="zh">從 B=256 改到 B=1024，但 lr 沒變——等效步數變 1/4，訓練速度大幅變慢甚至無法達到原 SOTA。</p>
+<p data-lang="en">Going from B=256 to B=1024 without raising lr: effective number of updates ÷ 4 → training stalls or misses SOTA.</p>
+<div class="fix" data-lang="zh">套 linear scaling rule：lr ← lr × (B_new/B_old)；超大 batch (B≥8k) 改用 LAMB 或 sqrt-scaling。</div>
+<div class="fix" data-lang="en">Apply linear scaling: lr ← lr × (B_new/B_old); for huge B (≥8k) switch to LAMB or sqrt-scaling.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 7：scheduler.step() 呼叫位置錯誤" data-en="Pitfall 7: scheduler.step() in wrong place">陷阱 7：scheduler.step() 呼叫位置錯誤</h5>
+<p data-lang="zh">PyTorch 1.1 前 scheduler.step() 在 optimizer.step() 前呼叫；1.1 後改成「之後」。位置錯 → 第一個 epoch lr 異常。每步 schedule（cosine、warmup）要 per-step 呼叫；epoch-based schedule 才 per-epoch。</p>
+<p data-lang="en">Pre PyTorch 1.1, scheduler.step() ran before optimizer.step(); from 1.1 it must run after. Wrong order → first epoch's lr is off by one. Per-step schedules (cosine, warmup) call per step; epoch-based call per epoch.</p>
+<div class="fix" data-lang="zh">官方範例：<code>optimizer.step(); scheduler.step()</code>。warmup/cosine 通常在 inner loop，ReduceLROnPlateau 在 epoch 結尾。</div>
+<div class="fix" data-lang="en">Official pattern: <code>optimizer.step(); scheduler.step()</code>. Warmup/cosine usually in inner loop; ReduceLROnPlateau at epoch end.</div></div>
+</section>
+
+<section class="section" id="largebatch"><div class="section-label" data-zh="大批量" data-en="LARGE-BATCH">大批量</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="大批量訓練：linear scaling、LAMB、LARS" data-en="Large-batch training: linear scaling, LAMB, LARS">大批量訓練</span></h2>
+<div data-lang="zh"><p>2017 Goyal et al. 證明：用 256→8192 batch 訓 ResNet-50，<strong>線性放大 lr</strong>（η ← η × 32）+ warmup，能在 1 小時內達到 baseline 準確率。背後直覺：B 倍大 batch 看 B 倍多資料，每步梯度方差 ÷ B，所以可以承受更大步幅。但這個規則在 B 大到一定程度後失效（B&gt;8k）——此時 LAMB（You et al. 2019）的「layer-wise adaptive learning rate」接手，把 BERT 預訓練時間從 3 天壓到 76 分鐘。</p></div>
+<div data-lang="en"><p>Goyal et al. 2017 showed: from 256→8192 batch on ResNet-50, <strong>linearly scale lr</strong> (η × 32) + warmup → baseline accuracy in 1 hour. Intuition: B× more data per step, gradient variance ÷ B, so we can afford a B× larger step. But the rule breaks at B&gt;8k — LAMB (You et al. 2019) takes over with per-layer adaptive lr and cuts BERT pre-training from 3 days to 76 minutes.</p></div>
+
+<table class="comp-table">
+<thead><tr><th data-zh="批次大小" data-en="Batch size">B</th><th data-zh="lr 規則" data-en="lr rule">lr 規則</th><th data-zh="額外技巧" data-en="Extras">額外技巧</th></tr></thead>
+<tbody>
+<tr><td>32–512</td><td data-zh="固定 baseline" data-en="baseline fixed">固定 baseline</td><td data-zh="warmup 可選" data-en="warmup optional">warmup 可選</td></tr>
+<tr><td>512–8192</td><td>linear scaling η ∝ B</td><td data-zh="warmup ≥500 step" data-en="warmup ≥500 steps">warmup ≥500 step</td></tr>
+<tr><td>8k–32k</td><td>sqrt scaling η ∝ √B</td><td>LAMB / LARS</td></tr>
+<tr><td>32k+</td><td data-zh="非線性 + LAMB" data-en="nonlinear + LAMB">非線性 + LAMB</td><td data-zh="梯度累積 + ZeRO" data-en="grad accum + ZeRO">梯度累積 + ZeRO</td></tr>
+</tbody></table>
+
+<div class="callout tip"><span class="callout-icon">💾</span><div data-lang="zh"><strong>梯度累積（gradient accumulation）</strong>：GPU 記憶體裝不下大 batch 時，把大 batch 拆成 k 個 micro-batch，分別前向 + 反向但不 step，最後一次 step 等效大 batch。寫法：<code>(loss / k).backward()</code> 累積，每 k 次呼叫 <code>opt.step(); opt.zero_grad()</code>。對學習率影響等同 batch × k。</div><div data-lang="en"><strong>Gradient accumulation</strong>: when GPU memory can't fit a big batch, split into k micro-batches, do forward+backward on each but only step every k. Code: <code>(loss / k).backward()</code> to accumulate, every k iters call <code>opt.step(); opt.zero_grad()</code>. Effectively scales batch (and required lr) by k.</div></div>
+</section>
+
+<section class="section" id="cases"><div class="section-label" data-zh="案例" data-en="CASES">案例</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="案例研究" data-en="Case studies">案例研究</span></h2>
+
+<div class="case-study">
+<h4 data-zh="案例 1：AdamW + cosine + warmup 訓 LLaMA-2-7B" data-en="Case 1: AdamW + cosine + warmup trains LLaMA-2-7B">案例 1：AdamW + cosine + warmup 訓 LLaMA-2-7B</h4>
+<div class="case-meta"><span>Touvron et al. 2023</span><span>arXiv:2307.09288</span><span>2T tokens</span><span>2048 A100</span></div>
+<p data-lang="zh"><strong>設定</strong>：optimizer = AdamW(β₁=0.9, β₂=0.95, ε=1e-5)；lr = 3e-4 peak；schedule = cosine to 10% peak；warmup = 2000 step；batch = 4M tokens；weight_decay = 0.1；gradient clip = 1.0。</p>
+<p data-lang="zh"><strong>關鍵細節</strong>：β₂ 從預設 0.999 下調到 0.95——大模型的 v 累積太久反而阻礙適應；ε 從 1e-8 提到 1e-5 避免 fp16/bf16 下溢；wd 大（0.1）配合 cosine 末端 10% 而非 0，避免 over-regularization。</p>
+<p data-lang="en"><strong>Setup</strong>: AdamW(β₁=0.9, β₂=0.95, ε=1e-5); peak lr = 3e-4; cosine to 10% peak; warmup = 2000 steps; batch = 4M tokens; wd = 0.1; grad clip = 1.0.</p>
+<p data-lang="en"><strong>Key tweaks</strong>: β₂ lowered 0.999→0.95 — long EMA of v hurts adaptation in huge models; ε raised 1e-8→1e-5 to avoid fp16/bf16 underflow; large wd (0.1) paired with cosine bottoming at 10% (not 0) to avoid over-regularization at the end.</p>
+</div>
+
+<div class="case-study">
+<h4 data-zh="案例 2：SGD + Momentum + cosine 仍是 ResNet/ImageNet 之王" data-en="Case 2: SGD + Momentum + cosine still rules ResNet/ImageNet">案例 2：SGD + Momentum + cosine 仍是 ResNet/ImageNet 之王</h4>
+<div class="case-meta"><span>He et al. 2016</span><span>Wightman 2023</span><span>timm library</span><span>~76% top-1</span></div>
+<p data-lang="zh"><strong>設定</strong>：SGD(momentum=0.9, nesterov=True)；lr = 0.1（B=256，linear scaling 用 0.4 for B=1024）；schedule = cosine 90 epoch；warmup = 5 epoch；weight_decay = 1e-4。Wightman (2023 arXiv:2110.00476) 重新調參後達 80.4% top-1，仍以微弱優勢勝過 AdamW 訓練的同款 ResNet。</p>
+<p data-lang="zh"><strong>為什麼 SGD 仍贏</strong>：(1) ResNet/CNN 梯度密集，per-parameter lr 收益有限；(2) SGD 的噪聲偏好 flat minima → 更好的泛化；(3) AdamW 的 fast convergence 在 90 epoch 預算下未顯優勢。</p>
+<p data-lang="en"><strong>Setup</strong>: SGD(momentum=0.9, nesterov=True); lr=0.1 (B=256), linear-scaled to 0.4 for B=1024; cosine over 90 epochs; warmup 5 epochs; wd=1e-4. With Wightman's recipe (arXiv:2110.00476) → 80.4% top-1, still narrowly beating AdamW on the same ResNet.</p>
+<p data-lang="en"><strong>Why SGD wins here</strong>: (1) ResNet gradients are dense, so per-parameter lr gives marginal benefit; (2) SGD's noise prefers flat minima → better generalization; (3) AdamW's fast convergence isn't decisive within a 90-epoch budget.</p>
+</div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論" data-en="DISCUSSION">討論</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="討論點" data-en="Discussion points">討論點</span></h2>
+<div class="discussion-box">
+<h4 data-zh="五個值得深入思考的問題" data-en="Five questions worth deep thinking">五個值得深入思考的問題</h4>
+<ol>
+<li data-lang="zh"><strong>Adam 為什麼有時泛化較差？</strong> Wilson et al. 2017《Marginal Value of Adaptive Gradient Methods》觀察到在 CIFAR/PTB 任務上 SGD 一律勝 Adam。可能原因：Adam 的 per-parameter rescaling 削弱了 SGD 對 flat minima 的偏好；或 Adam 在末期 step 太大、無法精細收斂。LAMB、Adam-N、AdaBelief 等修正都在試圖解這問題。</li>
+<li data-lang="en"><strong>Why does Adam sometimes generalize worse?</strong> Wilson et al. 2017 (Marginal Value of Adaptive Gradient Methods) found SGD beats Adam on CIFAR/PTB. Plausible: per-parameter rescaling dilutes SGD's bias toward flat minima; or late-stage steps stay too large for fine convergence. LAMB, Adam-N, AdaBelief all attempt fixes.</li>
+<li data-lang="zh"><strong>二階方法（K-FAC、Sophia）何時值得用？</strong> 經典 Newton 需要 Hessian 的 O(N²) 儲存與 O(N³) 反演——對 N=10⁹ 不可行。近似方案 K-FAC（Martens-Grosse 2015）只算「Kronecker 分塊近似」、Sophia 只用對角線。當 batch 大、訓練 step 受預算限制時，這些方法可能省 30–50% step。但實作複雜、易出 bug、社群支援少。</li>
+<li data-lang="en"><strong>When are 2nd-order methods (K-FAC, Sophia) worth it?</strong> Vanilla Newton needs O(N²) Hessian storage + O(N³) inversion — impossible at N=10⁹. K-FAC (Martens-Grosse 2015) uses Kronecker block approximation; Sophia uses just the diagonal. They can cut steps 30–50% in large-batch budget-limited settings, but are tricky to implement, bug-prone, and lightly supported.</li>
+<li data-lang="zh"><strong>Sharpness-Aware Minimization（SAM, Foret 2021）值得用嗎？</strong> SAM 對每個 step 做「最壞情況擾動」再更新，明確優化 flat minima。在 ImageNet 上能加 1–2% 準確率，但訓練時間多 ~50%（每 step 兩次 forward）。對長尾、distribution shift 任務（CIFAR-100-C）特別有效。</li>
+<li data-lang="en"><strong>Is SAM (Foret 2021) worth it?</strong> SAM perturbs to the worst case per step then updates, explicitly optimizing flat minima. Adds 1–2% on ImageNet but costs ~50% extra time (two forwards per step). Especially helpful on long-tail / distribution-shift tasks (CIFAR-100-C).</li>
+<li data-lang="zh"><strong>warmup 的真實原因是什麼？</strong> 早期解釋是「Adam 的 v 估計不準」，Liu et al. 2020《RAdam》提出更精細的「方差校正」可省掉 warmup。但實證上 warmup 對 SGD 也有用（沒有 v 估計問題），所以更可能的原因是「初期 loss 景觀比較陡，小步幅避免一開始就跳出收斂盆地」。</li>
+<li data-lang="en"><strong>Why does warmup actually work?</strong> The textbook explanation is "Adam's v is unreliable early"; RAdam (Liu et al. 2020) proposes a finer variance correction that removes the need for warmup. But warmup also helps plain SGD (no v), suggesting the real reason is "initial loss landscape is steep — small steps prevent jumping out of the convergent basin too early".</li>
+<li data-lang="zh"><strong>AI4Science（AlphaFold、ESM、Geneformer）該用哪個？</strong> 目前主流：AdamW + cosine + warmup。AlphaFold 2 用 Adam（β₂=0.999）配 LR=0.001 + linear warmup 1000 step；ESM-2 用 AdamW（β₂=0.98）+ inverse-sqrt schedule；scGPT、Geneformer 跟 BERT 一樣用 AdamW + linear-warmup-decay。是否 Sophia/Lion 在生物序列上能提供額外加速？目前文獻仍少。</li>
+<li data-lang="en"><strong>What about AI4Science (AlphaFold, ESM, Geneformer)?</strong> Current default: AdamW + cosine + warmup. AlphaFold 2 uses Adam (β₂=0.999), lr=0.001, 1000-step linear warmup. ESM-2 uses AdamW (β₂=0.98) + inverse-sqrt. scGPT/Geneformer follow BERT-style AdamW + linear-warmup-decay. Whether Sophia/Lion offers gains on biological sequences is largely unexplored.</li>
+</ol>
+</div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物" data-en="BIO">生物</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="生物應用：AlphaFold、ESM、scGPT 的優化器設定" data-en="Bio applications: optimizers in AlphaFold, ESM, scGPT">生物應用</span></h2>
+
+<div class="case-study" data-lang-marker="en">
+<h4>📖 AlphaFold 2 — Jumper et al. 2021 (Nature)</h4>
+<div class="case-meta"><span>optimizer: Adam</span><span>β₁=0.9, β₂=0.999</span><span>lr=1e-3</span><span>warmup 1000 step</span><span>clipping 0.1</span></div>
+<p data-lang="zh">AlphaFold 2 訓練 14 天 × 128 TPUv3。優化器選 Adam（不是 AdamW，因為它已有 Frame-Aligned Loss + structural violation loss 做隱式正則），lr=1e-3 + warmup 1000 + 每 50k step 衰減 95%。Gradient clipping 設 0.1（非常嚴格），用來抑制 attention head 早期不穩。</p>
+<p data-lang="en">AlphaFold 2 trained 14 days × 128 TPUv3. Adam (not AdamW — already regularized by Frame-Aligned + structural-violation losses), lr=1e-3, warmup 1000, decay 0.95× every 50k steps. Gradient clipping 0.1 (very tight) to damp early attention-head instability.</p>
+</div>
+
+<div class="case-study" data-lang-marker="en">
+<h4>📖 ESM-2 — Lin et al. 2023 (Science)</h4>
+<div class="case-meta"><span>optimizer: AdamW</span><span>β₂=0.98</span><span>lr=4e-4</span><span>inverse-sqrt schedule</span><span>15B parameters</span></div>
+<p data-lang="zh">ESM-2 15B 訓於 65M UniRef90 序列。AdamW(β₂=0.98, ε=1e-6)，inverse-sqrt schedule：lr(t) = lr_peak · √(warmup_steps / max(t, warmup_steps))；warmup=2000 step。比較 AdamW vs Adam-with-L2 後選了 AdamW。</p>
+<p data-lang="en">ESM-2 15B trained on 65M UniRef90 sequences. AdamW(β₂=0.98, ε=1e-6); inverse-sqrt schedule lr(t) = lr_peak · √(warmup_steps / max(t, warmup_steps)); warmup=2000 steps. AdamW was picked over Adam-with-L2 after comparison.</p>
+</div>
+
+<div class="case-study" data-lang-marker="en">
+<h4>📖 scGPT — Cui et al. 2024 (Nat Methods)</h4>
+<div class="case-meta"><span>optimizer: AdamW</span><span>lr=1e-4</span><span>warmup+linear decay</span><span>33M cells</span></div>
+<p data-lang="zh">scGPT 在 33M 單細胞 token 上預訓練，BERT-style：AdamW(β=0.9/0.999, wd=0.01)、warmup 5% steps、之後 linear decay 到 0。fine-tune 階段用 5×小的 lr (2e-5)。</p>
+<p data-lang="en">scGPT pre-trained on 33M single-cell tokens, BERT-style: AdamW(β=0.9/0.999, wd=0.01), 5%-step warmup then linear decay to 0. Fine-tuning uses 5× smaller lr (2e-5).</p>
+</div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="實作範例（PyTorch / TF / NumPy）" data-en="Code examples (PyTorch / TF / NumPy)">實作範例</span></h2>
+
+<div class="code-tabs"><div class="code-tab-btns">
+<button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (full loop)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button>
+<button class="code-tab-btn" onclick="switchTab(this,'np1')">NumPy from scratch</button>
+<button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch + AMP + clip</button>
+</div>
+
+<div class="code-tab-content active" id="pt1"><pre><span class="comment"># PyTorch: AdamW + cosine + warmup + gradient clipping</span>
+<span class="kw">import</span> torch, math
+<span class="kw">from</span> torch.optim.lr_scheduler <span class="kw">import</span> LambdaLR
+
+optimizer = torch.optim.<span class="func">AdamW</span>(
+    model.<span class="func">parameters</span>(),
+    lr=<span class="num">3e-4</span>,            <span class="comment"># peak lr</span>
+    betas=(<span class="num">0.9</span>, <span class="num">0.95</span>),  <span class="comment"># β2=0.95 typical for big models</span>
+    eps=<span class="num">1e-8</span>,
+    weight_decay=<span class="num">0.1</span>     <span class="comment"># decoupled wd, larger than vanilla Adam</span>
+)
+
+warmup_steps, total_steps = <span class="num">2000</span>, <span class="num">100000</span>
+<span class="kw">def</span> <span class="func">lr_lambda</span>(step):
+    <span class="kw">if</span> step &lt; warmup_steps:
+        <span class="kw">return</span> step / warmup_steps                           <span class="comment"># linear warmup</span>
+    progress = (step - warmup_steps) / (total_steps - warmup_steps)
+    <span class="kw">return</span> <span class="num">0.5</span> * (<span class="num">1</span> + math.<span class="func">cos</span>(math.pi * progress))    <span class="comment"># cosine</span>
+scheduler = <span class="func">LambdaLR</span>(optimizer, lr_lambda)
+
+<span class="kw">for</span> step, (x, y) <span class="kw">in</span> <span class="func">enumerate</span>(loader):
+    optimizer.<span class="func">zero_grad</span>()
+    loss = criterion(model(x), y)
+    loss.<span class="func">backward</span>()
+    torch.nn.utils.<span class="func">clip_grad_norm_</span>(model.<span class="func">parameters</span>(), <span class="num">1.0</span>)
+    optimizer.<span class="func">step</span>()
+    scheduler.<span class="func">step</span>()  <span class="comment"># per-step, AFTER optimizer.step()</span></pre></div>
+
+<div class="code-tab-content" id="tf1"><pre><span class="comment"># TensorFlow / Keras: AdamW + CosineDecay + clipnorm</span>
+<span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> optimizers
+
+schedule = optimizers.schedules.<span class="func">CosineDecay</span>(
+    initial_learning_rate=<span class="num">3e-4</span>,
+    decay_steps=<span class="num">100000</span>,
+    warmup_target=<span class="num">3e-4</span>,
+    warmup_steps=<span class="num">2000</span>,
+    alpha=<span class="num">0.1</span>      <span class="comment"># end at 10% of peak (LLaMA style)</span>
+)
+
+optimizer = optimizers.<span class="func">AdamW</span>(
+    learning_rate=schedule,
+    weight_decay=<span class="num">0.1</span>,
+    beta_1=<span class="num">0.9</span>, beta_2=<span class="num">0.95</span>,
+    clipnorm=<span class="num">1.0</span>
+)
+
+model.<span class="func">compile</span>(optimizer=optimizer, loss=<span class="str">'sparse_categorical_crossentropy'</span>, metrics=[<span class="str">'accuracy'</span>])
+model.<span class="func">fit</span>(x_train, y_train, epochs=<span class="num">100</span>, batch_size=<span class="num">128</span>)</pre></div>
+
+<div class="code-tab-content" id="np1"><pre><span class="comment"># Pure NumPy: SGD+Momentum and Adam from scratch</span>
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+
+<span class="kw">class</span> <span class="func">SGDMomentum</span>:
+    <span class="kw">def</span> <span class="func">__init__</span>(self, params, lr=<span class="num">0.01</span>, beta=<span class="num">0.9</span>):
+        self.lr, self.beta = lr, beta
+        self.v = [np.<span class="func">zeros_like</span>(p) <span class="kw">for</span> p <span class="kw">in</span> params]
+    <span class="kw">def</span> <span class="func">step</span>(self, params, grads):
+        <span class="kw">for</span> i, (p, g) <span class="kw">in</span> <span class="func">enumerate</span>(<span class="func">zip</span>(params, grads)):
+            self.v[i] = self.beta * self.v[i] + g
+            p -= self.lr * self.v[i]
+
+<span class="kw">class</span> <span class="func">Adam</span>:
+    <span class="kw">def</span> <span class="func">__init__</span>(self, params, lr=<span class="num">1e-3</span>, betas=(<span class="num">0.9</span>, <span class="num">0.999</span>), eps=<span class="num">1e-8</span>):
+        self.lr, self.b1, self.b2, self.eps = lr, *betas, eps
+        self.m = [np.<span class="func">zeros_like</span>(p) <span class="kw">for</span> p <span class="kw">in</span> params]
+        self.v = [np.<span class="func">zeros_like</span>(p) <span class="kw">for</span> p <span class="kw">in</span> params]
+        self.t = <span class="num">0</span>
+    <span class="kw">def</span> <span class="func">step</span>(self, params, grads):
+        self.t += <span class="num">1</span>
+        <span class="kw">for</span> i, (p, g) <span class="kw">in</span> <span class="func">enumerate</span>(<span class="func">zip</span>(params, grads)):
+            self.m[i] = self.b1 * self.m[i] + (<span class="num">1</span> - self.b1) * g
+            self.v[i] = self.b2 * self.v[i] + (<span class="num">1</span> - self.b2) * g**<span class="num">2</span>
+            m_hat = self.m[i] / (<span class="num">1</span> - self.b1**self.t)
+            v_hat = self.v[i] / (<span class="num">1</span> - self.b2**self.t)
+            p -= self.lr * m_hat / (np.<span class="func">sqrt</span>(v_hat) + self.eps)
+
+<span class="comment"># Demo: minimize f(x,y) = 10x² + y²</span>
+x = np.<span class="func">array</span>([<span class="num">3.0</span>, <span class="num">3.0</span>])
+opt = <span class="func">Adam</span>([x], lr=<span class="num">0.1</span>)
+<span class="kw">for</span> t <span class="kw">in</span> <span class="func">range</span>(<span class="num">100</span>):
+    g = np.<span class="func">array</span>([<span class="num">20</span>*x[<span class="num">0</span>], <span class="num">2</span>*x[<span class="num">1</span>]])
+    opt.<span class="func">step</span>([x], [g])
+<span class="func">print</span>(x)  <span class="comment"># → near [0, 0]</span></pre></div>
+
+<div class="code-tab-content" id="pt2"><pre><span class="comment"># PyTorch: full production loop with AMP, grad accum, and clipping</span>
+<span class="kw">from</span> torch.cuda.amp <span class="kw">import</span> autocast, GradScaler
+
+scaler = <span class="func">GradScaler</span>()
+optimizer = torch.optim.<span class="func">AdamW</span>(model.<span class="func">parameters</span>(), lr=<span class="num">3e-4</span>, weight_decay=<span class="num">0.01</span>)
+accum_steps = <span class="num">4</span>      <span class="comment"># effective batch = micro_batch × 4</span>
+
+<span class="kw">for</span> step, (x, y) <span class="kw">in</span> <span class="func">enumerate</span>(loader):
+    <span class="kw">with</span> <span class="func">autocast</span>(dtype=torch.bfloat16):
+        loss = criterion(model(x), y) / accum_steps
+    scaler.<span class="func">scale</span>(loss).<span class="func">backward</span>()                <span class="comment"># scale to prevent fp16 underflow</span>
+    <span class="kw">if</span> (step + <span class="num">1</span>) % accum_steps == <span class="num">0</span>:
+        scaler.<span class="func">unscale_</span>(optimizer)                       <span class="comment"># un-scale before clip</span>
+        torch.nn.utils.<span class="func">clip_grad_norm_</span>(model.<span class="func">parameters</span>(), <span class="num">1.0</span>)
+        scaler.<span class="func">step</span>(optimizer)
+        scaler.<span class="func">update</span>()
+        optimizer.<span class="func">zero_grad</span>()
+        scheduler.<span class="func">step</span>()</pre></div>
+</div>
+</section>
+
+<section class="section" id="faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見問題" data-en="Frequently Asked Questions">常見問題</span></h2>
+
+<div class="faq-item"><button class="faq-q" data-zh="Adam vs SGD 怎麼選？" data-en="How to choose between Adam and SGD?">Adam vs SGD 怎麼選？</button><div class="faq-a">
+<p data-lang="zh">經驗法則：CNN 視覺 → SGD+Momentum（泛化稍好）；Transformer/NLP → AdamW（稀疏梯度受益）；不確定 → 先試 AdamW（最寬容），確認模型能訓再考慮 SGD。如果是科研時間有限，AdamW 是最安全的選擇；如果是 SOTA 競賽，SGD+Momentum 配精調 schedule 仍是視覺王者。</p>
+<p data-lang="en">Rule of thumb: CNN vision → SGD+Momentum (slightly better generalization); Transformer/NLP → AdamW (benefits from sparse gradients); not sure → start with AdamW (most forgiving), confirm it trains, then explore SGD. Limited research time → AdamW. Pushing for SOTA on vision → SGD+Momentum + tuned schedule.</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="學習率怎麼挑（LR finder）？" data-en="How to pick lr (LR finder)?">學習率怎麼挑（LR finder）？</button><div class="faq-a">
+<p data-lang="zh">用 Smith 2015 的 LR finder：固定模型 / 資料 / 優化器，從 lr=1e-7 開始，每 100 step 乘以 1.1（指數增長到 lr=10），畫 loss vs lr 的 log-x 圖。最陡的下降段中點就是「最佳峰值 lr」。<code>fastai</code> 內建 lr_find()，PyTorch 用 <code>torch_lr_finder</code> 套件。</p>
+<p data-lang="en">Use Smith's 2015 LR finder: fix model/data/optimizer, start at lr=1e-7, multiply by 1.1 every 100 steps up to 1e+1, plot loss vs lr (log-x). Midpoint of the steepest descent = best peak lr. <code>fastai</code> has lr_find() built-in; for PyTorch use the <code>torch_lr_finder</code> package.</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="warmup 應該多少 step？" data-en="How many warmup steps?">warmup 應該多少 step？</button><div class="faq-a">
+<p data-lang="zh">經驗：總 step 的 1–10%。BERT-base = 10000 step（總 1M step 的 1%）；GPT-3 = 375M token（總 300B 的 0.125%）；LLaMA-2 = 2000 step；ImageNet ResNet 大批量 = 5 epoch。準則：模型越大、batch 越大、lr 越大 → warmup 越長。短訓練（≤10 epoch）可短到 100 step。</p>
+<p data-lang="en">Empirically: 1–10% of total steps. BERT-base = 10000 (1% of 1M); GPT-3 = 375M tokens (0.125% of 300B); LLaMA-2 = 2000; large-batch ImageNet ResNet = 5 epochs. Heuristic: bigger model, bigger batch, bigger lr → longer warmup. Short runs (≤10 epoch) can use 100 steps.</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="weight_decay 怎麼設？" data-en="What weight_decay value to use?">weight_decay 怎麼設？</button><div class="faq-a">
+<p data-lang="zh">AdamW：0.01–0.1（LLaMA 用 0.1，BERT 用 0.01）。SGD：1e-4–5e-4（ResNet 用 1e-4）。對小資料集（&lt;10k 樣本）可調到 1e-3–1e-2；對大資料（&gt;1M）反而需小一點。注意：BN/LayerNorm 的 γ/β、bias、embedding 通常<strong>排除</strong>於 weight_decay 之外（PyTorch 預設不排除，需自己分組）。</p>
+<p data-lang="en">AdamW: 0.01–0.1 (LLaMA 0.1, BERT 0.01). SGD: 1e-4 to 5e-4 (ResNet 1e-4). For small datasets (&lt;10k samples) push toward 1e-3–1e-2; for huge datasets (&gt;1M) lower it. Important: BN/LayerNorm γ/β, biases, and embeddings should usually <strong>be excluded</strong> from weight_decay (PyTorch doesn't exclude by default — make a separate param group).</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="batch size 會影響準確度嗎？" data-en="Does batch size affect accuracy?">batch size 會影響準確度嗎？</button><div class="faq-a">
+<p data-lang="zh">會。Keskar et al. 2017 顯示大 batch 易陷 sharp minima、泛化差 1–4%；小 batch (B=32–256) 通常較好。但這可以靠「linear scaling rule + warmup」彌補大部分（Goyal 2017）。實務上 B 主要受 GPU 記憶體限制，再用 lr 補償。</p>
+<p data-lang="en">Yes. Keskar et al. 2017 showed large batch tends to land in sharp minima, hurting generalization by 1–4%; small batch (B=32–256) usually wins. Most of the gap can be closed with linear scaling rule + warmup (Goyal 2017). In practice B is set by GPU memory and lr compensates.</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="scheduler.step() 該何時呼叫？" data-en="When to call scheduler.step()?">scheduler.step() 該何時呼叫？</button><div class="faq-a">
+<p data-lang="zh">PyTorch ≥1.1：「<code>optimizer.step()</code> 之後」、不能反過來。Per-step schedule（cosine、warmup、OneCycle）放 inner loop；Per-epoch schedule（StepLR）放 outer loop；ReduceLROnPlateau 要傳入驗證 loss：<code>scheduler.step(val_loss)</code>。</p>
+<p data-lang="en">PyTorch ≥1.1: call AFTER <code>optimizer.step()</code>, never before. Per-step (cosine, warmup, OneCycle) → inner loop; per-epoch (StepLR) → outer loop; ReduceLROnPlateau needs val loss: <code>scheduler.step(val_loss)</code>.</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="gradient accumulation 怎麼用？" data-en="How to use gradient accumulation?">gradient accumulation 怎麼用？</button><div class="faq-a">
+<p data-lang="zh">記憶體裝不下大 batch 時，把它拆成 k 個 micro-batch，每個都 backward 但只在第 k 次 step。等效 batch = micro_batch × k，所以 lr 也要按 linear scaling 調整。loss 在 backward 前要除以 k，避免梯度重複放大。AMP 配合使用時要 unscale 再 clip。</p>
+<p data-lang="en">When memory can't fit a big batch, split into k micro-batches and backward each but only step every kth. Effective batch = micro × k, so lr should follow linear scaling. Divide loss by k before backward to avoid double-counting gradient. With AMP, unscale before clipping.</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="mixed precision (AMP) 影響優化？" data-en="Does mixed precision (AMP) affect optimization?">mixed precision (AMP) 影響優化？</button><div class="faq-a">
+<p data-lang="zh">會。fp16 動態範圍小，梯度可能下溢成 0；GradScaler 把 loss 放大 2¹⁶ 後再 backward，optimizer step 前 unscale 回來。bf16（A100 之後）範圍大幾乎不需 GradScaler，但精度稍低。Adam 的 ε 在 fp16/bf16 下要從 1e-8 改為 1e-6 或 1e-5（LLaMA-2 用 1e-5）避免 √v̂+ε 下溢。</p>
+<p data-lang="en">Yes. fp16 has narrow dynamic range; gradients can underflow to 0. GradScaler scales loss by 2¹⁶ before backward and unscales before step. bf16 (A100+) has wide range so GradScaler often unneeded, but slightly lower precision. Adam's ε should change 1e-8 → 1e-6 or 1e-5 (LLaMA-2 uses 1e-5) to avoid √v̂+ε underflow.</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="什麼是 EMA of model weights？" data-en="What is EMA of model weights?">什麼是 EMA of model weights？</button><div class="faq-a">
+<p data-lang="zh">維護「模型權重的指數移動平均」θ_ema = β·θ_ema + (1−β)·θ，β 通常 0.999。推論時用 θ_ema 而非 θ，效果類似集成、能讓 val 準確率高 0.2–0.5%。Diffusion 模型（Stable Diffusion）、SimCLR、BYOL 都用 EMA。實作：每 step 後手動更新 ema_params，或用 <code>torch.optim.swa_utils.AveragedModel</code>。</p>
+<p data-lang="en">Maintain an EMA of model weights θ_ema = β·θ_ema + (1−β)·θ, typically β=0.999. At inference use θ_ema instead of θ — like an ensemble, often +0.2–0.5% val accuracy. Used in Diffusion (Stable Diffusion), SimCLR, BYOL. Implement: update ema_params each step, or use <code>torch.optim.swa_utils.AveragedModel</code>.</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="為什麼我的 loss 卡在某個值不動？" data-en="Why is my loss stuck at some value?">為什麼我的 loss 卡在某個值不動？</button><div class="faq-a">
+<p data-lang="zh">最常見原因排序：(1) lr 太低，試 ×10；(2) 模型輸出層 activation 不對（多類分類要 softmax 不是 sigmoid）；(3) 資料 label 都同一類（class imbalance 極端）；(4) 模型權重 dead（檢查 weight histogram，是否全 0 或全 NaN）；(5) 損失函數錯了（regression 用了 cross-entropy）。先用「能不能 overfit 1 個 batch」做測試。</p>
+<p data-lang="en">In order of likelihood: (1) lr too low — try ×10; (2) wrong output activation (multi-class needs softmax, not sigmoid); (3) all-one-class labels (extreme imbalance); (4) dead weights (check weight histogram for 0s or NaN); (5) wrong loss (regression with cross-entropy). First sanity check: "can the model overfit a single batch?"</p>
+</div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Lion 真的比 AdamW 好嗎？" data-en="Is Lion really better than AdamW?">Lion 真的比 AdamW 好嗎？</button><div class="faq-a">
+<p data-lang="zh">看任務。Chen et al. 2023 在 ViT、LLM 微調上 Lion 平手或微勝，且省 50% 優化器記憶體（沒有 v）。但 Lion 對學習率非常敏感（典型 lr 是 AdamW 的 1/3–1/10），需要重新調參；wd 也要從 0.01 改到 ~3. 截至 2024，主流 LLM 預訓練仍是 AdamW，Lion 多見於記憶體緊張的場合。</p>
+<p data-lang="en">Depends on the task. Chen et al. 2023: Lion matches or slightly beats AdamW on ViT and LLM fine-tuning, saving 50% optimizer memory (no v). But Lion is very lr-sensitive (typical lr is 1/3–1/10 of AdamW's), needing retuning; wd also changes from 0.01 to ~3. As of 2024, mainstream LLM pretraining still uses AdamW; Lion shines when memory is tight.</p>
+</div></div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸" data-en="FURTHER">延伸</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="延伸閱讀" data-en="Further Reading">延伸閱讀</span></h2>
+<div class="term-glossary"><h5 data-zh="必讀經典 + 2024 最新" data-en="Must-read classics + 2024 frontier">必讀經典 + 2024 最新</h5>
+<dl>
+<dt>Robbins & Monro 1951</dt><dd>A Stochastic Approximation Method. <em>Annals of Mathematical Statistics</em> 22(3):400–407.</dd>
+<dt>Polyak 1964</dt><dd>Some methods of speeding up the convergence of iteration methods. <em>USSR Computational Math.</em> 4(5):1–17.</dd>
+<dt>Nesterov 1983</dt><dd>A method of solving a convex programming problem with convergence rate O(1/k²). <em>Soviet Math. Dokl.</em> 27:372–376.</dd>
+<dt>Duchi, Hazan, Singer 2011</dt><dd>Adaptive Subgradient Methods for Online Learning and Stochastic Optimization (AdaGrad). <em>JMLR</em> 12:2121–2159.</dd>
+<dt>Kingma & Ba 2015</dt><dd>Adam: A Method for Stochastic Optimization. <em>ICLR</em>. <code>arXiv:1412.6980</code> · 15萬+ 引用，DL 最常被引論文之一。</dd>
+<dt>Loshchilov & Hutter 2019</dt><dd>Decoupled Weight Decay Regularization (AdamW). <em>ICLR</em>. <code>arXiv:1711.05101</code></dd>
+<dt>Goyal et al. 2017</dt><dd>Accurate, Large Minibatch SGD: Training ImageNet in 1 Hour. <code>arXiv:1706.02677</code></dd>
+<dt>Keskar et al. 2017</dt><dd>On Large-Batch Training for Deep Learning: Generalization Gap and Sharp Minima. <em>ICLR</em>.</dd>
+<dt>Smith 2017</dt><dd>Cyclical Learning Rates for Training Neural Networks. <em>WACV</em> (also "Super-Convergence" 2018).</dd>
+<dt>Wilson et al. 2017</dt><dd>The Marginal Value of Adaptive Gradient Methods in Machine Learning. <em>NeurIPS</em>.</dd>
+<dt>You et al. 2020 (LAMB)</dt><dd>Large Batch Optimization for Deep Learning. <em>ICLR</em>.</dd>
+<dt>Foret et al. 2021 (SAM)</dt><dd>Sharpness-Aware Minimization for Efficiently Improving Generalization. <em>ICLR</em>.</dd>
+<dt>Chen et al. 2023 (Lion)</dt><dd>Symbolic Discovery of Optimization Algorithms. <em>NeurIPS</em>. <code>arXiv:2302.06675</code></dd>
+<dt>Liu et al. 2024 (Sophia)</dt><dd>Sophia: A Scalable Stochastic Second-order Optimizer for LLM Pre-training. <em>ICLR 2024</em>.</dd>
+<dt>Bottou, Curtis, Nocedal 2018</dt><dd>Optimization Methods for Large-Scale Machine Learning. <em>SIAM Review</em> 60(2):223–311 — 數學百科級綜述。</dd>
+<dt>Goodfellow, Bengio, Courville 2016</dt><dd><em>Deep Learning</em> Ch.8 Optimization for Training Deep Models — MIT Press 免費版。</dd>
+</dl></div>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+
 <div class="quiz-q" data-answer="2"><p data-lang="zh">Adam 中的「偏差校正」是為了？</p><p data-lang="en">Adam's "bias correction" is for?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 修正梯度方向錯誤</span><span data-lang="en">A. Fix wrong gradient direction</span></div>
@@ -104,6 +690,54 @@ model.<span class="func">fit</span>(x_train, y_train, epochs=<span class="num">1
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Attention 計算成本高</span><span data-lang="en">C. Attention is expensive</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 需要先載入 pretrained 權重</span><span data-lang="en">D. Need to load pretrained weights first</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">AdamW 與「Adam + L2 正則」最大的差別在哪？</p><p data-lang="en">What is the main difference between AdamW and "Adam + L2"?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. AdamW 不使用 momentum</span><span data-lang="en">A. AdamW doesn't use momentum</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. AdamW 把 weight decay 解耦，不被 √v̂ 縮放</span><span data-lang="en">B. AdamW decouples weight decay so it's not rescaled by √v̂</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. AdamW 學習率必須更大</span><span data-lang="en">C. AdamW requires larger learning rate</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. AdamW 不需要 ε</span><span data-lang="en">D. AdamW doesn't need ε</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Dauphin et al. 2014 對「高維非凸優化」的關鍵觀察是？</p><p data-lang="en">Dauphin et al. 2014's key observation about high-dim non-convex optimization is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 局部極小值極多，幾乎困住所有方法</span><span data-lang="en">A. Local minima are abundant and trap every method</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 損失曲面是凸的</span><span data-lang="en">B. The loss surface is convex</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 鞍點比真正的局部極小值多得多，是 DL 訓練的瓶頸</span><span data-lang="en">C. Saddle points outnumber true local minima and are the real bottleneck</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 梯度下降一定找到全域最佳</span><span data-lang="en">D. Gradient descent always finds the global minimum</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Goyal et al. 2017 的「線性縮放法則」是什麼？</p><p data-lang="en">What is Goyal et al. 2017's "linear scaling rule"?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. batch 大 k 倍 → 模型大 k 倍</span><span data-lang="en">A. Scale batch by k → scale model by k</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. lr 大 k 倍 → epoch 多 k 倍</span><span data-lang="en">B. Scale lr by k → use k× more epochs</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. batch 大 k 倍 → lr 也大 k 倍（配 warmup）</span><span data-lang="en">C. Scale batch by k → scale lr by k (with warmup)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. lr 大 k 倍 → β₁ 大 k 倍</span><span data-lang="en">D. Scale lr by k → scale β₁ by k</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">下列哪個 schedule 是 LLaMA / GPT-3 預訓練的標配？</p><p data-lang="en">Which schedule is the default for LLaMA / GPT-3 pretraining?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. step decay 0.1 every 30 epoch</span><span data-lang="en">A. Step decay 0.1 every 30 epochs</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. linear warmup → cosine 或 linear decay 到 10% peak</span><span data-lang="en">B. Linear warmup → cosine or linear decay to ~10% of peak</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 固定 lr 全程</span><span data-lang="en">C. Constant lr throughout</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 只用 ReduceLROnPlateau</span><span data-lang="en">D. Only ReduceLROnPlateau</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">在 PyTorch ≥1.1，<code>scheduler.step()</code> 應該在哪裡呼叫？</p><p data-lang="en">In PyTorch ≥1.1, where should <code>scheduler.step()</code> be called?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 在 <code>loss.backward()</code> 之前</span><span data-lang="en">A. Before <code>loss.backward()</code></span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 在 <code>optimizer.zero_grad()</code> 之前</span><span data-lang="en">B. Before <code>optimizer.zero_grad()</code></span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 不重要，順序隨便</span><span data-lang="en">C. Order doesn't matter</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 在 <code>optimizer.step()</code> 之後</span><span data-lang="en">D. After <code>optimizer.step()</code></span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">下列何者<strong>不是</strong>使用 AdamW 的理由？</p><p data-lang="en">Which is <strong>not</strong> a reason to use AdamW?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. weight decay 解耦，正則化效果一致</span><span data-lang="en">A. Decoupled weight decay gives consistent regularization</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. AdamW 比 Adam 收斂快 100 倍</span><span data-lang="en">B. AdamW converges 100× faster than Adam</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. BERT、GPT、LLaMA、ViT 都用 AdamW</span><span data-lang="en">C. BERT, GPT, LLaMA, ViT all use AdamW</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 超參數對絕大多數模型寬容</span><span data-lang="en">D. Hyperparameters are forgiving on most models</span></div>
+</div><div class="quiz-feedback" id="fb8"></div></div>
 </section>
 
 <nav class="page-nav"><a href="backpropagation.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.3 反向傳播" data-en="Ch.3 Backpropagation">Ch.3 反向傳播</span></a><a href="regularization.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.5 正則化" data-en="Ch.5 Regularization">Ch.5 正則化</span></a></nav>
@@ -114,13 +748,105 @@ model.<span class="func">fit</span>(x_train, y_train, epochs=<span class="num">1
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// Optimizer trajectory on  f(x,y)=10x²+y²
-function gradF(x,y){return [20*x, 2*y];}
-function runOpt(opt,eta){const pts=[[3.5,3.5]];let x=3.5,y=3.5,vx=0,vy=0,mx=0,my=0,sx=0,sy=0;const beta1=0.9,beta2=0.999;for(let t=1;t<=80;t++){const [gx,gy]=gradF(x,y);if(opt==='sgd'){x-=eta*gx;y-=eta*gy;}else if(opt==='mom'){vx=0.9*vx+gx;vy=0.9*vy+gy;x-=eta*vx;y-=eta*vy;}else{mx=beta1*mx+(1-beta1)*gx;my=beta1*my+(1-beta1)*gy;sx=beta2*sx+(1-beta2)*gx*gx;sy=beta2*sy+(1-beta2)*gy*gy;const mhx=mx/(1-beta1**t),mhy=my/(1-beta1**t),shx=sx/(1-beta2**t),shy=sy/(1-beta2**t);x-=eta*mhx/(Math.sqrt(shx)+1e-8);y-=eta*mhy/(Math.sqrt(shy)+1e-8);}pts.push([x,y]);}return pts;}
-const optChart=new Chart(document.getElementById('optChart'),{type:'scatter',data:{datasets:[{label:'SGD',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.2)',showLine:true,pointRadius:2},{label:'Momentum',data:[],borderColor:'#d4a03c',showLine:true,pointRadius:2},{label:'Adam',data:[],borderColor:'#1a6b5a',showLine:true,pointRadius:2}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{min:-4,max:4,title:{display:true,text:'x'}},y:{min:-4,max:4,title:{display:true,text:'y'}}}}});
-function upOpt(){const eta=+document.getElementById('sliderEta').value;document.getElementById('valEta').textContent=eta.toFixed(2);const sgd=runOpt('sgd',eta).map(([x,y])=>({x,y}));const mom=runOpt('mom',eta*0.3).map(([x,y])=>({x,y}));const adam=runOpt('adam',eta*5).map(([x,y])=>({x,y}));optChart.data.datasets[0].data=sgd;optChart.data.datasets[1].data=mom;optChart.data.datasets[2].data=adam;optChart.update('none');const L=I18n.get();document.getElementById('optDesc').innerHTML=L==='zh'?'損失 f(x,y)=10x²+y²（狹長谷地）；'+(eta>0.2?'⚠️ η 偏大，SGD 可能發散；':'')+'Adam 不受方向梯度大小影響，路徑最直接':'Loss f(x,y)=10x²+y² (narrow valley); '+(eta>0.2?'⚠️ η large, SGD may diverge; ':'')+'Adam normalizes per-direction so its path is most direct';}
-document.getElementById('sliderEta').addEventListener('input',upOpt);document.addEventListener('langchange',upOpt);upOpt();
+// ============ FAQ accordion ============
+document.querySelectorAll(".faq-q").forEach(btn=>{btn.addEventListener("click",()=>{btn.classList.toggle("open");const a=btn.nextElementSibling;if(a&&a.classList.contains("faq-a")){a.classList.toggle("open");}});});
 
-window._QF={zh:{q1_y:'正確！m=v=0 起始造成早期估計偏向 0。',q1_n:'答案是 C。初始化 0 導致前幾步 m̂、v̂ 需放大。',q2_y:'正確！這正是 Vaswani et al. 2017 強調的關鍵細節。',q2_n:'答案是 A。沒有 warmup，Transformer 訓練常常 NaN。'},en:{q1_y:'Correct! m=v=0 init biases early estimates toward 0.',q1_n:'Answer: C. Bias correction undoes the zero-init bias.',q2_y:'Correct — emphasized in Vaswani et al. 2017.',q2_n:'Answer: A. Without warmup Transformers frequently diverge to NaN.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+// ============ Interactive 1: 5-optimizer trajectory on f(x,y)=10x^2+y^2 ============
+function gradF(x,y){return [20*x, 2*y];}
+function runOpt(opt,eta){
+  const pts=[[3.5,3.5]];let x=3.5,y=3.5;
+  let vx=0,vy=0,mx=0,my=0,sx=0,sy=0;
+  const b1=0.9,b2=0.999,rho=0.9;
+  for(let t=1;t<=80;t++){
+    let [gx,gy]=gradF(x,y);
+    if(opt==='sgd'){x-=eta*gx;y-=eta*gy;}
+    else if(opt==='mom'){vx=0.9*vx+gx;vy=0.9*vy+gy;x-=eta*vx;y-=eta*vy;}
+    else if(opt==='nag'){
+      const xl=x-eta*0.9*vx, yl=y-eta*0.9*vy;
+      const [gxl,gyl]=gradF(xl,yl);
+      vx=0.9*vx+gxl;vy=0.9*vy+gyl;
+      x-=eta*vx;y-=eta*vy;
+    }
+    else if(opt==='rms'){sx=rho*sx+(1-rho)*gx*gx;sy=rho*sy+(1-rho)*gy*gy;x-=eta*gx/(Math.sqrt(sx)+1e-8);y-=eta*gy/(Math.sqrt(sy)+1e-8);}
+    else if(opt==='adam'){mx=b1*mx+(1-b1)*gx;my=b1*my+(1-b1)*gy;sx=b2*sx+(1-b2)*gx*gx;sy=b2*sy+(1-b2)*gy*gy;
+      const mhx=mx/(1-Math.pow(b1,t)),mhy=my/(1-Math.pow(b1,t)),shx=sx/(1-Math.pow(b2,t)),shy=sy/(1-Math.pow(b2,t));
+      x-=eta*mhx/(Math.sqrt(shx)+1e-8);y-=eta*mhy/(Math.sqrt(shy)+1e-8);}
+    if(!isFinite(x)||!isFinite(y)||Math.abs(x)>20||Math.abs(y)>20){pts.push([Math.sign(x)*20,Math.sign(y)*20]);break;}
+    pts.push([x,y]);
+  }
+  return pts;
+}
+const optChart=new Chart(document.getElementById('optChart'),{type:'scatter',data:{datasets:[
+  {label:'SGD',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.2)',showLine:true,pointRadius:1.6,borderWidth:1.4},
+  {label:'Momentum',data:[],borderColor:'#d4a03c',showLine:true,pointRadius:1.6,borderWidth:1.4},
+  {label:'Nesterov',data:[],borderColor:'#8a6300',showLine:true,pointRadius:1.6,borderWidth:1.4},
+  {label:'RMSProp',data:[],borderColor:'#7c3aed',showLine:true,pointRadius:1.6,borderWidth:1.4},
+  {label:'Adam',data:[],borderColor:'#1a6b5a',showLine:true,pointRadius:1.6,borderWidth:1.6}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'top'}},scales:{x:{min:-4,max:4,title:{display:true,text:'x'}},y:{min:-4,max:4,title:{display:true,text:'y'}}}}});
+function upOpt(){const eta=+document.getElementById('sliderEta').value;document.getElementById('valEta').textContent=eta.toFixed(2);
+  optChart.data.datasets[0].data=runOpt('sgd',eta).map(([x,y])=>({x,y}));
+  optChart.data.datasets[1].data=runOpt('mom',eta*0.3).map(([x,y])=>({x,y}));
+  optChart.data.datasets[2].data=runOpt('nag',eta*0.3).map(([x,y])=>({x,y}));
+  optChart.data.datasets[3].data=runOpt('rms',eta*5).map(([x,y])=>({x,y}));
+  optChart.data.datasets[4].data=runOpt('adam',eta*5).map(([x,y])=>({x,y}));
+  optChart.update('none');
+  const L=I18n.get();
+  document.getElementById('optDesc').innerHTML=L==='zh'?'損失 f(x,y)=10x²+y²（狹長谷地，x 曲率是 y 的 10 倍）；'+(eta>0.2?'⚠️ η 偏大，SGD/Momentum 可能在 x 方向震盪甚至發散；':'')+'Adam、RMSProp 不受方向曲率差影響，路徑最直接':'Loss f(x,y)=10x²+y² (narrow valley, x-curvature is 10× y\'s); '+(eta>0.2?'⚠️ η large, SGD/Momentum may oscillate or diverge along x; ':'')+'Adam, RMSProp normalize per-direction, so their paths are most direct';
+}
+document.getElementById('sliderEta').addEventListener('input',upOpt);
+
+// ============ Interactive 2: lr sensitivity on f(x)=x^2 ============
+const lrChart=new Chart(document.getElementById('lrChart'),{type:'line',data:{labels:[],datasets:[{label:'x_t',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',fill:false,pointRadius:2,tension:0.0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'step t'}},y:{title:{display:true,text:'x_t (loss = x²)'}}}}});
+function upLR(){const eta=+document.getElementById('sliderEta2').value;document.getElementById('valEta2').textContent=eta.toFixed(2);
+  let x=3.0;const xs=[3.0];const ts=[0];
+  for(let t=1;t<=30;t++){x=x-eta*2*x;if(!isFinite(x)||Math.abs(x)>1e6){xs.push(Math.sign(x)*1e6);ts.push(t);break;}xs.push(x);ts.push(t);}
+  lrChart.data.labels=ts;lrChart.data.datasets[0].data=xs;lrChart.update('none');
+  const L=I18n.get();let regime;
+  if(eta<0.5)regime=L==='zh'?'平滑單調收斂 ✅（η < 1/L = 0.5）':'Smooth monotone convergence ✅ (η < 1/L = 0.5)';
+  else if(eta<1.0)regime=L==='zh'?'震盪但收斂 ⚠️（0.5 < η < 1）':'Oscillates but converges ⚠️ (0.5 < η < 1)';
+  else regime=L==='zh'?'發散 ❌（η ≥ 1，每步絕對值放大）':'Diverges ❌ (η ≥ 1, magnitude grows)';
+  document.getElementById('lrDesc').innerHTML=regime;
+}
+document.getElementById('sliderEta2').addEventListener('input',upLR);
+
+// ============ Interactive 3: LR schedule overlay ============
+const SCHEDS={
+  const:{label:'Constant',color:'#94a3b8',fn:(t,T)=>1.0},
+  step:{label:'Step decay',color:'#c0392b',fn:(t,T)=>Math.pow(0.1,Math.floor(t/T*3))},
+  cos:{label:'Cosine',color:'#1a6b5a',fn:(t,T)=>0.5*(1+Math.cos(Math.PI*t/T))},
+  warmcos:{label:'Warmup+Cosine',color:'#d4a03c',fn:(t,T)=>{const W=T*0.05;return t<W?t/W:0.5*(1+Math.cos(Math.PI*(t-W)/(T-W)));}},
+  onecycle:{label:'OneCycle',color:'#7c3aed',fn:(t,T)=>{const P=T*0.3;return t<P?t/P:Math.max(0.01,1-(t-P)/(T-P));}},
+  linwarm:{label:'Linear+Warmup',color:'#0ea5e9',fn:(t,T)=>{const W=T*0.05;return t<W?t/W:Math.max(0.1,1-(t-W)/(T-W)*0.9);}}
+};
+const TOTAL=10000;const LBLS=[];for(let i=0;i<=50;i++)LBLS.push(Math.round(i*TOTAL/50));
+const schedDsets=Object.keys(SCHEDS).map(k=>({id:k,label:SCHEDS[k].label,data:LBLS.map(t=>SCHEDS[k].fn(t,TOTAL)*1e-3),borderColor:SCHEDS[k].color,fill:false,pointRadius:0,borderWidth:2,tension:0.15,hidden:false}));
+const schedChart=new Chart(document.getElementById('schedChart'),{type:'line',data:{labels:LBLS,datasets:schedDsets},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'top'}},scales:{x:{title:{display:true,text:'step'}},y:{title:{display:true,text:'learning rate'}}}}});
+document.querySelectorAll('#schedToggles .toggle-btn').forEach(b=>{b.addEventListener('click',()=>{b.classList.toggle('active');const id=b.dataset.id;const ds=schedChart.data.datasets.find(d=>d.id===id);ds.hidden=!b.classList.contains('active');schedChart.update('none');});});
+
+// ============ Initial setup ============
+upOpt();upLR();
+document.addEventListener('langchange',()=>{upOpt();upLR();});
+
+// ============ Quiz ============
+window._QF={zh:{
+  q1_y:'正確！m=v=0 起始造成早期估計偏向 0。',q1_n:'答案是 C。初始化 0 導致前幾步 m̂、v̂ 需放大。',
+  q2_y:'正確！這正是 Vaswani et al. 2017 強調的關鍵細節。',q2_n:'答案是 A。沒有 warmup，Transformer 訓練常常 NaN。',
+  q3_y:'正確！AdamW 把 weight decay 解耦避免被 √v̂ 縮放。',q3_n:'答案是 B。AdamW 的 wd 不被 √v̂ 縮放，這是它取代 Adam+L2 的關鍵。',
+  q4_y:'正確！高維中鞍點才是 SGD 真正要解決的問題。',q4_n:'答案是 C。Dauphin 2014 用隨機矩陣論證明這點。',
+  q5_y:'正確！batch ×k → lr ×k 配 warmup，是大批量訓練的標配。',q5_n:'答案是 C。Linear scaling rule 是 Goyal et al. 2017 ResNet-1hr 的關鍵。',
+  q6_y:'正確！LLaMA、GPT-3 都用 warmup → cosine/linear decay 到 10% 峰值。',q6_n:'答案是 B。常數 lr 不適合大模型訓練。',
+  q7_y:'正確！scheduler 在 optimizer 之後，PyTorch 1.1 後的硬性要求。',q7_n:'答案是 D。若反過來，第一個 epoch lr 會被錯誤調整。',
+  q8_y:'正確！AdamW 與 Adam 收斂速度差不多，主要差別在 wd 行為。',q8_n:'答案是 B。AdamW 並沒有顯著加快收斂，它的優勢在正則化一致性。'
+},en:{
+  q1_y:'Correct! m=v=0 init biases early estimates toward 0.',q1_n:'Answer: C. Bias correction undoes the zero-init bias.',
+  q2_y:'Correct — emphasized in Vaswani et al. 2017.',q2_n:'Answer: A. Without warmup Transformers frequently diverge to NaN.',
+  q3_y:'Correct! AdamW decouples wd so it escapes √v̂ rescaling.',q3_n:'Answer: B. AdamW\'s decoupled wd is the whole point.',
+  q4_y:'Correct! Saddle points are the real obstacle in high-D.',q4_n:'Answer: C. Dauphin 2014 used random matrix theory to argue this.',
+  q5_y:'Correct! Batch ×k → lr ×k with warmup is the recipe.',q5_n:'Answer: C. Linear scaling rule is the key in Goyal et al. 2017 ResNet-1hr.',
+  q6_y:'Correct! LLaMA & GPT-3 use warmup → cosine/linear decay to ~10%.',q6_n:'Answer: B. Constant lr is not used for large models.',
+  q7_y:'Correct! scheduler after optimizer — strict requirement from PyTorch 1.1+.',q7_n:'Answer: D. Wrong order misadjusts the first epoch\'s lr.',
+  q8_y:'Correct! AdamW and Adam converge similarly; the difference is wd behavior.',q8_n:'Answer: B. AdamW does not converge dramatically faster; its advantage is regularization consistency.'
+}};
+const QF=window._QF||{};
+document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
 </script></body></html>

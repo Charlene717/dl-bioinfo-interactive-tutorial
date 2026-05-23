@@ -1,108 +1,795 @@
-<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Protein Models — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
-<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html" class=active>Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Protein Structure & Language Models — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html" class="active">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 12 / 14</div><h1 data-zh="蛋白質結構與語言模型" data-en="Protein Structure & Language Models">蛋白質結構與語言模型</h1><p class="subtitle" data-lang="zh">AlphaFold 2 / 3、ESM2 / 3 與 ESMFold——50 年難題的 DL 解答。</p><p class="subtitle" data-lang="en">AlphaFold 2 / 3, ESM2 / 3, ESMFold — DL's answer to a 50-year-old problem.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 12 / 14</div><h1 data-zh="蛋白質結構與語言模型" data-en="Protein Structure & Language Models">蛋白質結構與語言模型</h1><p class="subtitle" data-lang="zh">AlphaFold 2 / 3、ESM-2 / 3 與 ESMFold——50 年難題的 DL 解答；從演化資訊到原子座標，從 MSA 到 PLM，從預測到設計。</p><p class="subtitle" data-lang="en">AlphaFold 2 / 3, ESM-2 / 3, ESMFold — DL's answer to a 50-year-old problem; from evolution to atoms, MSA to PLM, prediction to design.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="問題" data-en="THE PROBLEM">問題</div><h2 data-zh="蛋白質摺疊問題" data-en="The Protein Folding Problem">蛋白質摺疊問題</h2>
-<div data-lang="zh"><p>Anfinsen 1961 證明：蛋白質的 3D 結構由其胺基酸序列決定。但給定序列預測結構，是計算生物學 50 年的大魔王。CASP 競賽 1994 開辦，DL 出現前最佳結構預測 GDT-TS 約 40 分；AlphaFold 1 (2018) 拉到 58，<strong>AlphaFold 2 (2020) 飆到 92.4 分</strong>——這個結果被《Science》譽為 2021 年度突破。</p></div>
-<div data-lang="en"><p>Anfinsen (1961) showed: a protein's 3D structure is determined by its sequence. Yet predicting structure from sequence has been a 50-year grand challenge. CASP started in 1994; pre-DL best GDT-TS was ~40; AlphaFold 1 (2018) reached 58; <strong>AlphaFold 2 (2020) hit 92.4</strong> — Science's 2021 Breakthrough of the Year.</p></div>
-</section>
 
-<section class="section"><div class="section-label" data-zh="AlphaFold 2" data-en="AlphaFold 2">AlphaFold 2</div><h2 data-zh="AlphaFold 2 架構解析" data-en="AlphaFold 2 Architecture">AlphaFold 2</h2>
-<div data-lang="zh"><p>核心三組件：</p>
-<ol style="margin-left:24px">
-<li><strong>Input embedder：</strong>序列 + MSA（多序列比對，由 HMMer/HHblits 抓取演化資訊）+ template，建立成兩條 representation：MSA repr 與 pair repr (殘基對特徵)。</li>
-<li><strong>Evoformer（48 個 block）：</strong>用<strong>三角形多頭注意力</strong>讓 MSA 與 pair repr 反覆精煉，同時注入幾何一致性約束（triangle inequality）。</li>
-<li><strong>Structure module：</strong>把 pair repr 翻譯成原子 3D 座標，使用 IPA (Invariant Point Attention) 保證 SE(3) 等變。loss 包含 FAPE (Frame-Aligned Point Error) 與 confidence (pLDDT)。</li>
+<!-- ============ Mini TOC ============ -->
+<div class="toc-mini"><h5 data-zh="本章導覽 · Chapter Map" data-en="Chapter Map · 本章導覽">本章導覽 · Chapter Map</h5>
+<ol>
+<li><a href="#sec-overview" data-zh="50 年難題的 DL 解答" data-en="A 50-Year Problem, Solved by DL">50 年難題的 DL 解答</a></li>
+<li><a href="#sec-history" data-zh="歷史脈絡 1961→2024" data-en="History 1961→2024">歷史脈絡</a></li>
+<li><a href="#sec-biology" data-zh="蛋白質生物學基礎" data-en="Protein Biology Primer">蛋白質生物學基礎</a></li>
+<li><a href="#sec-af2" data-zh="AlphaFold 2 架構深入" data-en="AlphaFold 2 Deep Dive">AlphaFold 2 架構</a></li>
+<li><a href="#sec-af3" data-zh="AlphaFold 3 革新" data-en="AlphaFold 3 Innovations">AlphaFold 3 革新</a></li>
+<li><a href="#sec-sim-msa" data-zh="互動 1：MSA 深度" data-en="Interactive 1: MSA depth">互動 1 MSA 深度</a></li>
+<li><a href="#sec-sim-plddt" data-zh="互動 2：pLDDT 視覺化" data-en="Interactive 2: pLDDT">互動 2 pLDDT</a></li>
+<li><a href="#sec-sim-contact" data-zh="互動 3：contact map" data-en="Interactive 3: contact map">互動 3 contact map</a></li>
+<li><a href="#sec-esm" data-zh="ESM 蛋白質語言模型" data-en="ESM Protein Language Models">ESM PLM 詳解</a></li>
+<li><a href="#sec-design" data-zh="蛋白質設計 (RFdiffusion / ProteinMPNN)" data-en="Protein Design">蛋白質設計</a></li>
+<li><a href="#sec-glossary" data-zh="核心專有名詞 30+" data-en="Glossary 30+">核心名詞</a></li>
+<li><a href="#sec-compare" data-zh="比較表：結構預測方法" data-en="Comparison: Folding Methods">方法比較表</a></li>
+<li><a href="#sec-pitfall" data-zh="常見陷阱 8" data-en="Pitfalls 8">常見陷阱</a></li>
+<li><a href="#sec-clinical" data-zh="臨床與藥物影響" data-en="Clinical & Drug Impact">臨床/藥物</a></li>
+<li><a href="#sec-bio-cases" data-zh="生物應用四案例" data-en="Bio Application Mini-cases">生物應用案例</a></li>
+<li><a href="#sec-code" data-zh="程式碼 (4 tabs)" data-en="Code (4 tabs)">程式碼</a></li>
+<li><a href="#sec-discussion" data-zh="討論問題 7" data-en="Discussion 7">討論點</a></li>
+<li><a href="#sec-faq" data-zh="FAQ 12+" data-en="FAQ 12+">FAQ</a></li>
+<li><a href="#sec-further" data-zh="延伸閱讀" data-en="Further Reading">延伸閱讀</a></li>
+<li><a href="#sec-quiz" data-zh="自我檢測 8 題" data-en="Self-Check 8 Qs">自我檢測</a></li>
 </ol>
-<p>關鍵創新：<strong>遞迴精煉 (recycling)</strong>——把輸出再餵回輸入 3 次；<strong>self-distillation</strong>——用模型自己預測的結構擴充訓練集。</p></div>
-<div data-lang="en"><p>Three core components:</p>
-<ol style="margin-left:24px">
-<li><strong>Input embedder:</strong> sequence + MSA (multi-sequence alignment from HMMer/HHblits) + templates → two streams: MSA repr and pair repr (per-residue-pair features).</li>
-<li><strong>Evoformer (48 blocks):</strong> uses <strong>triangular multi-head attention</strong> to refine MSA and pair reprs jointly while enforcing geometric consistency (triangle inequality).</li>
-<li><strong>Structure module:</strong> turns pair repr into atom 3D coordinates via IPA (Invariant Point Attention), preserving SE(3) equivariance. Loss = FAPE (Frame-Aligned Point Error) + pLDDT confidence.</li>
-</ol>
-<p>Key innovations: <strong>recycling</strong> (feed output back as input ×3) and <strong>self-distillation</strong> (augment training with model's own confident predictions).</p></div>
+</div>
+
+<!-- ============ Section 1: Overview ============ -->
+<section class="section" id="sec-overview"><div class="section-label" data-zh="50 年難題" data-en="50-YEAR PROBLEM">50 年難題</div><h2 data-zh="50 年難題的 DL 解答" data-en="A 50-Year Problem, Solved by DL">50 年難題的 DL 解答</h2>
+
+<div data-lang="zh">
+<p><span class="level-tag beg"></span>1961 年，Christian Anfinsen 用核糖核酸酶 A (RNase A) 的<strong>變性 / 復性實驗</strong>證明：把蛋白質完全打開後，僅靠胺基酸序列就能自動摺疊回正確的 3D 結構——這奠定了「<strong>序列決定結構</strong> (Anfinsen dogma)」的中心信條，1972 年諾貝爾化學獎肯認此貢獻。然而，<strong>給定序列預測 3D 結構</strong>從那時起便成為計算生物學最大的開放問題，被稱為「<strong>蛋白質摺疊問題</strong> (the protein folding problem)」。</p>
+
+<p><span class="level-tag int"></span>為了客觀評估進展，<strong>Moult 等人在 1994 年創立 CASP (Critical Assessment of Structure Prediction)</strong>，每兩年一次，使用尚未公布的新解蛋白結構作為盲測對象。指標主要是 <strong>GDT-TS (Global Distance Test - Total Score)</strong>，介於 0–100，超過 90 通常代表與實驗結構幾乎不可區分。1994–2016 的最佳預測 GDT-TS 多在 30–50 之間，被視為「卡關」狀態。</p>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">~40</span><span class="kpi-label">CASP1994 best GDT-TS</span></div>
+<div class="kpi-card"><span class="kpi-val">58.5</span><span class="kpi-label">AlphaFold 1 (CASP13, 2018)</span></div>
+<div class="kpi-card warn"><span class="kpi-val">92.4</span><span class="kpi-label">AlphaFold 2 (CASP14, 2020)</span></div>
+<div class="kpi-card"><span class="kpi-val">~76 %</span><span class="kpi-label">AF3 protein–ligand accuracy</span></div>
+<div class="kpi-card"><span class="kpi-val">200 M</span><span class="kpi-label">AlphaFold DB (2022)</span></div>
+<div class="kpi-card"><span class="kpi-val">617 M</span><span class="kpi-label">ESM Metagenomic Atlas (2022)</span></div>
+</div>
+
+<p><span class="level-tag int"></span>2018 年 DeepMind 的 <strong>AlphaFold 1</strong> 在 CASP13 拿下 GDT-TS 58.5——首次大幅超越所有傳統方法 (Rosetta、I-TASSER 等)。2020 年 <strong>AlphaFold 2</strong> 在 CASP14 飆到 92.4，多數靶蛋白的 Cα RMSD ≤ 1 Å——這個結果被 CASP 主席 John Moult 形容為「<em>in some sense, the problem is solved</em>」，<em>Science</em> 將其評為 <strong>2021 年度突破</strong>，<em>Nature Methods</em> 評為 2021 年度方法。</p>
+
+<p><span class="level-tag adv"></span>2024 年 5 月，<strong>AlphaFold 3</strong>（DeepMind + Isomorphic Labs）在 <em>Nature</em> 發表，把預測範圍從「單體蛋白質」擴張到<strong>蛋白質-DNA-RNA-小分子-離子-修飾殘基的聯合複合物</strong>，並把 structure module 換成 <strong>diffusion-based decoder</strong>——這在概念上把結構預測重新框架成<strong>條件生成問題</strong>。同年 Meta 系 EvolutionaryScale 推出 <strong>ESM3</strong>（98B 參數），把序列、結構（VQ tokenized）、功能三模態統一進一個生成 Transformer，可<strong>提示生成新蛋白</strong>——蛋白質科學進入「<em>structure prediction → conditional generation</em>」的新時代。</p>
+</div>
+
+<div data-lang="en">
+<p><span class="level-tag beg"></span>In 1961, Christian Anfinsen's denaturation–renaturation experiments on RNase A showed that a fully unfolded protein can refold to its correct 3D structure from sequence alone — the central dogma that <strong>sequence determines structure</strong> (Anfinsen dogma), recognized by the 1972 Nobel Prize in Chemistry. Yet <strong>predicting structure from sequence</strong> has been computational biology's largest open problem ever since — the so-called <strong>protein folding problem</strong>.</p>
+
+<p><span class="level-tag int"></span>To track progress objectively, Moult et al. founded <strong>CASP (Critical Assessment of Structure Prediction)</strong> in 1994 — a biennial blind test using newly solved, unreleased structures. The main metric is <strong>GDT-TS (Global Distance Test – Total Score)</strong> in 0–100; >90 generally means indistinguishable from experiment. From 1994 to 2016, best GDT-TS hovered around 30–50 — a long-running plateau.</p>
+
+<p><span class="level-tag int"></span>In 2018 DeepMind's <strong>AlphaFold 1</strong> scored GDT-TS 58.5 at CASP13 — the first major leap over classical methods (Rosetta, I-TASSER). In 2020 <strong>AlphaFold 2</strong> hit <strong>92.4</strong> at CASP14, with most targets reaching Cα RMSD ≤ 1 Å — CASP chair John Moult called it "<em>in some sense, the problem is solved</em>", <em>Science</em> named it <strong>Breakthrough of the Year 2021</strong>, and <em>Nature Methods</em> Method of the Year 2021.</p>
+
+<p><span class="level-tag adv"></span>In May 2024, <strong>AlphaFold 3</strong> (DeepMind + Isomorphic Labs) appeared in <em>Nature</em>, expanding from monomeric proteins to <strong>joint protein–DNA–RNA–ligand–ion–modified-residue complexes</strong>, and replacing the structure module with a <strong>diffusion-based decoder</strong> — reframing structure prediction as a <strong>conditional generation</strong> problem. The same year, EvolutionaryScale's <strong>ESM3</strong> (98B params) unified sequence, structure (VQ-tokenized), and function into one generative Transformer that can <strong>prompt-generate new proteins</strong>. Protein science has entered the era of <em>structure prediction → conditional generation</em>.</p>
+</div>
+
+<div class="analogy-box"><h4 data-zh="🎯 直覺類比：演化的考古學家" data-en="🎯 Analogy: An evolutionary archaeologist">🎯 直覺類比：演化的考古學家</h4>
+<p data-lang="zh">想像 AlphaFold 2 像一位<strong>同時學會閱讀演化史的考古學家</strong>。它不只看你交給它的單條序列，還會去資料庫挖出和你同源的數千條序列 (MSA)——就像考古學家看到一塊陶片，會去比對全世界博物館裡的同類器物。當不同物種在某兩個位點上<strong>共同演化</strong>（一個變另一個跟著變），那就是強烈的線索說明這兩個位點在 3D 結構上互相接觸。Evoformer 就是把這種「演化共變」紋理透過幾何一致性 (triangle constraint) 轉換成空間距離分布——然後 Structure module 把分布結晶成原子座標。</p>
+<p data-lang="en">Think of AlphaFold 2 as an <strong>archaeologist who has learned to read evolutionary history</strong>. It doesn't only look at your single sequence — it digs out thousands of homologs (MSA) from databases, just as an archaeologist compares a pottery shard against every museum collection worldwide. When two positions <strong>co-evolve</strong> across species (one mutates and the other follows), that's a powerful hint they touch in 3D. Evoformer turns this co-evolution texture into spatial distance distributions via triangle-consistency, and the structure module crystallizes those distances into atom coordinates.</p>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div>
+<p data-lang="zh"><strong>為什麼 DL 這麼會？</strong>因為 (1) 演化提供天然的監督訊號 (MSA 共變)；(2) PDB 累積 50 年 ~21 萬解析結構作為訓練集；(3) Transformer + 幾何感應偏置 (triangle attention, IPA) 能直接學習 3D 約束；(4) recycling 與 self-distillation 讓模型自我精煉。傳統物理建模需要採樣巨大構象空間，而 DL 直接<strong>學會分布</strong>——這就是範式轉移。</p>
+<p data-lang="en"><strong>Why does DL win?</strong> (1) Evolution gives free supervision via MSA co-evolution; (2) 50 years of PDB depositions (~210k structures) supply training data; (3) Transformer + geometric inductive biases (triangle attention, IPA) let the model directly learn 3D constraints; (4) recycling and self-distillation enable iterative refinement. Classical physics had to sample enormous conformational spaces; DL just <strong>learns the distribution</strong>. That is the paradigm shift.</p>
+</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="AlphaFold 3" data-en="AlphaFold 3">AlphaFold 3</div><h2 data-zh="AlphaFold 3 (Nature 2024)" data-en="AlphaFold 3 (Nature 2024)">AlphaFold 3</h2>
-<div data-lang="zh"><p>2024 年 5 月發布的 AF3 是 DeepMind + Isomorphic Labs 的新一代模型，能預測蛋白質 + 核酸 + 小分子 + 離子 + 修飾殘基的<strong>複合物結構</strong>。重大改動：</p>
-<ul style="margin-left:24px">
-<li><strong>Pairformer 取代 Evoformer：</strong>MSA embedding block 變小變簡單，但保留 pair representation。</li>
-<li><strong>Diffusion-based structure decoder：</strong>把 Structure module 換成<strong>原子座標 diffusion model</strong>，從噪聲開始反向去噪生成 3D 結構。</li>
-<li>多模態同步預測：可同時處理蛋白-蛋白、蛋白-DNA、蛋白-小分子複合物。</li>
-</ul>
-<p><strong>效能：</strong>蛋白-配體互動 76% accuracy（AF2+docking 僅 22%）；抗體-抗原預測大幅優於 AF-Multimer v2.3。</p></div>
-<div data-lang="en"><p>AF3 (DeepMind + Isomorphic Labs, May 2024) predicts joint structures of proteins + nucleic acids + small molecules + ions + modified residues. Major changes:</p>
-<ul style="margin-left:24px">
-<li><strong>Pairformer replaces Evoformer:</strong> smaller, simpler MSA block; pair representation preserved.</li>
-<li><strong>Diffusion-based structure decoder:</strong> structure module replaced by an <strong>atom-coordinate diffusion model</strong> that denoises from random noise to 3D structure.</li>
-<li>Multimodal: handles protein-protein, protein-DNA, protein-ligand complexes jointly.</li>
-</ul>
-<p><strong>Performance:</strong> 76% accuracy on protein-ligand poses (AF2+docking: 22%); much better antibody-antigen than AF-Multimer v2.3.</p></div>
-</section>
 
-<section class="section"><div class="section-label" data-zh="蛋白質語言模型" data-en="Protein Language Models">蛋白質語言模型</h2></div><h2 data-zh="ESM 系列：蛋白質的 BERT/GPT" data-en="ESM Family: BERT/GPT for proteins">ESM 系列</h2>
-<div class="card-grid cols-2">
-<div class="card"><div class="card-icon">🧬</div><h4>ESM-1b / ESM-2 (2021-2023)</h4><p data-lang="zh">Meta AI 的蛋白質 Transformer，masked language model 訓練 (UniRef 250M 序列)。ESM-2-15B 學到「無 MSA」也能編碼結構資訊。輸出 embeddings 廣用於功能預測、變異效應、結合位識別。</p><p data-lang="en">Meta AI's protein Transformer, masked LM trained on 250M UniRef sequences. ESM-2-15B encodes structural information without MSA. Embeddings power function prediction, variant effect, binding site detection.</p></div>
-<div class="card"><div class="card-icon">⚡</div><h4>ESMFold (2023)</h4><p data-lang="zh">直接從 ESM-2 embedding 預測結構，<strong>不需 MSA</strong>。速度比 AF2 快 60×，準確度略低但對 metagenomic 序列有用。</p><p data-lang="en">Predicts structure directly from ESM-2 embeddings — <strong>no MSA</strong>. 60× faster than AF2; slightly less accurate but invaluable for metagenomic sequences.</p></div>
-<div class="card"><div class="card-icon">🚀</div><h4>ESM3 (Science 2025)</h4><p data-lang="zh">EvolutionaryScale 推出，<strong>多模態生成模型</strong>：把序列、結構（VQ tokenized）、功能描述都當成 token 流，同時學三種模態。最大版本 98B 參數，2.78B 蛋白質訓練。可條件生成新蛋白：給定功能描述 + 局部結構 → 完整序列+結構。</p><p data-lang="en">EvolutionaryScale's <strong>multimodal generative</strong> model: sequence + structure (VQ tokenized) + function descriptions are unified as discrete tokens. Largest version: 98B params, 2.78B proteins. Can prompt-generate new proteins from function + partial structure.</p></div>
-<div class="card"><div class="card-icon">🎨</div><h4>RFdiffusion / ProteinMPNN</h4><p data-lang="zh">Baker lab：RFdiffusion 用 diffusion 從頭設計骨架；ProteinMPNN 給骨架反向設計序列。已用於設計新型結合蛋白、酶。</p><p data-lang="en">Baker lab: RFdiffusion designs backbones via diffusion; ProteinMPNN inverse-designs sequence for a backbone. Used to design new binders, enzymes.</p></div>
+<!-- ============ Section 2: History ============ -->
+<section class="section" id="sec-history"><div class="section-label" data-zh="歷史脈絡" data-en="HISTORY">歷史脈絡 1961 → 2024</div><h2 data-zh="從 Anfinsen 到 AlphaFold 3" data-en="From Anfinsen to AlphaFold 3">從 Anfinsen 到 AlphaFold 3</h2>
+
+<div data-lang="zh"><p>蛋白質結構預測 60 年的縮影——三個典範轉移 (paradigm shifts)：物理模型→共演化統計→深度學習→生成模型。</p></div>
+<div data-lang="en"><p>60 years of structure prediction in miniature — three paradigm shifts: physics → coevolution statistics → deep learning → generative models.</p></div>
+
+<div class="timeline">
+<div class="tl-event milestone"><span class="tl-year">1961</span><h4 data-zh="Anfinsen 教條" data-en="Anfinsen Dogma">Anfinsen 教條</h4><p data-lang="zh">RNase A 變性 / 復性實驗證明 → 序列決定 3D 結構。1972 諾貝爾化學獎。</p><p data-lang="en">RNase A denaturation/renaturation proves sequence → 3D structure. 1972 Nobel Prize.</p></div>
+
+<div class="tl-event"><span class="tl-year">1972</span><h4 data-zh="Lee–Richards SASA" data-en="Lee–Richards SASA">Lee–Richards SASA</h4><p data-lang="zh">solvent-accessible surface area 概念，奠定後續摺疊能量計算。</p><p data-lang="en">Solvent-accessible surface area concept — foundation of fold energetics.</p></div>
+
+<div class="tl-event"><span class="tl-year">1994</span><h4 data-zh="CASP 1 開辦" data-en="CASP 1 begins">CASP 1 開辦</h4><p data-lang="zh">Moult 創立 CASP，作為盲測競賽推動領域。最佳 GDT-TS 約 40。</p><p data-lang="en">Moult founds CASP, the blind-test community competition. Best GDT-TS ~40.</p></div>
+
+<div class="tl-event"><span class="tl-year">2000s</span><h4 data-zh="Rosetta / I-TASSER 統治期" data-en="Rosetta / I-TASSER era">Rosetta / I-TASSER 統治期</h4><p data-lang="zh">Baker lab 的 Rosetta (fragment assembly + 物理能量函數) 與 Zhang lab 的 I-TASSER (threading + ab initio) 並列最強傳統方法。</p><p data-lang="en">Rosetta (Baker — fragment assembly + physics) and I-TASSER (Zhang — threading + ab initio) dominate as best classical tools.</p></div>
+
+<div class="tl-event"><span class="tl-year">2011</span><h4 data-zh="DCA / Plmc 共變分析" data-en="DCA / Plmc coevolution">DCA / Plmc 共變分析</h4><p data-lang="zh">Direct Coupling Analysis (Morcos 2011) 從 MSA 直接抽接觸圖——首次大規模利用共演化。EVfold、PSICOV 接力推出。</p><p data-lang="en">Direct Coupling Analysis (Morcos 2011) extracts contact maps from MSAs — first large-scale use of coevolution. Followed by EVfold, PSICOV.</p></div>
+
+<div class="tl-event"><span class="tl-year">2014–17</span><h4 data-zh="ML hybrids" data-en="ML hybrids">Rosetta + ML 混血</h4><p data-lang="zh">RaptorX-Contact、DeepContact 等用 CNN 預測接觸圖，再餵給 Rosetta 採樣——CASP12 (2016) GDT-TS 推到 ~50。</p><p data-lang="en">RaptorX-Contact, DeepContact use CNNs to predict contact maps, then feed into Rosetta sampling — CASP12 (2016) reaches GDT-TS ~50.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2018</span><h4 data-zh="AlphaFold 1 (CASP13)" data-en="AlphaFold 1 (CASP13)">AlphaFold 1</h4><p data-lang="zh">DeepMind 首次參賽，CNN + distogram + 梯度下降折疊。GDT-TS = 58.5——大幅超越所有對手。Senior, Jumper, Hassabis 等。</p><p data-lang="en">DeepMind's debut: CNN + distogram + gradient-descent folding. GDT-TS 58.5 — far ahead of all competitors. Senior, Jumper, Hassabis et al.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2020</span><h4 data-zh="AlphaFold 2 (CASP14)" data-en="AlphaFold 2 (CASP14)">AlphaFold 2</h4><p data-lang="zh">Evoformer (triangle attention) + IPA + recycling + self-distillation。GDT-TS 92.4，多數 Cα RMSD ≤ 1 Å。Jumper et al., <em>Nature</em> 2021。</p><p data-lang="en">Evoformer (triangle attention) + IPA + recycling + self-distillation. GDT-TS 92.4, Cα RMSD ≤ 1 Å for most targets. Jumper et al., <em>Nature</em> 2021.</p></div>
+
+<div class="tl-event"><span class="tl-year">2021</span><h4 data-zh="RoseTTAFold (Baker)" data-en="RoseTTAFold (Baker)">RoseTTAFold</h4><p data-lang="zh">Baker lab 的開源實現，three-track 架構 (1D 序列 + 2D pair + 3D coords) 同時更新。Baek et al., <em>Science</em>。</p><p data-lang="en">Baker lab's open-source implementation; three-track architecture (1D seq + 2D pair + 3D coords) updated jointly. Baek et al., <em>Science</em>.</p></div>
+
+<div class="tl-event"><span class="tl-year">2021</span><h4 data-zh="ESM-1b (Meta)" data-en="ESM-1b (Meta)">ESM-1b</h4><p data-lang="zh">650M Transformer，MLM on UniRef50。Rives, Fergus 等。PNAS 2021。提示「embedding 已含結構/功能資訊」。</p><p data-lang="en">650M Transformer, MLM on UniRef50. Rives, Fergus et al., PNAS 2021. Showed embeddings encode structure/function.</p></div>
+
+<div class="tl-event"><span class="tl-year">2022</span><h4 data-zh="AlphaFold DB 200 M" data-en="AlphaFold DB 200 M">AlphaFold DB 200 M</h4><p data-lang="zh">DeepMind + EMBL-EBI 釋出 2 億條跨物種預測結構——基本涵蓋 UniProt 全部已知序列。下載免費 CC-BY 4.0。Varadi et al., NAR。</p><p data-lang="en">DeepMind + EMBL-EBI release 200M predicted structures across species — covering essentially all known UniProt. Free under CC-BY 4.0. Varadi et al., NAR.</p></div>
+
+<div class="tl-event"><span class="tl-year">2022</span><h4 data-zh="ColabFold (Mirdita)" data-en="ColabFold (Mirdita)">ColabFold</h4><p data-lang="zh">Mirdita et al. 把 AF2 包進 Google Colab + MMseqs2 MSA，5 分鐘跑完一條蛋白。降低門檻關鍵，Nat Methods 2022。</p><p data-lang="en">Mirdita et al. wrap AF2 in Colab + MMseqs2 MSA — 5-min folding. The accessibility revolution. Nat Methods 2022.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2022</span><h4 data-zh="ESMFold (Lin et al.)" data-en="ESMFold (Lin et al.)">ESMFold</h4><p data-lang="zh">把 ESM-2 (15B) embedding 直接接 folding head，<strong>不需 MSA</strong>。速度 60× AF2，metagenomic atlas 617M 結構，Science 2023。</p><p data-lang="en">ESM-2 (15B) embedding + folding head — <strong>no MSA</strong>. 60× faster than AF2; 617M-structure metagenomic atlas. Science 2023.</p></div>
+
+<div class="tl-event"><span class="tl-year">2022</span><h4 data-zh="OpenFold (OpenBioML)" data-en="OpenFold (OpenBioML)">OpenFold</h4><p data-lang="zh">PyTorch 重新實作 AF2 並開源權重，社群再訓練。Ahdritz et al., Nat Methods 2024。</p><p data-lang="en">PyTorch re-implementation of AF2 + open weights, community-retrained. Ahdritz et al., Nat Methods 2024.</p></div>
+
+<div class="tl-event"><span class="tl-year">2023</span><h4 data-zh="ESM-2 / RFdiffusion" data-en="ESM-2 / RFdiffusion">ESM-2 / RFdiffusion</h4><p data-lang="zh">ESM-2 把參數推到 15B；Watson et al. 推出 RFdiffusion——RoseTTAFold 反向跑做 backbone de novo 設計，Nature 2023。</p><p data-lang="en">ESM-2 scales to 15B; Watson et al.'s RFdiffusion runs RoseTTAFold in reverse for de novo backbone design. Nature 2023.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2024</span><h4 data-zh="AlphaFold 3 (Nature)" data-en="AlphaFold 3 (Nature)">AlphaFold 3</h4><p data-lang="zh">Abramson et al., <em>Nature</em> 2024。Pairformer 取代 Evoformer，diffusion structure decoder，多模態 (protein + DNA/RNA + ligand + ion + modified residues)。蛋白-配體精準度 76 %。</p><p data-lang="en">Abramson et al., <em>Nature</em> 2024. Pairformer replaces Evoformer; diffusion structure decoder; multimodal (protein + DNA/RNA + ligand + ion + modified residues). 76 % protein–ligand accuracy.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2024</span><h4 data-zh="ESM3 (EvolutionaryScale)" data-en="ESM3 (EvolutionaryScale)">ESM3</h4><p data-lang="zh">Hayes et al., Science 2025 (preprint 2024)。98B 多模態生成模型，sequence + structure (VQ) + function 三軌統一 token，可條件設計新蛋白 (ESM3-GFP)。</p><p data-lang="en">Hayes et al., Science 2025 (preprint 2024). 98B multimodal generative model — sequence + structure (VQ) + function unified as tokens; can design novel proteins (e.g. ESM3-GFP).</p></div>
+
+<div class="tl-event"><span class="tl-year">2024</span><h4 data-zh="Chai-1 / Boltz-1 開源" data-en="Chai-1 / Boltz-1 open-source">Chai-1 / Boltz-1</h4><p data-lang="zh">Chai Discovery 釋出 Chai-1 (與 AF3 媲美，多模態)；MIT 群釋出 Boltz-1 (MIT 授權)。AF3-class 模型走向開源化。</p><p data-lang="en">Chai Discovery's Chai-1 (AF3-parity multimodal); MIT group's Boltz-1 (MIT-licensed). AF3-class models go open.</p></div>
 </div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="MSA 深度 × 結構準確度" data-en="MSA Depth × Structure Accuracy">MSA 深度的影響</h2>
-<div data-lang="zh"><p>AlphaFold 2 強烈依賴 MSA 深度——拖動觀察 GDT-TS 的飽和曲線。ESMFold 不需 MSA，所以是水平線。</p></div>
-<div data-lang="en"><p>AlphaFold 2 depends strongly on MSA depth — drag to see the saturation curve. ESMFold needs no MSA, so its line is flat.</p></div>
+<!-- ============ Section 3: Biology basics ============ -->
+<section class="section" id="sec-biology"><div class="section-label" data-zh="生物學基礎" data-en="BIOLOGY PRIMER">生物學基礎</div><h2 data-zh="蛋白質生物學速覽" data-en="Protein Biology in 5 Minutes">蛋白質生物學速覽</h2>
+
+<div data-lang="zh"><p><span class="level-tag beg"></span>本節給沒生物背景的讀者一個快速地圖。蛋白質是由 <strong>20 種胺基酸 (amino acids)</strong> 透過肽鍵串成的線性聚合物，但在水溶液中會自發摺疊成複雜的 3D 結構，並由結構決定其生物功能（催化、運輸、信號等）。「序列 → 結構 → 功能」是中心思路。</p></div>
+<div data-lang="en"><p><span class="level-tag beg"></span>This is the speed-map for readers without biology background. Proteins are linear polymers of <strong>20 amino acids</strong> joined by peptide bonds; in water they fold spontaneously into intricate 3D shapes, and that shape determines function (catalysis, transport, signalling…). The arrow is <strong>sequence → structure → function</strong>.</p></div>
+
+<div class="term-glossary"><h5 data-zh="生物學詞表 (給初學者)" data-en="Biology mini-glossary (for beginners)">生物學詞表 (給初學者)</h5>
+<dl>
+<dt>Amino acid (胺基酸, 20 種)</dt><dd data-lang="zh">蛋白質的基本單元；每個都有 α 碳、胺基、羧基、側鏈 (R group)。20 種以單字母縮寫 ACDEFGHIKLMNPQRSTVWY 表示。</dd><dd data-lang="en">Building blocks; each has α-carbon, amino, carboxyl, side chain (R). 20 types use one-letter codes ACDEFGHIKLMNPQRSTVWY.</dd>
+<dt>Primary structure 一級結構</dt><dd data-lang="zh">胺基酸的線性序列 (從 N 端到 C 端)。等同於蛋白質的「字串」表示。</dd><dd data-lang="en">Linear sequence of amino acids (N→C). The protein's "string" representation.</dd>
+<dt>Secondary structure 二級結構</dt><dd data-lang="zh">局部摺疊模式：α-helix (螺旋)、β-sheet (β 折板) 和 loop/coil (環)。由主鏈氫鍵穩定。</dd><dd data-lang="en">Local motifs: α-helix, β-sheet, loop/coil; stabilized by backbone H-bonds.</dd>
+<dt>Tertiary structure 三級結構</dt><dd data-lang="zh">整條多肽鏈在 3D 空間摺疊的整體形狀 = AlphaFold 的主要預測目標。</dd><dd data-lang="en">Overall 3D fold of the whole polypeptide = AlphaFold's main target.</dd>
+<dt>Quaternary structure 四級結構</dt><dd data-lang="zh">多條鏈組裝的複合物 (homo/hetero-mer)。AF-Multimer、AF3 處理此層級。</dd><dd data-lang="en">Assembly of multiple chains (homo/hetero-mer). AF-Multimer, AF3 target this level.</dd>
+<dt>α-helix</dt><dd data-lang="zh">Pauling 1951 提出的右手螺旋，每圈 3.6 殘基，上升 5.4 Å。常見且穩定。</dd><dd data-lang="en">Pauling 1951 right-handed helix; 3.6 residues per turn, 5.4 Å rise. Common and stable.</dd>
+<dt>β-sheet</dt><dd data-lang="zh">伸展鏈之間並排形成的平面結構，可平行或反平行。常見於酶活性中心、膜蛋白桶。</dd><dd data-lang="en">Extended strands hydrogen-bonded side-by-side; parallel or antiparallel. Found in enzymes, β-barrels.</dd>
+<dt>Contact map 接觸圖</dt><dd data-lang="zh">L×L 二值矩陣，殘基 i,j 在 3D 中是否 < 8 Å (常用閾值)。簡化版的結構資訊；DCA、ESM 等學的就是接觸機率。</dd><dd data-lang="en">L×L binary matrix: are residues i,j within 8 Å in 3D? A compressed proxy for structure; what DCA & ESM internally predict.</dd>
+<dt>MSA 多序列比對</dt><dd data-lang="zh">同源蛋白質序列堆疊在一起，欄位代表演化上對齊的位置。是 AF2 的關鍵輸入。常用工具 HHblits、JackHMMER、MMseqs2。</dd><dd data-lang="en">Stacked homologous sequences; columns = evolutionarily aligned positions. Key input to AF2. Built by HHblits, JackHMMER, MMseqs2.</dd>
+<dt>HHblits / HMMER</dt><dd data-lang="zh">HHblits 用 profile-HMM 對 profile-HMM 比對，靈敏；HMMER (Eddy) 用 profile-HMM 對序列。MMseqs2 (Steinegger 2017) 速度更快、是 ColabFold 預設。</dd><dd data-lang="en">HHblits aligns profile-HMM vs profile-HMM (sensitive); HMMER (Eddy) HMM vs sequence; MMseqs2 (Steinegger 2017) is faster — ColabFold default.</dd>
+<dt>UniRef / BFD</dt><dd data-lang="zh">UniRef = UniProt 序列聚類版 (UniRef50/90/100)；BFD = Big Fantastic Database，2.5B 序列含 metagenomic，AF2 預設搜尋之一。</dd><dd data-lang="en">UniRef = clustered UniProt (50/90/100% identity); BFD = Big Fantastic Database, 2.5B sequences incl. metagenomes — an AF2 default.</dd>
+<dt>PDB (Protein Data Bank)</dt><dd data-lang="zh">1971 創立，1976 對外開放，現約 21 萬條實驗結構 (X-ray、cryo-EM、NMR)。AF2 的訓練 ground truth。</dd><dd data-lang="en">Founded 1971; ~210k experimental structures (X-ray, cryo-EM, NMR). AF2's training ground-truth.</dd>
+<dt>CASP</dt><dd data-lang="zh">Critical Assessment of Structure Prediction，1994 開辦，兩年一次盲測。CASP14 是 AF2 封神之役。</dd><dd data-lang="en">Critical Assessment of Structure Prediction; biennial blind test since 1994. CASP14 was AF2's coronation.</dd>
+<dt>GDT-TS</dt><dd data-lang="zh">Global Distance Test — Total Score：四個距離閾值 (1, 2, 4, 8 Å) 內 Cα 的平均百分比。0–100；>90 ≈ 實驗等級。</dd><dd data-lang="en">Global Distance Test Total Score: % of Cα atoms within 1/2/4/8 Å thresholds (averaged). 0–100; >90 ≈ experimental quality.</dd>
+<dt>TM-score</dt><dd data-lang="zh">Zhang & Skolnick 2004，與長度無關的結構相似性，0–1；>0.5 通常代表同 fold。</dd><dd data-lang="en">Zhang & Skolnick 2004; length-independent structural similarity 0–1; >0.5 usually = same fold.</dd>
+<dt>lDDT</dt><dd data-lang="zh">local Distance Difference Test (Mariani 2013)，殘基級評估局部正確性，不需先做整體對齊。pLDDT 是 AF2 預測的 lDDT。</dd><dd data-lang="en">Local Distance Difference Test (Mariani 2013) — residue-level metric, no global superposition required. pLDDT is AF2's predicted lDDT.</dd>
+<dt>RMSD</dt><dd data-lang="zh">Root Mean Square Deviation 原子座標均方差。對長 loop 敏感，常用 Cα RMSD。</dd><dd data-lang="en">Root mean square deviation between atom coordinates; sensitive to long loops; typically Cα RMSD.</dd>
+</dl></div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div>
+<p data-lang="zh"><strong>三大結構 / 序列資料庫</strong>是這領域的「土壤」：<strong>PDB</strong> (結構 ground truth)、<strong>UniProt / UniRef</strong> (序列 ground truth)、<strong>BFD / Mgnify</strong> (metagenomic 補充)。要理解 AF / ESM 必須先熟悉這三個源頭。</p>
+<p data-lang="en"><strong>Three databases</strong> are this field's "soil": <strong>PDB</strong> (structure ground truth), <strong>UniProt / UniRef</strong> (sequence ground truth), <strong>BFD / Mgnify</strong> (metagenomic supplement). Understanding AF/ESM requires familiarity with all three.</p>
+</div></div>
+</section>
+
+
+<!-- ============ Section 4: AlphaFold 2 deep dive ============ -->
+<section class="section" id="sec-af2"><div class="section-label" data-zh="ALPHAFOLD 2" data-en="ALPHAFOLD 2">AlphaFold 2 架構深入</div><h2 data-zh="AlphaFold 2 三模組詳解" data-en="AlphaFold 2: The Three Modules">AlphaFold 2 三模組詳解</h2>
+
+<div data-lang="zh"><p><span class="level-tag adv"></span>Jumper et al., <em>Nature</em> 2021 (DOI 10.1038/s41586-021-03819-2) 的核心架構分為四個關鍵組件：<strong>Input embedder → Evoformer (48 blocks) → Structure module (8 blocks) → Recycling × 3</strong>。我們一個一個拆解。</p></div>
+<div data-lang="en"><p><span class="level-tag adv"></span>The core architecture of Jumper et al., <em>Nature</em> 2021 (DOI 10.1038/s41586-021-03819-2) has four key components: <strong>Input embedder → Evoformer (48 blocks) → Structure module (8 blocks) → Recycling × 3</strong>. Let's unpack each.</p></div>
+
+<h3 data-zh="① Input embedder：兩條表示串接" data-en="① Input embedder: two representation streams">① Input embedder：兩條表示串接</h3>
+
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh"><strong>序列輸入</strong>：長度 L 的 amino-acid 序列 → one-hot → linear → <code>s ∈ R^(L×c)</code> (target_feat)。</div><div class="ds-body" data-lang="en"><strong>Sequence input:</strong> length-L sequence → one-hot → linear → <code>s ∈ R^(L×c)</code> (target_feat).</div></div>
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh"><strong>MSA 搜尋與處理</strong>：用 JackHMMER + HHblits 在 UniRef90 / MGnify / BFD 中搜尋，得到 ~10k 條同源序列；下採樣到 ~128–512 條 → 建構 <strong>MSA representation s_msa ∈ R^(N×L×c)</strong>。</div><div class="ds-body" data-lang="en"><strong>MSA search & subsampling:</strong> JackHMMER + HHblits over UniRef90 / MGnify / BFD give ~10k homologs; subsampled to ~128–512 → build <strong>MSA representation s_msa ∈ R^(N×L×c)</strong>.</div></div>
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh"><strong>Template features</strong>：可選的 4 條 PDB 模板，提供已知結構先驗 (對 hard targets 影響有限)。</div><div class="ds-body" data-lang="en"><strong>Template features:</strong> up to 4 PDB templates as structural priors (limited impact for hard targets).</div></div>
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh"><strong>Pair representation</strong>：對所有殘基對 (i,j) 形成 <code>z ∈ R^(L×L×c)</code>，初始化加入相對位置 encoding。Pair repr 是「成對交互特徵」，後續 triangle attention 都圍著它跑。</div><div class="ds-body" data-lang="en"><strong>Pair representation:</strong> for every residue pair (i,j) build <code>z ∈ R^(L×L×c)</code>, initialized with relative-position encoding. The pair repr is the "pairwise interaction map" — all triangle attention orbits around it.</div></div>
+
+<h3 data-zh="② Evoformer：48 層共演化精煉" data-en="② Evoformer: 48 layers of coevolution refinement">② Evoformer：48 層共演化精煉</h3>
+
+<div data-lang="zh"><p>Evoformer 的每一個 block 同時更新 MSA repr 與 pair repr，透過下列模組互相交換資訊：</p></div>
+<div data-lang="en"><p>Each Evoformer block updates both reprs jointly, exchanging information via these modules:</p></div>
+
+<div class="derive-step"><div class="ds-num">A</div><div class="ds-body" data-lang="zh"><strong>Row-wise attention on MSA</strong> (with pair bias)：對每一列 (一條序列) 跑 self-attention，pair repr 提供 attention bias 注入幾何先驗。</div><div class="ds-body" data-lang="en"><strong>Row-wise attention on MSA</strong> (with pair bias): self-attention along each row (one sequence), pair repr injects geometric prior as attention bias.</div></div>
+<div class="derive-step"><div class="ds-num">B</div><div class="ds-body" data-lang="zh"><strong>Column-wise attention on MSA</strong>：對每一行 (對齊位置) 跨序列 self-attention，捕捉<strong>位置共變</strong>——這是把 MSA 變成 PLM 主特徵的關鍵。</div><div class="ds-body" data-lang="en"><strong>Column-wise attention on MSA:</strong> cross-sequence attention per column (aligned position) — captures <strong>positional coevolution</strong>, the heart of MSA-as-features.</div></div>
+<div class="derive-step"><div class="ds-num">C</div><div class="ds-body" data-lang="zh"><strong>Outer product mean</strong>：對 MSA 列做外積，平均成 pair repr 的更新 — 把<strong>共演化訊號</strong>注入 pair 通道。</div><div class="ds-body" data-lang="en"><strong>Outer product mean:</strong> outer products along MSA rows, averaged into pair-repr update — injects <strong>coevolution signal</strong> into pair channel.</div></div>
+<div class="derive-step"><div class="ds-num">D</div><div class="ds-body" data-lang="zh"><strong>Triangle multiplication</strong> (outgoing + incoming)：對 pair 三角 (i,j,k) 強制 <code>z[i,j] ≈ f(z[i,k], z[k,j])</code>。這對應幾何上的 triangle inequality：若 i,k 近、k,j 近，i,j 不能太遠。</div><div class="ds-body" data-lang="en"><strong>Triangle multiplication</strong> (outgoing + incoming): for each (i,j,k) triangle enforce <code>z[i,j] ≈ f(z[i,k], z[k,j])</code> — the geometric triangle inequality (if i–k close and k–j close, then i–j can't be far).</div></div>
+<div class="derive-step"><div class="ds-num">E</div><div class="ds-body" data-lang="zh"><strong>Triangle attention</strong> (starting node + ending node)：類似 multiplication 但用 softmax 加權，讓 attention 跑在三角形上。論文 Fig. 1e。</div><div class="ds-body" data-lang="en"><strong>Triangle attention</strong> (starting/ending node): like the multiplication but softmax-weighted attention over triangles. See paper Fig. 1e.</div></div>
+<div class="derive-step"><div class="ds-num">F</div><div class="ds-body" data-lang="zh"><strong>Transition (MLP)</strong>：兩個 FFN，channel 上的非線性轉換。</div><div class="ds-body" data-lang="en"><strong>Transition (MLP):</strong> two FFN layers, channel-wise nonlinearity.</div></div>
+
+<div class="callout tip"><span class="callout-icon">🔺</span><div>
+<p data-lang="zh"><strong>為什麼要 triangle 約束？</strong>因為 pair repr 表達的是「距離 / 接觸機率」，這必須滿足歐氏空間的<strong>三角不等式</strong>。沒有 triangle 約束時，模型可能讓 (i,j)、(j,k) 近但 (i,k) 隨意——產生「幾何不可能」的結構。Triangle attention 把這個物理約束硬塞進架構，成為強感應偏置 (inductive bias)。</p>
+<p data-lang="en"><strong>Why triangle constraints?</strong> The pair repr encodes distance/contact probability, which must respect the <strong>triangle inequality</strong> in Euclidean space. Without triangles the model could place (i,j) and (j,k) close while leaving (i,k) arbitrary — producing geometrically impossible structures. Triangle attention bakes this physical constraint into the architecture as a strong inductive bias.</p>
+</div></div>
+
+<h3 data-zh="③ Structure module：用 IPA 生原子座標" data-en="③ Structure module: atoms from IPA">③ Structure module：用 IPA 生原子座標</h3>
+
+<div data-lang="zh"><p>Structure module 有 8 個共享參數的 block，把 pair repr + single repr 翻成原子座標：</p></div>
+<div data-lang="en"><p>The structure module has 8 weight-shared blocks turning pair repr + single repr into atom coordinates:</p></div>
+
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh"><strong>Frame-based representation</strong>：每個殘基用一個 <strong>SE(3) frame</strong> 表示 (旋轉 R∈SO(3) + 平移 t∈R³)。從局部坐標推導 N, Cα, C, O 等主鏈原子。</div><div class="ds-body" data-lang="en"><strong>Frame-based representation:</strong> each residue is one <strong>SE(3) frame</strong> (rotation R∈SO(3) + translation t∈R³). Backbone atoms (N, Cα, C, O) derived from local coords.</div></div>
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh"><strong>Invariant Point Attention (IPA)</strong>：作用在 frames 上的 attention，<strong>對全局旋轉/平移等變 (SE(3)-equivariant)</strong>。輸入是 single repr + pair repr + 當前 frames；輸出是 frame 更新量。</div><div class="ds-body" data-lang="en"><strong>Invariant Point Attention (IPA):</strong> attention over frames that is <strong>SE(3)-equivariant</strong>. Inputs: single + pair repr + current frames; output: frame updates.</div></div>
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh"><strong>FAPE loss</strong> (Frame-Aligned Point Error)：把每個 frame 當坐標系，計算所有原子在該座標下的位置誤差，再取所有 frames 平均。對全局對齊不敏感、對局部錯誤敏感。</div><div class="ds-body" data-lang="en"><strong>FAPE loss</strong> (Frame-Aligned Point Error): treat each frame as a local coord system, compute all-atom errors in it, average across frames. Insensitive to global alignment, sensitive to local errors.</div></div>
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh"><strong>Sidechain torsions</strong>：用另一個 MLP 預測每個殘基的 χ 角 (最多 4 個)，從 frame 推回所有重原子。</div><div class="ds-body" data-lang="en"><strong>Sidechain torsions:</strong> a separate MLP predicts χ angles (up to 4 per residue); all heavy atoms reconstructed from the frame.</div></div>
+
+<h3 data-zh="④ Recycling：自我精煉 3 次" data-en="④ Recycling: 3 self-refinement passes">④ Recycling：自我精煉 3 次</h3>
+
+<div data-lang="zh"><p>把 structure module 的輸出 (Cα 距離分布 + single/pair repr) 反<strong>餵回 input embedder 3 次</strong>，每次都比上次更精確。這像是給模型「再看一遍考卷」的機會，是 AF2 高分的關鍵之一 (推論時可調 1–10 次)。</p></div>
+<div data-lang="en"><p>Feed structure-module outputs (Cα distance distribution + single/pair repr) <strong>back into the input embedder 3 times</strong>; each pass refines further. Like giving the model a chance to "re-read the exam paper", recycling is one of AF2's key tricks (adjustable 1–10 at inference).</p></div>
+
+<h3 data-zh="⑤ Self-distillation：用模型生資料訓自己" data-en="⑤ Self-distillation: train on the model's own outputs">⑤ Self-distillation：用模型生資料訓自己</h3>
+
+<div data-lang="zh"><p>AF2 第一輪在 PDB 訓練後，對 UniClust30 中 ~350k 條<strong>沒 PDB 結構</strong>的序列做預測；只挑 <strong>pLDDT > 70 的高信心預測</strong>當「偽 ground truth」，與真實 PDB 混合再訓——讓模型自己加倍訓練集。這個技巧後來被 RoseTTAFold、ESMFold、Chai-1 等廣泛採用。</p></div>
+<div data-lang="en"><p>After the first PDB training round, AF2 predicts structures for ~350k UniClust30 sequences <strong>without PDB</strong>; only <strong>high-confidence (pLDDT > 70) predictions</strong> become pseudo-ground-truth, mixed back with real PDB data — the model doubles its training set on itself. RoseTTAFold, ESMFold and Chai-1 all later adopt this trick.</p></div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">48</span><span class="kpi-label">Evoformer blocks</span></div>
+<div class="kpi-card"><span class="kpi-val">8</span><span class="kpi-label">Structure module blocks</span></div>
+<div class="kpi-card"><span class="kpi-val">3</span><span class="kpi-label">Recycle iterations</span></div>
+<div class="kpi-card"><span class="kpi-val">93 M</span><span class="kpi-label">Total parameters</span></div>
+<div class="kpi-card"><span class="kpi-val">128–512</span><span class="kpi-label">MSA depth used</span></div>
+<div class="kpi-card warn"><span class="kpi-val">~2 wk</span><span class="kpi-label">Training (128 TPU v3)</span></div>
+</div>
+</section>
+
+
+<!-- ============ Section 5: AlphaFold 3 ============ -->
+<section class="section" id="sec-af3"><div class="section-label" data-zh="ALPHAFOLD 3" data-en="ALPHAFOLD 3">AlphaFold 3 革新</div><h2 data-zh="AlphaFold 3 (Nature 2024)：從預測到生成" data-en="AlphaFold 3 (Nature 2024): From Prediction to Generation">AlphaFold 3：從預測到生成</h2>
+
+<div data-lang="zh"><p><span class="level-tag adv"></span>Abramson et al., <em>Nature</em> 2024 (DOI 10.1038/s41586-024-07487-w) 對 AF2 做了三個概念性巨變：(1) <strong>Pairformer 取代 Evoformer</strong>，把 MSA 處理大幅瘦身；(2) <strong>structure module 換成 diffusion-based atom-coordinate decoder</strong>，把摺疊重新定義成「條件去噪」；(3) <strong>多模態統一處理</strong>，把蛋白質、DNA、RNA、小分子、離子、修飾殘基全部當原子集合一次預測。</p></div>
+<div data-lang="en"><p><span class="level-tag adv"></span>Abramson et al., <em>Nature</em> 2024 (DOI 10.1038/s41586-024-07487-w) made three conceptual leaps over AF2: (1) <strong>Pairformer replaces Evoformer</strong>, drastically simplifying MSA processing; (2) <strong>diffusion-based atom-coordinate decoder</strong> replaces the structure module — folding is reframed as conditional denoising; (3) <strong>unified multimodal input</strong> handles proteins, DNA, RNA, ligands, ions, modified residues as one atomic set.</p></div>
+
+<h3 data-zh="① Pairformer：MSA 退場，pair repr 當主角" data-en="① Pairformer: MSA fades, pair repr takes the stage">① Pairformer：MSA 退場，pair repr 當主角</h3>
+
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh">AF3 仍會搜尋 MSA，但 MSA 處理塊比 Evoformer<strong>小很多</strong> (4 個簡化 block vs 48 個複雜 block)。MSA 的主要任務是更新 pair repr，然後就退場。</div><div class="ds-body" data-lang="en">AF3 still searches MSA, but the MSA block is <strong>much smaller</strong> than Evoformer (4 simplified blocks vs 48 complex ones). MSA's main job is updating pair repr, then it bows out.</div></div>
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh">取而代之，Pairformer 共 <strong>48 個 block</strong> 但只跑在 single + pair repr 上，依舊用 triangle attention/multiplication 保留幾何約束。</div><div class="ds-body" data-lang="en">Instead, Pairformer runs <strong>48 blocks</strong> on single + pair repr alone, keeping triangle attention/multiplication for geometric constraints.</div></div>
+
+<h3 data-zh="② Diffusion structure decoder：把摺疊變成去噪" data-en="② Diffusion structure decoder: folding as denoising">② Diffusion structure decoder：把摺疊變成去噪</h3>
+
+<div data-lang="zh"><p>不再以 frame + IPA + FAPE 一步到位，AF3 用一個<strong>條件擴散模型 (conditional diffusion model)</strong>：</p></div>
+<div data-lang="en"><p>Rather than frame + IPA + FAPE in one shot, AF3 uses a <strong>conditional diffusion model</strong>:</p></div>
+
+<div class="math-block"><span class="math-label" data-zh="去噪目標" data-en="Denoising objective">Diffusion objective</span>
+<div>x<sub>t</sub> = √ᾱ<sub>t</sub>·x<sub>0</sub> + √(1−ᾱ<sub>t</sub>)·ε,  ε ~ N(0, I)</div>
+<div>L<sub>diff</sub> = E<sub>t, ε</sub> [ ‖ ε − ε<sub>θ</sub>(x<sub>t</sub>, t, c) ‖² ]</div>
+<p class="math-note" data-lang="zh">x<sub>0</sub> 是原子座標 (含所有原子，不只 Cα)；條件 c = 經 Pairformer 處理後的 single + pair repr。推論時從 x<sub>T</sub> ~ N(0,I) 跑反向過程 100–200 步去噪。</p>
+<p class="math-note" data-lang="en">x<sub>0</sub> = all atom coordinates (heavy atoms, not just Cα); conditioning c = Pairformer-processed single + pair repr. At inference, run reverse process 100–200 steps from x<sub>T</sub> ~ N(0,I).</p></div>
+
+<div class="callout warn"><span class="callout-icon">🎲</span><div>
+<p data-lang="zh"><strong>意義：</strong>diffusion decoder 等於把「預測一個結構」改成「<strong>從蛋白序列分布中採樣一個結構</strong>」——可以多次採樣得到不同合理構象。理論上更接近真實的<strong>構象集合 (conformational ensemble)</strong>，雖然 AF3 訓練仍以單一結構為目標。</p>
+<p data-lang="en"><strong>Meaning:</strong> the diffusion decoder turns "predict a structure" into "<strong>sample one structure from a sequence-conditioned distribution</strong>" — you can run it multiple times to get alternative valid conformations. Conceptually closer to a real <strong>conformational ensemble</strong>, though AF3 training still uses single structures as targets.</p>
+</div></div>
+
+<h3 data-zh="③ 多模態：所有原子一視同仁" data-en="③ Multimodal: every atom equal">③ 多模態：所有原子一視同仁</h3>
+
+<div data-lang="zh"><ul style="margin-left:24px">
+<li><strong>蛋白質-蛋白質複合物</strong>：取代 AF-Multimer，介面 DockQ 顯著提升。</li>
+<li><strong>蛋白質-DNA/RNA</strong>：核酸建模納入 (鹼基配對、糖磷酸骨架)；可預測 transcription factor 結合複合物。</li>
+<li><strong>蛋白質-小分子配體</strong>：以 SMILES 輸入，預測結合 pose——盲測 PoseBusters 76% 成功率 (AF2 + Vina docking 僅 22%)。</li>
+<li><strong>離子、修飾殘基</strong>：Zn²⁺、Mg²⁺、磷酸化、糖基化都能直接表示。</li>
+</ul></div>
+<div data-lang="en"><ul style="margin-left:24px">
+<li><strong>Protein–protein complexes:</strong> supersedes AF-Multimer; DockQ on interfaces substantially improved.</li>
+<li><strong>Protein–DNA/RNA:</strong> nucleic acids modeled (base pairing, sugar-phosphate backbone); predicts TF–DNA complexes.</li>
+<li><strong>Protein–small molecule (ligand):</strong> SMILES input → binding pose; 76% success on PoseBusters blind set (AF2 + Vina docking: 22%).</li>
+<li><strong>Ions, modified residues:</strong> Zn²⁺, Mg²⁺, phosphorylation, glycosylation handled natively.</li>
+</ul></div>
+
+<h3 data-zh="④ 信心分數：pLDDT、PAE、ipTM、gpTM" data-en="④ Confidence: pLDDT, PAE, ipTM, gpTM">④ 信心分數：pLDDT、PAE、ipTM、gpTM</h3>
+
+<div class="term-glossary"><h5 data-zh="AF 信心指標家族" data-en="AF confidence family">AF 信心指標家族</h5>
+<dl>
+<dt>pLDDT</dt><dd data-lang="zh">predicted lDDT，殘基級 0–100。>90 高信心 / 70–90 中等 / 50–70 低 / <50 通常 IDR/錯誤。</dd><dd data-lang="en">Predicted lDDT, per-residue 0–100. >90 high / 70–90 medium / 50–70 low / <50 usually IDR or wrong.</dd>
+<dt>PAE (Predicted Aligned Error)</dt><dd data-lang="zh">L×L 矩陣 (Å)：以殘基 i 為對齊參考，預測 j 位置的誤差。對 multimer / domain 排列特別重要。</dd><dd data-lang="en">L×L matrix (Å): predicted error at residue j when aligned to residue i. Essential for multimer / domain arrangement quality.</dd>
+<dt>ipTM (interface predicted TM)</dt><dd data-lang="zh">針對 multimer 介面的 TM-score 預測；>0.8 高品質介面，<0.5 不可信。</dd><dd data-lang="en">Predicted TM-score for multimer interfaces; >0.8 = high-quality interface, <0.5 = untrustworthy.</dd>
+<dt>gpTM (global predicted TM, AF3)</dt><dd data-lang="zh">AF3 引入的整體 pTM 擴展，含核酸/配體。報告 (0.8 × ipTM + 0.2 × pTM) 等加權。</dd><dd data-lang="en">AF3's generalized pTM including nucleic acids/ligands. Reported as weighted combinations (e.g. 0.8·ipTM + 0.2·pTM).</dd>
+</dl></div>
+
+<div class="callout tip"><span class="callout-icon">📊</span><div>
+<p data-lang="zh">使用 AF 預測結果時，<strong>先看 pLDDT 染色的 PDB</strong> (PyMol 命令: <code>spectrum b, blue_white_red, minimum=50, maximum=90</code>) 才能判斷哪些區域可信、哪些是模型在猜。藍色高信心、紅色低信心通常是 IDR (intrinsically disordered region)。</p>
+<p data-lang="en">When using AF predictions, <strong>always color by pLDDT first</strong> in PyMol (<code>spectrum b, blue_white_red, minimum=50, maximum=90</code>). Blue regions are trustworthy; red regions are usually intrinsically disordered or low-confidence guesses.</p>
+</div></div>
+</section>
+
+<!-- ============ Section 6: Interactive 1 MSA ============ -->
+<section class="section" id="sec-sim-msa"><div class="section-label" data-zh="互動 1" data-en="INTERACTIVE 1">互動模擬 1：MSA 深度 × 結構準確度</div><h2 data-zh="MSA 深度的影響" data-en="The MSA-Depth Effect">MSA 深度的影響</h2>
+
+<div data-lang="zh"><p>AF2 對 MSA 深度<strong>強烈依賴</strong>——拖動觀察曲線。AF1 飽和早但峰值低；AF2 持續上升到 ~10³ 條才飽和；ESMFold 不需 MSA 是水平線。</p></div>
+<div data-lang="en"><p>AF2 depends <strong>strongly</strong> on MSA depth — drag to see. AF1 saturates early but peaks low; AF2 keeps climbing till ~10³ sequences; ESMFold needs no MSA so its line is flat.</p></div>
+
 <div class="interactive-panel">
 <div class="slider-group"><label>log₁₀(MSA depth) <span id="valM">2</span></label><input type="range" id="sliderM" min="0" max="4" value="2" step="0.1"></div>
 <div id="msaDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
 <div class="chart-container" style="height:300px;"><canvas id="msaChart"></canvas></div>
-</div></section>
+<div class="legend">
+<div class="legend-item"><span class="legend-swatch" style="background:#1A237E"></span>AlphaFold 2</div>
+<div class="legend-item"><span class="legend-swatch" style="background:#d4a03c"></span>AlphaFold 1</div>
+<div class="legend-item"><span class="legend-swatch" style="background:#c0392b"></span>ESMFold (no MSA)</div>
+</div>
+</div>
+</section>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'h1')">ESMFold (HF)</button><button class="code-tab-btn" onclick="switchTab(this,'h2')">ESM-2 embedding</button><button class="code-tab-btn" onclick="switchTab(this,'h3')">AlphaFold 3 (API)</button></div>
-<div class="code-tab-content active" id="h1"><pre><span class="kw">from</span> transformers <span class="kw">import</span> EsmForProteinFolding, AutoTokenizer
+<!-- ============ Section 7: Interactive 2 pLDDT ============ -->
+<section class="section" id="sec-sim-plddt"><div class="section-label" data-zh="互動 2" data-en="INTERACTIVE 2">互動模擬 2：pLDDT 信心分數視覺化</div><h2 data-zh="pLDDT 信心地圖" data-en="pLDDT Confidence Map">pLDDT 信心地圖</h2>
+
+<div data-lang="zh"><p>調整 <strong>well-folded ratio</strong>，看看一條 80 殘基蛋白的 pLDDT 分佈。藍 = 高信心 (>90)、青 = 中等 (70–90)、黃 = 低 (50–70)、紅 = 不可信 (<50，通常 IDR)。</p></div>
+<div data-lang="en"><p>Adjust <strong>well-folded ratio</strong> and watch the pLDDT distribution of an 80-residue protein. Blue = high (>90), cyan = medium (70–90), yellow = low (50–70), red = untrustworthy (<50, usually IDR).</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="well-folded 比例 (折好區段佔比)" data-en="Well-folded ratio"><span id="valR">0.7</span></label><input type="range" id="sliderR" min="0.2" max="1" value="0.7" step="0.05"></div>
+<div class="slider-group"><label data-zh="噪聲 (Q-error 雜訊強度)" data-en="Noise (Q-error magnitude)"><span id="valN">8</span></label><input type="range" id="sliderN" min="0" max="20" value="8" step="1"></div>
+<div id="plddtBar" style="display:flex;gap:1px;margin:12px 0;height:48px;align-items:flex-end"></div>
+<div id="plddtStats" class="sim-stats"></div>
+<div class="legend">
+<div class="legend-item"><span class="legend-swatch" style="background:#1d4ed8"></span>>90 high</div>
+<div class="legend-item"><span class="legend-swatch" style="background:#0891b2"></span>70-90 medium</div>
+<div class="legend-item"><span class="legend-swatch" style="background:#eab308"></span>50-70 low</div>
+<div class="legend-item"><span class="legend-swatch" style="background:#dc2626"></span><50 disordered</div>
+</div>
+</div>
+</section>
+
+<!-- ============ Section 8: Interactive 3 contact map ============ -->
+<section class="section" id="sec-sim-contact"><div class="section-label" data-zh="互動 3" data-en="INTERACTIVE 3">互動模擬 3：contact map → 結構直覺</div><h2 data-zh="Contact Map 解讀" data-en="Reading a Contact Map">Contact Map 解讀</h2>
+
+<div data-lang="zh"><p>下面是一條合成的 30 殘基蛋白 contact map (i,j 接觸機率)。對角線附近是<strong>局部接觸</strong> (helix / strand)；遠對角的亮點是<strong>長距接觸</strong> (loop closure / β-sheet pairing)。調整噪聲看 ML 預測的健壯性。</p></div>
+<div data-lang="en"><p>Below is a synthetic 30-residue contact map (i,j contact probability). Near-diagonal = <strong>local contacts</strong> (helix/strand); off-diagonal bright spots = <strong>long-range contacts</strong> (loop closure, β-sheet pairing). Adjust noise to see ML robustness.</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="預測噪聲" data-en="Prediction noise"><span id="valNc">0.10</span></label><input type="range" id="sliderNc" min="0" max="0.4" value="0.10" step="0.02"></div>
+<div class="slider-group"><label data-zh="二級結構選擇" data-en="Topology preset"></label>
+<div class="toggle-row">
+<button class="toggle-btn toggle-btn-sm active" data-topo="helix">α-helix</button>
+<button class="toggle-btn toggle-btn-sm" data-topo="sheet">β-sheet</button>
+<button class="toggle-btn toggle-btn-sm" data-topo="mixed">α/β mixed</button>
+</div></div>
+<canvas id="cmapCanvas" width="320" height="320" style="display:block;margin:8px auto;border:1px solid var(--c-border);background:#fff"></canvas>
+<div id="cmapStats" class="sim-stats"></div>
+<div data-lang="zh" style="font-size:.85rem;color:var(--c-ink-light)">⚡ <strong>洞見：</strong>純 α-helix 的 contact map 是一條粗對角條紋；β-sheet 會出現「平行條紋」(同向) 或「反對角條紋」(反向)；混合型像棋盤。AF2 的 distogram 就是這種 map 的多 bin 版。</div>
+<div data-lang="en" style="font-size:.85rem;color:var(--c-ink-light)">⚡ <strong>Insight:</strong> pure α-helix has a thick diagonal band; β-sheet shows parallel stripes (same direction) or antidiagonal stripes (antiparallel); mixed looks like a chessboard. AF2's distogram is this map's multi-bin version.</div>
+</div>
+</section>
+
+
+<!-- ============ Section 9: ESM PLM ============ -->
+<section class="section" id="sec-esm"><div class="section-label" data-zh="蛋白質語言模型" data-en="PROTEIN LANGUAGE MODELS">ESM 蛋白質語言模型詳解</div><h2 data-zh="ESM 系列：把蛋白質當文本" data-en="ESM Family: Treating Proteins as Text">ESM 系列：把蛋白質當文本</h2>
+
+<div data-lang="zh"><p><span class="level-tag int"></span>Meta AI (FAIR Protein Team / 後續 EvolutionaryScale) 把 NLP 的 masked language model (MLM) 範式搬到蛋白質序列上——把胺基酸當作 token，用 <strong>UniRef</strong> 上百萬到上億條序列作為「自然語言」訓練 BERT 系 Transformer。結果：embedding 自然編碼了結構、功能、結合位等資訊。</p></div>
+<div data-lang="en"><p><span class="level-tag int"></span>Meta AI (FAIR Protein Team → EvolutionaryScale) transplanted NLP's masked-language-model paradigm to protein sequences — amino acids as tokens, hundreds of millions of UniRef sequences as "natural language" to train BERT-style Transformers. The result: embeddings naturally encode structure, function, binding sites.</p></div>
+
+<div class="comp-table"><table style="width:100%;border-collapse:collapse">
+<thead><tr><th>Model</th><th>Year</th><th>Params</th><th>Training data</th><th>Key feature</th><th>Reference</th></tr></thead>
+<tbody>
+<tr><td>ESM-1 / 1b</td><td>2019/2021</td><td>650 M</td><td>UniRef50 ~27 M</td><td data-lang="zh">首個大型 PLM；MLM 訓練</td><td data-lang="en">First large PLM; MLM training</td><td>Rives, PNAS 2021</td></tr>
+<tr><td>ESM-MSA-1b</td><td>2021</td><td>100 M</td><td>UniRef50 + MSA</td><td data-lang="zh">在 MSA 內 attention，產出殘基-殘基 contact</td><td data-lang="en">Axial attention inside MSA; outputs residue-residue contacts</td><td>Rao, ICML 2021</td></tr>
+<tr><td>ESM-2 (15B)</td><td>2022/23</td><td>15 B</td><td>UniRef50 ~65 M</td><td data-lang="zh">參數規模躍升；embedding 已含結構</td><td data-lang="en">Scaling jump; embedding already encodes structure</td><td>Lin, Science 2023</td></tr>
+<tr><td>ESMFold</td><td>2022</td><td>15 B + folding head</td><td>same + PDB</td><td data-lang="zh">PLM embedding → 3D，無需 MSA，60× 快</td><td data-lang="en">PLM embedding → 3D, no MSA, 60× faster</td><td>Lin, Science 2023</td></tr>
+<tr><td>ESM3</td><td>2024/25</td><td>1.4B / 7B / 98B</td><td>2.78 B 蛋白</td><td data-lang="zh">多模態生成 (seq + struct VQ + function)；條件設計</td><td data-lang="en">Multimodal generative (seq + struct VQ + function); conditional design</td><td>Hayes, Science 2025</td></tr>
+</tbody></table></div>
+
+<h3 data-zh="ESM-1b：第一代蛋白質 BERT" data-en="ESM-1b: The First Protein BERT">ESM-1b：第一代蛋白質 BERT</h3>
+
+<div data-lang="zh"><p>Rives et al. (PNAS 2021, DOI 10.1073/pnas.2016239118)。650M 參數 Transformer，masked 15% 殘基預測。在 UniRef50 上自監督訓練後，embedding 可線性 probe 出 secondary structure (~90%)、3D contacts、變異效應、結合位 ——「結構資訊已內生於 PLM」。</p></div>
+<div data-lang="en"><p>Rives et al. (PNAS 2021, DOI 10.1073/pnas.2016239118). 650M Transformer, 15% masked residues. After self-supervised training on UniRef50, embeddings linearly probe to secondary structure (~90%), 3D contacts, mutation effects, binding sites — "structure information is internalized by the PLM".</p></div>
+
+<h3 data-zh="ESM-2 與 ESMFold：規模化 + 無 MSA 摺疊" data-en="ESM-2 & ESMFold: scaling + MSA-free folding">ESM-2 與 ESMFold：規模化 + 無 MSA 摺疊</h3>
+
+<div data-lang="zh"><p>Lin et al. (Science 2023, DOI 10.1126/science.ade2574)：</p>
+<ul style="margin-left:24px">
+<li>ESM-2 規模從 8M → <strong>15B</strong>，發現結構預測能力隨參數量平滑提升 (scaling law)。</li>
+<li>ESMFold = ESM-2(15B) embedding + 一個迷你「folding trunk + structure module」，無需 MSA 搜尋。</li>
+<li>速度比 AF2 快 60×，但在 high-MSA targets 仍輸 ~5 GDT-TS。</li>
+<li>用 ESMFold 跑 metagenomic atlas：<strong>617M 預測結構</strong>——比 AlphaFold DB (200M) 還多 3 倍，許多無法做 MSA 的 orphan/環境序列首次有結構。</li>
+</ul></div>
+<div data-lang="en"><p>Lin et al. (Science 2023, DOI 10.1126/science.ade2574):</p>
+<ul style="margin-left:24px">
+<li>ESM-2 scales from 8M → <strong>15B</strong>; structure prediction improves smoothly with size (scaling law).</li>
+<li>ESMFold = ESM-2(15B) embedding + small "folding trunk + structure module"; no MSA search.</li>
+<li>60× faster than AF2; trails by ~5 GDT-TS on high-MSA targets.</li>
+<li>ESMFold ran the metagenomic atlas: <strong>617M predicted structures</strong> — 3× larger than AlphaFold DB (200M); many orphan/environmental sequences with no MSA finally get a structure.</li>
+</ul></div>
+
+<h3 data-zh="ESM3：多模態生成蛋白" data-en="ESM3: Multimodal generative proteins">ESM3：多模態生成蛋白</h3>
+
+<div data-lang="zh"><p>Hayes et al. (Science 2025, DOI 10.1126/science.ads0018)。三模態統一 token：</p>
+<ul style="margin-left:24px">
+<li><strong>Sequence track</strong>：胺基酸 token (20 + 特殊符)。</li>
+<li><strong>Structure track</strong>：把 3D 結構透過 <strong>VQ-VAE</strong> 量化成 4096 個 structure tokens (類似 NLP 的詞彙)。</li>
+<li><strong>Function track</strong>：InterPro / SwissProt 註解轉成 keyword token。</li>
+</ul>
+<p>三軌一起做 masked-modeling 訓練，所以 ESM3 可在任一/任二/三軌條件下生成另一軌——例如「給定功能描述 + 部分序列 → 完整序列 + 結構」。</p>
+<p><strong>代表性 demo：ESM3-GFP</strong>，模型用 prompt「生成一個全新的螢光蛋白，與 GFP 相似度 < 58%」，生成的 esmGFP 蛋白在實驗中確實發光——相當於演化壓縮：等同自然演化 5 億年的距離。</p></div>
+<div data-lang="en"><p>Hayes et al. (Science 2025, DOI 10.1126/science.ads0018). Three tracks unified as tokens:</p>
+<ul style="margin-left:24px">
+<li><strong>Sequence track:</strong> amino-acid tokens (20 + specials).</li>
+<li><strong>Structure track:</strong> 3D structure quantized via <strong>VQ-VAE</strong> into 4096 structure tokens — like an NLP vocabulary.</li>
+<li><strong>Function track:</strong> InterPro / SwissProt annotations as keyword tokens.</li>
+</ul>
+<p>All three trained with masked modeling, so ESM3 can condition on any subset and generate the rest — e.g. "given function description + partial sequence → full sequence + structure".</p>
+<p><strong>Showcase: ESM3-GFP.</strong> Prompted with "generate a fluorescent protein <58% identity to GFP", the model produced esmGFP, which actually fluoresced in the lab — equivalent to compressing ~500M years of natural evolution.</p></div>
+
+<div class="callout tip"><span class="callout-icon">🔬</span><div>
+<p data-lang="zh"><strong>scaling vs MSA：</strong>ESM 證明只要參數夠大，PLM 從序列分布中能學到等價的「演化共變」資訊。但對於 orphan 蛋白或高度發散家族，MSA 還是不可替代——這就是 AF2/AF3 與 ESMFold 並存的理由。</p>
+<p data-lang="en"><strong>Scaling vs MSA:</strong> ESM proves that with enough parameters, PLMs learn equivalent "coevolution" from sequence distributions. But for orphans or highly divergent families MSA remains irreplaceable — which is why AF2/AF3 and ESMFold coexist.</p>
+</div></div>
+</section>
+
+<!-- ============ Section 10: Protein design ============ -->
+<section class="section" id="sec-design"><div class="section-label" data-zh="蛋白質設計" data-en="PROTEIN DESIGN">蛋白質設計</div><h2 data-zh="從預測到設計：DL 的反向問題" data-en="From Prediction to Design: DL's Inverse Problem">從預測到設計</h2>
+
+<div data-lang="zh"><p><span class="level-tag adv"></span>「給定序列預測結構」是<strong>正向</strong>問題；反過來，「給定想要的結構 / 功能 → 生成序列 → 體外合成可摺疊蛋白」就是<strong>蛋白質設計 (protein design)</strong> 的核心。DL 在 2022 年後讓設計領域出現指數性突破。</p></div>
+<div data-lang="en"><p><span class="level-tag adv"></span>"Sequence → structure" is the <strong>forward</strong> problem; "desired structure/function → sequence that actually folds in vitro" is the inverse, <strong>protein design</strong>. After 2022 DL has driven exponential breakthroughs in this field.</p></div>
+
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">🎨</div><h4>RFdiffusion (Baker, Nature 2023)</h4>
+<p data-lang="zh">把 RoseTTAFold 反向跑做 <strong>backbone diffusion</strong>：從噪聲開始去噪生成新蛋白主鏈。可條件化 (binder design、scaffold motif、symmetry)。已實驗驗證設計出 picomolar 結合蛋白、酶活性中心。Watson et al., <em>Nature</em> 2023, DOI 10.1038/s41586-023-06415-8。</p>
+<p data-lang="en">Runs RoseTTAFold in reverse for <strong>backbone diffusion</strong> — denoise from noise to a novel protein backbone. Conditioning supports binder design, motif scaffolding, symmetry. Validated to design picomolar binders and active sites. Watson et al., <em>Nature</em> 2023, DOI 10.1038/s41586-023-06415-8.</p></div>
+
+<div class="card"><div class="card-icon">🔁</div><h4>ProteinMPNN (Science 2022)</h4>
+<p data-lang="zh">Dauparas et al., <em>Science</em> 2022 (DOI 10.1126/science.add2187)。<strong>反向設計</strong>：給定骨架座標，自動生成最可能讓它折好的序列。message-passing graph NN，~52 % native sequence recovery vs Rosetta ~33%；實驗成功率大幅提升。</p>
+<p data-lang="en">Dauparas et al., <em>Science</em> 2022 (DOI 10.1126/science.add2187). <strong>Inverse design:</strong> given backbone coords, autoregressively generate a sequence most likely to fold into it. Message-passing GNN; ~52% native recovery vs Rosetta ~33%; far higher experimental success.</p></div>
+
+<div class="card"><div class="card-icon">🧬</div><h4>Chroma (Generate Bio, Nature 2023)</h4>
+<p data-lang="zh">Ingraham et al., <em>Nature</em> 2023 (DOI 10.1038/s41586-023-06728-8)。<strong>可程式化生成模型</strong>：用 SDE-based diffusion + Random Graph 表示，prompt 可加入 substructure、symmetry、shape、natural-language tag。設計樣本可達 200 殘基以上。</p>
+<p data-lang="en">Ingraham et al., <em>Nature</em> 2023 (DOI 10.1038/s41586-023-06728-8). <strong>Programmable generative model:</strong> SDE-based diffusion + random-graph representation; prompts support substructure, symmetry, shape, natural-language tags. Designs scale beyond 200 residues.</p></div>
+
+<div class="card"><div class="card-icon">🚀</div><h4>ESM3 (EvolutionaryScale 2024)</h4>
+<p data-lang="zh">多模態 token 預訓練讓 ESM3 同時做<strong>結構預測 + 序列生成 + 功能標註</strong>。可 prompt: 「螢光、β-barrel、與 GFP 距離 > 0.42」直接生成全新蛋白。Demo: esmGFP 在實驗驗證發光。</p>
+<p data-lang="en">Multimodal token pretraining lets ESM3 do <strong>structure prediction + sequence generation + function annotation</strong> jointly. Prompt: "fluorescent, β-barrel, GFP distance > 0.42" → novel protein. Demo: esmGFP verified to fluoresce in the lab.</p></div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚖️</span><div>
+<p data-lang="zh"><strong>設計-預測雙向迴圈</strong>：實際 pipeline 通常是 (1) RFdiffusion 產主鏈 → (2) ProteinMPNN 反向設計序列 → (3) AlphaFold 2/3 預測 → (4) 若 pLDDT 高 + 與設計目標一致 → 合成、純化、實驗。整套循環現可在數天內完成、產能由實驗的合成速率決定。</p>
+<p data-lang="en"><strong>Design-prediction loop:</strong> a typical real pipeline is (1) RFdiffusion → backbone; (2) ProteinMPNN → sequence; (3) AlphaFold 2/3 → predicted structure; (4) if pLDDT high and matches target → synthesize, purify, assay. The full loop completes in days, bottlenecked by wet-lab synthesis.</p>
+</div></div>
+</section>
+
+
+<!-- ============ Section 11: Glossary ============ -->
+<section class="section" id="sec-glossary"><div class="section-label" data-zh="名詞表" data-en="GLOSSARY">核心專有名詞 30+</div><h2 data-zh="AF/ESM 專業詞彙速查" data-en="AF/ESM Term Cheatsheet">專業詞彙速查</h2>
+
+<div class="term-glossary"><h5 data-zh="架構 & 演算法詞彙" data-en="Architecture & algorithm terms">架構 & 演算法詞彙</h5>
+<dl>
+<dt>IPA (Invariant Point Attention)</dt><dd data-lang="zh">AF2 structure module 的核心 attention；對 frame 旋轉/平移等變，輸入 query/key/value 都附帶 3D 點。</dd><dd data-lang="en">Core attention of AF2's structure module; SE(3)-equivariant over frames, with 3D points attached to query/key/value.</dd>
+<dt>FAPE (Frame-Aligned Point Error)</dt><dd data-lang="zh">把每個 frame 當局部座標系，計算原子位置誤差；對全局對齊不敏感。</dd><dd data-lang="en">Per-frame local coordinate system; compute atom error in it. Insensitive to global alignment.</dd>
+<dt>Recycling</dt><dd data-lang="zh">把模型輸出 (Cα 距離 + repr) 反餵回 input embedder 反覆精煉。AF2 預設 3 次。</dd><dd data-lang="en">Feed model outputs (Cα distances + reprs) back into the input embedder; iterative refinement. AF2 default = 3.</dd>
+<dt>MSA representation</dt><dd data-lang="zh">N × L × c 張量，N = 同源序列數、L = 序列長度、c = channel。</dd><dd data-lang="en">N × L × c tensor; N = homologs, L = sequence length, c = channels.</dd>
+<dt>Pair representation</dt><dd data-lang="zh">L × L × c 張量，每對殘基的特徵；triangle attention 跑於此。</dd><dd data-lang="en">L × L × c tensor; features per residue pair; triangle attention operates here.</dd>
+<dt>Contact</dt><dd data-lang="zh">殘基 i,j 的 Cβ-Cβ 距離 < 8 Å (常用閾值)。</dd><dd data-lang="en">Cβ-Cβ distance < 8 Å between residues i,j (typical threshold).</dd>
+<dt>Distogram</dt><dd data-lang="zh">把距離 0–22 Å 分成 64 bins 的機率直方圖；AF2 訓練輔助 loss 用此。</dd><dd data-lang="en">Histogram over 64 bins of distances 0–22 Å; used as auxiliary loss in AF2.</dd>
+<dt>Frame</dt><dd data-lang="zh">每殘基的 SE(3) 局部座標系 = 旋轉 (3×3) + 平移 (3)。</dd><dd data-lang="en">Per-residue SE(3) local coord system = rotation (3×3) + translation (3).</dd>
+<dt>Rigid transformation</dt><dd data-lang="zh">由旋轉與平移組成的剛體變換；保持距離、體積。</dd><dd data-lang="en">Rotation + translation; preserves distances and volumes.</dd>
+<dt>Equivariance</dt><dd data-lang="zh">對輸入做變換 T，輸出也做對應 T'：f(T(x)) = T'(f(x))。讓網路自然處理 3D 對稱性。</dd><dd data-lang="en">Apply transform T to input, output transforms accordingly: f(T(x)) = T'(f(x)). Makes networks respect 3D symmetry.</dd>
+<dt>SE(3)</dt><dd data-lang="zh">Special Euclidean Group 3D：所有保體積保方向的剛體變換群。AF2 IPA 設計為 SE(3)-equivariant。</dd><dd data-lang="en">Special Euclidean Group in 3D: orientation-preserving rigid transforms. AF2 IPA is SE(3)-equivariant.</dd>
+<dt>Permutation symmetry</dt><dd data-lang="zh">MSA 列順序不該影響預測 (對序列順序不變)；column-wise attention 保證此性質。</dd><dd data-lang="en">MSA row order shouldn't affect output; column-wise attention guarantees this.</dd>
+<dt>pLDDT</dt><dd data-lang="zh">predicted lDDT，0–100 殘基級信心。AF2/AF3 同名。</dd><dd data-lang="en">Predicted lDDT, 0–100 per-residue confidence. Same in AF2/AF3.</dd>
+<dt>PAE (Predicted Aligned Error)</dt><dd data-lang="zh">L×L 矩陣，殘基間相對位置誤差 (Å)；判斷 domain/介面排列品質。</dd><dd data-lang="en">L×L matrix, residue-pair positional error (Å); judges domain/interface arrangement quality.</dd>
+<dt>ipTM</dt><dd data-lang="zh">interface predicted TM-score；針對 multimer 介面。</dd><dd data-lang="en">Interface predicted TM-score for multimer interfaces.</dd>
+<dt>Pairformer</dt><dd data-lang="zh">AF3 的核心 Transformer block，只跑 pair + single repr。</dd><dd data-lang="en">AF3's core Transformer block; operates on pair + single repr only.</dd>
+<dt>Diffusion structure decoder</dt><dd data-lang="zh">AF3 取代 IPA 的條件擴散原子座標生成器。</dd><dd data-lang="en">AF3's conditional diffusion atom-coordinate generator (replaces IPA).</dd>
+<dt>Triangle multiplication</dt><dd data-lang="zh">在 pair repr 三角 (i,j,k) 上強制 z[i,j] ≈ f(z[i,k], z[k,j]) 的線性運算。</dd><dd data-lang="en">Linear op enforcing z[i,j] ≈ f(z[i,k], z[k,j]) over (i,j,k) triangles in pair repr.</dd>
+<dt>Triangle attention</dt><dd data-lang="zh">softmax-加權的三角 attention，更柔軟版本。</dd><dd data-lang="en">Softmax-weighted version of triangle multiplication; softer.</dd>
+<dt>ProteinMPNN</dt><dd data-lang="zh">給骨架 → 生成序列的 message-passing GNN (Baker lab)。</dd><dd data-lang="en">Backbone → sequence message-passing GNN (Baker lab).</dd>
+<dt>RFdiffusion</dt><dd data-lang="zh">RoseTTAFold-based 主鏈 diffusion，用於 de novo 設計。</dd><dd data-lang="en">RoseTTAFold-based backbone diffusion for de novo design.</dd>
+<dt>Language model (LM)</dt><dd data-lang="zh">學序列分布 p(token | context) 的神經模型。蛋白質版叫 PLM。</dd><dd data-lang="en">Neural model learning sequence distribution p(token | context). Protein version: PLM.</dd>
+<dt>Masked language model (MLM)</dt><dd data-lang="zh">隨機 mask 15% token 讓模型預測；BERT 與 ESM 的訓練範式。</dd><dd data-lang="en">Random 15% token masking; BERT/ESM training paradigm.</dd>
+<dt>VQ-VAE structure token</dt><dd data-lang="zh">ESM3 把 3D 結構量化成離散 token，作為 LM 的「結構詞彙」。</dd><dd data-lang="en">ESM3 quantizes 3D structure into discrete tokens — a "structure vocabulary" for the LM.</dd>
+<dt>Self-distillation</dt><dd data-lang="zh">用模型自己的高信心預測擴充訓練集，再訓練自己。</dd><dd data-lang="en">Augment training with the model's own high-confidence predictions; train on them again.</dd>
+<dt>AlphaFold DB</dt><dd data-lang="zh">DeepMind + EMBL-EBI 的 200M 條結構公開資料庫 (alphafold.ebi.ac.uk)。</dd><dd data-lang="en">DeepMind + EMBL-EBI's public 200M-structure database (alphafold.ebi.ac.uk).</dd>
+<dt>Metagenomic Atlas</dt><dd data-lang="zh">Meta 用 ESMFold 跑出的 617M 條 metagenomic 蛋白結構 (esmatlas.com)。</dd><dd data-lang="en">Meta's 617M metagenomic structures via ESMFold (esmatlas.com).</dd>
+<dt>AlphaFold Server</dt><dd data-lang="zh">DeepMind 提供的 AF3 推論 web 介面 (alphafoldserver.com)，免費但有使用限制。</dd><dd data-lang="en">DeepMind's AF3 inference web UI (alphafoldserver.com); free with usage limits.</dd>
+<dt>IDR (intrinsically disordered region)</dt><dd data-lang="zh">本質無序區，沒有單一固定構象；AF2 通常給低 pLDDT。</dd><dd data-lang="en">Intrinsically disordered region; no single fold; AF2 typically gives low pLDDT.</dd>
+<dt>Orphan protein</dt><dd data-lang="zh">沒有同源序列可建 MSA 的蛋白；AF2 表現變差；ESMFold 在此較有用。</dd><dd data-lang="en">Protein with no homologs for MSA; AF2 degrades; ESMFold helps here.</dd>
+<dt>Multimer</dt><dd data-lang="zh">多條鏈組裝；AF-Multimer / AF3 / Boltz-1 處理。</dd><dd data-lang="en">Multi-chain assembly; handled by AF-Multimer / AF3 / Boltz-1.</dd>
+</dl></div>
+</section>
+
+<!-- ============ Section 12: Comparison table ============ -->
+<section class="section" id="sec-compare"><div class="section-label" data-zh="比較表" data-en="COMPARISON">比較表：結構預測方法</div><h2 data-zh="六大主流方法對照" data-en="Six Mainstream Methods at a Glance">六大主流方法對照</h2>
+
+<table class="comp-table">
+<thead><tr><th>Method</th><th>MSA</th><th>Multimodal</th><th>Speed / 1 protein</th><th>Training data</th><th>Hard targets</th><th>License</th></tr></thead>
+<tbody>
+<tr><td><strong>AlphaFold 2</strong> (DeepMind 2020)</td><td>✅ required</td><td>protein only (multimer via AF-Multimer)</td><td>~30 min (A100)</td><td>PDB + self-distill</td><td>excellent (GDT-TS 92.4)</td><td>Apache 2.0 (code), CC-BY-4.0 (weights)</td></tr>
+<tr><td><strong>RoseTTAFold</strong> (Baker 2021)</td><td>✅ required</td><td>protein only</td><td>~20 min</td><td>PDB</td><td>very good (~85)</td><td>BSD-3 open</td></tr>
+<tr><td><strong>OpenFold</strong> (OpenBioML 2022)</td><td>✅ required</td><td>protein only</td><td>similar to AF2</td><td>PDB + community retraining</td><td>matches AF2</td><td>Apache 2.0</td></tr>
+<tr><td><strong>ESMFold</strong> (Meta 2022)</td><td>❌ none</td><td>protein only</td><td>~10 s (single)</td><td>UniRef + PDB</td><td>~5 GDT-TS lower; great for orphans</td><td>MIT</td></tr>
+<tr><td><strong>AlphaFold 3</strong> (DeepMind 2024)</td><td>✅ (slim)</td><td>protein + DNA/RNA + ligand + ion + modres</td><td>~5 min</td><td>PDB + nucleic acids + Chemical Comp Dict</td><td>SOTA; ligand 76%</td><td>academic non-commercial weights</td></tr>
+<tr><td><strong>Chai-1 / Boltz-1</strong> (2024)</td><td>✅ (slim)</td><td>multimodal (AF3-class)</td><td>~5 min</td><td>PDB + ligands</td><td>~AF3-parity</td><td>Apache 2.0 / MIT</td></tr>
+</tbody></table>
+
+<div class="decision-tree"><h4 data-zh="🌳 決策樹：什麼任務該用哪個？" data-en="🌳 Decision tree: which model when?">🌳 決策樹</h4>
+<div class="dt-node"><span class="dt-q">Q1</span><span class="dt-arrow">→</span><span data-lang="zh">需要蛋白-配體 / DNA / RNA 複合物？→ <strong>AlphaFold 3 / Chai-1 / Boltz-1</strong></span><span data-lang="en">Need protein-ligand/DNA/RNA complex? → <strong>AlphaFold 3 / Chai-1 / Boltz-1</strong></span></div>
+<div class="dt-node"><span class="dt-q">Q2</span><span class="dt-arrow">→</span><span data-lang="zh">大規模 (>1000 條)、metagenomic、orphan？→ <strong>ESMFold</strong></span><span data-lang="en">Large scale (>1000), metagenomic, orphan? → <strong>ESMFold</strong></span></div>
+<div class="dt-node"><span class="dt-q">Q3</span><span class="dt-arrow">→</span><span data-lang="zh">單體蛋白、有同源序列、要最高精度？→ <strong>AlphaFold 2 / OpenFold</strong></span><span data-lang="en">Single chain, has homologs, max accuracy? → <strong>AlphaFold 2 / OpenFold</strong></span></div>
+<div class="dt-node"><span class="dt-q">Q4</span><span class="dt-arrow">→</span><span data-lang="zh">蛋白質設計 (de novo)？→ <strong>RFdiffusion + ProteinMPNN + AF2 驗證</strong></span><span data-lang="en">De novo protein design? → <strong>RFdiffusion + ProteinMPNN + AF2 validation</strong></span></div>
+<div class="dt-node"><span class="dt-q">Q5</span><span class="dt-arrow">→</span><span data-lang="zh">商業用途/藥廠？→ <strong>Chai-1 / Boltz-1 (open licenses)</strong> 或自訓 OpenFold/AF2</span><span data-lang="en">Commercial use? → <strong>Chai-1 / Boltz-1 (open licenses)</strong> or retrain OpenFold/AF2</span></div>
+</div>
+</section>
+
+<!-- ============ Section 13: Pitfalls ============ -->
+<section class="section" id="sec-pitfall"><div class="section-label" data-zh="常見陷阱" data-en="PITFALLS">常見陷阱 8</div><h2 data-zh="這些坑你別跳" data-en="Eight Pitfalls to Avoid">這些坑你別跳</h2>
+
+<div class="pitfall-card"><h5 data-zh="1. 信任低 pLDDT 區域" data-en="1. Trusting low-pLDDT regions">1. 信任低 pLDDT 區域</h5>
+<p data-lang="zh">pLDDT < 70 的區段通常是模型「猜的」，<strong>不可</strong>用於原子級分析 (binding pose、突變設計)。下游分析應該先 mask 掉。</p>
+<p data-lang="en">Residues with pLDDT < 70 are usually the model "guessing" — <strong>do NOT</strong> use them for atomic-level analysis (binding pose, mutation design). Mask them before downstream analysis.</p>
+<div class="fix" data-lang="zh">用 PyMol <code>spectrum b, blue_white_red, minimum=50, maximum=90</code> 著色，先目視確認可信區。</div>
+<div class="fix" data-lang="en">Color in PyMol with <code>spectrum b, blue_white_red, minimum=50, maximum=90</code>; visually confirm trustworthy regions first.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="2. 把 AF 預測當「唯一構象」" data-en="2. Treating the prediction as the only conformation">2. 把 AF 預測當「唯一構象」</h5>
+<p data-lang="zh">AF2 給的是「最可能的單一構象」，不是構象集合 (ensemble)。allosteric / 多狀態蛋白可能有完全不同的活性態。</p>
+<p data-lang="en">AF2 gives the single most likely conformation, not an ensemble. Allosteric / multi-state proteins may have completely different active states.</p>
+<div class="fix" data-lang="zh">用 AF-Cluster (Wayment-Steele 2024) 或 AlphaFlow / Boltz-1x 等做多 conformation 採樣；或結合 MD。</div>
+<div class="fix" data-lang="en">Use AF-Cluster (Wayment-Steele 2024), AlphaFlow, or Boltz-1x for multi-conformation sampling; or pair with MD.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="3. Orphan 蛋白 AF2 不工作" data-en="3. AF2 fails on orphans">3. Orphan 蛋白 AF2 不工作</h5>
+<p data-lang="zh">沒同源序列 → MSA 太淺 (<10 條) → AF2 預測退化到 random coil 或低 pLDDT。常見於 viral hypothetical proteins、新發現的 metagenomic 序列。</p>
+<p data-lang="en">No homologs → shallow MSA (<10) → AF2 degrades to random coil or low pLDDT. Common with viral hypotheticals and new metagenomic sequences.</p>
+<div class="fix" data-lang="zh">改用 <strong>ESMFold</strong>，它不依賴 MSA；或嘗試 single-sequence mode AF2。</div>
+<div class="fix" data-lang="en">Switch to <strong>ESMFold</strong> (no MSA), or try single-sequence-mode AF2.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="4. ESMFold 上 high-MSA 蛋白較弱" data-en="4. ESMFold underperforms on high-MSA proteins">4. ESMFold 上 high-MSA 蛋白較弱</h5>
+<p data-lang="zh">當你有豐富同源序列時，ESMFold ~5 GDT-TS 輸 AF2。速度優勢只在<strong>需要量產或無 MSA 時</strong>才划算。</p>
+<p data-lang="en">With rich homologs, ESMFold trails AF2 by ~5 GDT-TS. Its speed only pays when batch-scale or MSA-less.</p>
+<div class="fix" data-lang="zh">先用 ESMFold 做大規模 screening → 對 hits 用 AF2 / AF3 精校。</div>
+<div class="fix" data-lang="en">Use ESMFold for large-scale screening → refine hits with AF2 / AF3.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="5. IDR / disorder 區的誤讀" data-en="5. Misreading IDRs / disorder">5. IDR / disorder 區的誤讀</h5>
+<p data-lang="zh">AF2 對 intrinsically disordered region 給低 pLDDT 「拉麵狀」結構——這<strong>不是模型錯</strong>，而是 IDR 本質沒固定結構。把它當「沒摺好的蛋白」會誤判其功能 (許多 IDR 是必要的功能單元，如 transcription factor)。</p>
+<p data-lang="en">AF2 produces low-pLDDT "noodle" structures for IDRs — this is <strong>not a model error</strong>; IDRs genuinely lack a single fold. Treating them as "misfolded" misses their function (many IDRs are essential, e.g. in transcription factors).</p>
+<div class="fix" data-lang="zh">用 IUPred3 / flDPnn 等 disorder 預測器確認 IDR 性質，再做生物學解讀。</div>
+<div class="fix" data-lang="en">Cross-check with IUPred3 / flDPnn disorder predictors before biological interpretation.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="6. Multimer：用單體模型做組合" data-en="6. Multimer: stitching monomers manually">6. Multimer：自己拼複合物</h5>
+<p data-lang="zh">不要把 AF2 的單體預測手動拼成 multimer。介面接觸完全沒被模型考慮，會嚴重錯。</p>
+<p data-lang="en">Don't manually combine monomer AF2 predictions into a multimer — interface contacts weren't modeled; result is severely wrong.</p>
+<div class="fix" data-lang="zh">用 <strong>AlphaFold-Multimer</strong> (Evans 2022)、AF3、或 Chai-1，並檢查 ipTM > 0.6 才採信。</div>
+<div class="fix" data-lang="en">Use <strong>AlphaFold-Multimer</strong> (Evans 2022), AF3, or Chai-1; trust only if ipTM > 0.6.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="7. 把 AF 結構當實驗結構引用" data-en="7. Citing AF structures as if experimental">7. 把 AF 結構當實驗結構引用</h5>
+<p data-lang="zh">AF DB 結構是<strong>預測</strong>，不是實驗證實的。文章與圖表中應明確標示「AlphaFold prediction (pLDDT = X)」，而非寫成「X-ray structure」。</p>
+<p data-lang="en">AF DB structures are <strong>predicted</strong>, not experimentally verified. Always label "AlphaFold prediction (pLDDT = X)" in figures and writing, never "X-ray structure".</p>
+<div class="fix" data-lang="zh">圖例註明來源 + pLDDT；最好附上信心彩色版。</div>
+<div class="fix" data-lang="en">Caption: source + pLDDT; ideally show the confidence-colored version.</div></div>
+
+<div class="pitfall-card"><h5 data-zh="8. Protein-ligand pose 過度信任" data-en="8. Over-trusting protein-ligand poses">8. Protein-ligand pose 過度信任</h5>
+<p data-lang="zh">即使 AF3 在 PoseBusters 拿 76%，仍有 24% 失敗——對新類型 ligand、低取樣相似性的目標尤其差。藥物設計仍需<strong>實驗 SAR + cryo-EM</strong> 驗證。</p>
+<p data-lang="en">Even AF3's 76% on PoseBusters means 24% fail — particularly worse for novel ligand chemotypes or low-similarity targets. Drug design still requires <strong>experimental SAR + cryo-EM</strong> validation.</p>
+<div class="fix" data-lang="zh">把 AF3 當「快速 generate poses → 用 docking re-scoring + 自由能計算」流程的第一步，不是 ground truth。</div>
+<div class="fix" data-lang="en">Use AF3 as the first step in "generate poses → docking re-scoring + free-energy calc"; not ground truth.</div></div>
+</section>
+
+
+<!-- ============ Section 14: Clinical / drug impact ============ -->
+<section class="section" id="sec-clinical"><div class="section-label" data-zh="臨床/藥物影響" data-en="CLINICAL & DRUG">臨床/藥物影響</div><h2 data-zh="從結構到病人：DL 結構預測的真實衝擊" data-en="From Structure to Patient: Real Impact">從結構到病人</h2>
+
+<div data-lang="zh"><p>結構預測不只是學術競賽——它正在改變藥物探索、罕病診斷、生物製造的速率。下面五個案例展示真實場景。</p></div>
+<div data-lang="en"><p>Structure prediction isn't just an academic contest — it's reshaping the cadence of drug discovery, rare-disease diagnosis, biomanufacturing. Five real cases below.</p></div>
+
+<div class="case-study"><h4 data-zh="(a) AlphaFold DB — 2 億條免費結構" data-en="(a) AlphaFold DB — 200M structures, free for all">(a) AlphaFold DB — 2 億條免費結構</h4>
+<div class="case-meta"><span>DeepMind × EMBL-EBI</span><span>2021–2022</span><span>CC-BY 4.0</span></div>
+<p data-lang="zh">2022 年 7 月，DeepMind + EMBL-EBI 釋出涵蓋 <strong>2.14 億</strong>條 UniProt 序列的預測結構 (alphafold.ebi.ac.uk)。一夕之間，結構生物學家從 21 萬條解析結構世界跳到 2 億條<strong>預測</strong>結構世界。已用於：被忽視熱帶疾病靶點識別 (DNDi)、罕病變異效應分析、抗生素抗性研究、合成生物學酶設計。每月下載量 > 1.5M。</p>
+<p data-lang="en">In July 2022, DeepMind + EMBL-EBI released predicted structures for <strong>214 million</strong> UniProt sequences (alphafold.ebi.ac.uk). Structural biology jumped overnight from a world of 210k experimental structures to one of 200M predicted ones. Used for: neglected tropical disease targets (DNDi), rare-variant interpretation, antimicrobial resistance, synthetic-biology enzyme design. >1.5M downloads/month.</p></div>
+
+<div class="case-study"><h4 data-zh="(b) AF2 驅動藥物探索流水線" data-en="(b) AF2-powered drug discovery pipelines">(b) AF2 驅動藥物探索流水線</h4>
+<div class="case-meta"><span>Pharma</span><span>2022 →</span><span>billion-scale docking</span></div>
+<p data-lang="zh">Insilico Medicine、Atomwise、BenevolentAI 等公司把 AF2 結構作為 docking 起點，搭配 Glide / Vina / DiffDock 等 docking 引擎和 Enamine REAL (50 億化合物) virtual screening——傳統需要 cryo-EM 解結構的靶點現在直接從序列開始。Insilico 用 AF2-based pipeline 在 18 個月內把 ISM001-055 (TNIK 抑制劑) 推進臨床二期。</p>
+<p data-lang="en">Insilico Medicine, Atomwise, BenevolentAI use AF2 structures as docking starting points, paired with Glide / Vina / DiffDock and Enamine REAL (5B compounds) virtual screening — targets that needed cryo-EM are now structurally accessible from sequence alone. Insilico's AF2-based pipeline pushed ISM001-055 (TNIK inhibitor) into Phase II in 18 months.</p></div>
+
+<div class="case-study"><h4 data-zh="(c) Isomorphic Labs (DeepMind 衍生)" data-en="(c) Isomorphic Labs — DeepMind's drug-discovery spinoff">(c) Isomorphic Labs</h4>
+<div class="case-meta"><span>DeepMind spinoff 2021</span><span>Pharma deals 2024</span></div>
+<p data-lang="zh">Demis Hassabis 帶領，把 AF 技術產業化為新藥研發公司。2024 年與 Novartis (US$1.2B + milestones) 與 Eli Lilly (US$1.7B) 簽訂合作，使用 AF3 + 內部 ML 工具設計小分子和大分子治療。是 DL 直接孵化的藥廠新典範。</p>
+<p data-lang="en">Led by Demis Hassabis, industrializing AF tech as a drug-discovery company. 2024 deals with Novartis (US$1.2B + milestones) and Eli Lilly (US$1.7B) to design small- and large-molecule therapies using AF3 + internal ML tools. The new "DL-native pharma" template.</p></div>
+
+<div class="case-study"><h4 data-zh="(d) Baker Institute 蛋白質設計療法" data-en="(d) Baker Institute design therapeutics">(d) Baker Institute 設計療法</h4>
+<div class="case-meta"><span>Baker lab, IPD UW</span><span>2018 →</span><span>Phase I trials</span></div>
+<p data-lang="zh">UW Institute for Protein Design 與分拆公司 (Arzeda, A-Alpha Bio, Outpace Bio, Monod Bio, Vilya 等) 已設計：(1) 流感 / SARS-CoV-2 結合迷你蛋白疫苗；(2) 新型 cytokine mimetics；(3) 抗體似結合蛋白 binder。多個進入 Phase I。RFdiffusion + ProteinMPNN 已成為標準工具。Baker 因蛋白設計貢獻獲 2024 諾貝爾化學獎。</p>
+<p data-lang="en">UW Institute for Protein Design and spinouts (Arzeda, A-Alpha Bio, Outpace Bio, Monod Bio, Vilya, …) have designed: (1) influenza / SARS-CoV-2 mini-binder vaccines; (2) novel cytokine mimetics; (3) antibody-like binder proteins. Multiple in Phase I. RFdiffusion + ProteinMPNN are now standard. Baker won the 2024 Nobel Prize in Chemistry for protein design.</p></div>
+
+<div class="case-study"><h4 data-zh="(e) COVID-19：AF2 預測 spike 突變" data-en="(e) COVID-19: AF2 modeling spike variants">(e) COVID-19 spike 變異分析</h4>
+<div class="case-meta"><span>2020 onwards</span><span>SARS-CoV-2</span></div>
+<p data-lang="zh">疫情初期 (2020 年 1 月) DeepMind 釋出 AF2 對 SARS-CoV-2 ORF3a、ORF8 等的預測，啟動疫苗 / 治療研發。後續 Omicron 變種出現時，研究者快速用 AF-Multimer 預測 spike-ACE2 結合介面變化，分析中和抗體逃逸機制——比實驗結構至少早 3–6 個月。</p>
+<p data-lang="en">In Jan 2020, DeepMind released AF2 predictions for SARS-CoV-2 ORF3a, ORF8 etc., kick-starting vaccine/therapy R&D. As Omicron variants emerged, researchers used AF-Multimer to predict spike-ACE2 interface changes and neutralizing antibody escape — 3–6 months ahead of experimental structures.</p></div>
+</section>
+
+
+<!-- ============ Section 15: Bio application mini-cases ============ -->
+<section class="section" id="sec-bio-cases"><div class="section-label" data-zh="生物應用案例" data-en="BIO APPLICATIONS">生物應用四案例</div><h2 data-zh="四個 mini-case 深度視角" data-en="Four mini-cases in depth">四個 mini-case 深度視角</h2>
+
+<div class="case-study"><h4 data-zh="① CASP14 的決戰時刻 (2020)" data-en="① CASP14: the decisive moment (2020)">① CASP14：AF2 封神之役</h4>
+<div class="case-meta"><span>CASP14 / 2020 Dec</span><span>87 free-modeling targets</span></div>
+<p data-lang="zh">CASP14 共 87 個 free-modeling 靶 (沒同源已知結構)。AF2 中位 GDT-TS = 87.0，第二名 (BAKER-experimental) 約 70.0；最難類別 (FM) 中 AF2 對某些 target Cα RMSD 達 0.65 Å——與實驗結構幾乎無法區分。CASP14 結束記者會上 John Moult 講出名言「in some sense, the problem is solved」。隔年 (2021/7) Nature 論文發表，DeepMind 並開源代碼。</p>
+<p data-lang="en">CASP14 had 87 free-modeling targets (no known homolog). AF2 median GDT-TS = 87.0; second place (BAKER-experimental) ~70.0; on some FM targets AF2 hit Cα RMSD 0.65 Å — indistinguishable from experiment. At the closing press conference Moult declared "in some sense, the problem is solved". Nature paper (July 2021), DeepMind open-sourced code.</p></div>
+
+<div class="case-study"><h4 data-zh="② AlphaFold-Multimer：跨入複合物" data-en="② AlphaFold-Multimer: stepping into complexes">② AlphaFold-Multimer (2022)</h4>
+<div class="case-meta"><span>Evans et al. 2022 (bioRxiv)</span><span>v2.3 standard</span></div>
+<p data-lang="zh">AF2 原本只支援單鏈。Evans et al. 2022 在保留 AF2 架構下，重新訓練支援多鏈：以 chain-break token 與 multi-chain MSA 處理；輸出多介面 ipTM 分數。對同源寡聚體 (homo-oligomer) 表現極佳；對小介面異源複合物 (hetero) 仍有不少假陽性。已成為標準約 2 年直到 AF3 取代。常用組合：AF-Multimer + 交聯質譜 (XL-MS) 驗證。</p>
+<p data-lang="en">AF2 originally only supported single chains. Evans et al. 2022 retrained AF2 for multi-chain inputs using chain-break tokens and multi-chain MSAs; outputs include per-interface ipTM scores. Excellent for homo-oligomers; still false-positive-prone for small hetero interfaces. Was the standard for ~2 years until AF3. Often combined with crosslinking proteomics for validation.</p></div>
+
+<div class="case-study"><h4 data-zh="③ ESMFold Metagenomic Atlas (617M)" data-en="③ ESMFold Metagenomic Atlas (617M)">③ ESMFold Metagenomic Atlas</h4>
+<div class="case-meta"><span>Meta 2022</span><span>MGnify 序列</span><span>esmatlas.com</span></div>
+<p data-lang="zh">Meta 用 GPU cluster 兩週內把 MGnify 中 6.17 億條 metagenomic 序列摺好——大多數沒同源、無法做 MSA，是 AF2 無法處理的範圍。產生的結構庫被環境微生物學、生物地球化學、新型酶探索（CO₂ 固定、塑膠分解酶）廣泛使用。展示了 PLM-based folding 在「<strong>未知生物多樣性</strong>」上的關鍵價值。</p>
+<p data-lang="en">Meta used GPU clusters to fold 617M metagenomic sequences from MGnify in two weeks — most are orphans without MSA, beyond AF2's reach. The resulting database powers environmental microbiology, biogeochemistry, novel enzyme discovery (CO₂ fixation, plastic degradation). Showcases PLM-based folding's value for <strong>unknown biodiversity</strong>.</p></div>
+
+<div class="case-study"><h4 data-zh="④ AlphaFold 3 在藥物探索" data-en="④ AlphaFold 3 in drug discovery">④ AF3 在藥物探索 (2024–)</h4>
+<div class="case-meta"><span>AlphaFold Server</span><span>Isomorphic deals 2024</span></div>
+<p data-lang="zh">AF3 釋出 (2024/5) 後，藥廠立即測試其在 protein-ligand binding pose 預測上的能力。Isomorphic 公開報告：對歷史已知配體 - 靶點對，AF3 成功預測 pose 約 76 % (PoseBusters 設定)；對 fragment-sized ligand 較難。已被用在 (a) 對 cryptic pocket 進行 in silico ligand 設計；(b) covalent inhibitor 與蛋白共價結合預測；(c) PROTAC E3-target 複合物建模。許多藥廠把 AF3 + Boltz-1 並用作 cross-validation。</p>
+<p data-lang="en">After AF3's release (May 2024), pharma rapidly tested its protein-ligand pose prediction. Isomorphic's report: AF3 succeeds on ~76% of historical pairs (PoseBusters); fragment-sized ligands harder. Applications: (a) cryptic pocket ligand design; (b) covalent inhibitor binding; (c) PROTAC E3-target complex modeling. Many pharma run AF3 + Boltz-1 in parallel as cross-validation.</p></div>
+</section>
+
+<!-- ============ Section 16: Code ============ -->
+<section class="section" id="sec-code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼 (4 tabs)</div><h2 data-zh="實作範例" data-en="Code Examples">實作範例</h2>
+
+<div class="code-tabs"><div class="code-tab-btns">
+<button class="code-tab-btn active" onclick="switchTab(this,'h1')">ESMFold (HF)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'h2')">ESM-2 embedding</button>
+<button class="code-tab-btn" onclick="switchTab(this,'h3')">AlphaFold 3 (API)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'h4')">ColabFold one-liner</button>
+</div>
+<div class="code-tab-content active" id="h1"><pre><span class="comment"># Tab 1: ESMFold via HuggingFace — 一個函式就摺好</span>
+<span class="kw">from</span> transformers <span class="kw">import</span> EsmForProteinFolding, AutoTokenizer
 <span class="kw">import</span> torch
 
 model = EsmForProteinFolding.<span class="func">from_pretrained</span>(<span class="str">"facebook/esmfold_v1"</span>)
 tok = AutoTokenizer.<span class="func">from_pretrained</span>(<span class="str">"facebook/esmfold_v1"</span>)
-model = model.<span class="func">cuda</span>().<span class="func">eval</span>()
+model = model.<span class="func">cuda</span>().<span class="func">eval</span>()                            <span class="comment"># ~5 GB VRAM</span>
 
-seq = <span class="str">"MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAP..."</span>
+seq = <span class="str">"MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEK"</span>
 inp = tok([seq], return_tensors=<span class="str">"pt"</span>, add_special_tokens=<span class="kw">False</span>).<span class="func">to</span>(<span class="str">"cuda"</span>)
-<span class="kw">with</span> torch.<span class="func">no_grad</span>():
-    out = model(**inp)
-pdb = model.<span class="func">output_to_pdb</span>(out)[<span class="num">0</span>]
-<span class="kw">with</span> <span class="func">open</span>(<span class="str">"pred.pdb"</span>, <span class="str">"w"</span>) <span class="kw">as</span> f: f.<span class="func">write</span>(pdb)</pre></div>
-<div class="code-tab-content" id="h2"><pre><span class="kw">from</span> transformers <span class="kw">import</span> AutoTokenizer, AutoModel
-tok = AutoTokenizer.<span class="func">from_pretrained</span>(<span class="str">"facebook/esm2_t33_650M_UR50D"</span>)
-m   = AutoModel.<span class="func">from_pretrained</span>(<span class="str">"facebook/esm2_t33_650M_UR50D"</span>)
 
-inputs = tok([seq], return_tensors=<span class="str">"pt"</span>, padding=<span class="kw">True</span>)
-embed = m(**inputs).last_hidden_state    <span class="comment"># (1, L+2, 1280)</span>
-<span class="comment"># 取 mean pool → 蛋白質級別 fingerprint，可餵入下游分類器</span>
-fp = embed.<span class="func">mean</span>(<span class="num">1</span>)</pre></div>
-<div class="code-tab-content" id="h3"><pre><span class="comment"># AlphaFold 3 目前透過 AlphaFold Server (web) 提供推論服務</span>
-<span class="comment"># 或使用 2024 年釋出的開源權重（學術用途）</span>
-<span class="comment"># 1. https://alphafoldserver.com 上傳序列/SMILES → 拿 PDB/CIF</span>
-<span class="comment"># 2. 開源實作 alphafold3 (GitHub: deepmind/alphafold3)</span>
+<span class="kw">with</span> torch.<span class="func">no_grad</span>():
+    out = model(**inp)                                <span class="comment"># ~10 s on A100</span>
+
+pdb = model.<span class="func">output_to_pdb</span>(out)[<span class="num">0</span>]
+plddt = out.plddt[<span class="num">0</span>].<span class="func">cpu</span>().<span class="func">numpy</span>().<span class="func">mean</span>()
+<span class="func">print</span>(<span class="str">f"mean pLDDT = {plddt:.1f}"</span>)
+<span class="kw">with</span> <span class="func">open</span>(<span class="str">"pred.pdb"</span>, <span class="str">"w"</span>) <span class="kw">as</span> f: f.<span class="func">write</span>(pdb)
+<span class="comment"># 視覺化：PyMol → spectrum b, blue_white_red, minimum=50, maximum=90</span></pre></div>
+
+<div class="code-tab-content" id="h2"><pre><span class="comment"># Tab 2: ESM-2 embedding — 取出蛋白質 fingerprint</span>
+<span class="kw">from</span> transformers <span class="kw">import</span> AutoTokenizer, AutoModel
+<span class="kw">import</span> torch
+
+tok = AutoTokenizer.<span class="func">from_pretrained</span>(<span class="str">"facebook/esm2_t33_650M_UR50D"</span>)
+m   = AutoModel.<span class="func">from_pretrained</span>(<span class="str">"facebook/esm2_t33_650M_UR50D"</span>).<span class="func">cuda</span>().<span class="func">eval</span>()
+
+seqs = [<span class="str">"MKTAYIAKQRQISFVKSHFSRQ..."</span>, <span class="str">"MAAEELRT..."</span>]
+batch = tok(seqs, return_tensors=<span class="str">"pt"</span>, padding=<span class="kw">True</span>, truncation=<span class="kw">True</span>).<span class="func">to</span>(<span class="str">"cuda"</span>)
+
+<span class="kw">with</span> torch.<span class="func">no_grad</span>():
+    out = m(**batch, output_hidden_states=<span class="kw">True</span>)
+
+emb_per_res = out.last_hidden_state                   <span class="comment"># (B, L+2, 1280)</span>
+mask = batch.attention_mask.<span class="func">unsqueeze</span>(-<span class="num">1</span>).<span class="func">float</span>()
+<span class="comment"># 排除 padding & special tokens 取 mean</span>
+fp = (emb_per_res * mask).<span class="func">sum</span>(<span class="num">1</span>) / mask.<span class="func">sum</span>(<span class="num">1</span>)         <span class="comment"># (B, 1280) 蛋白質級 embedding</span>
+
+<span class="comment"># 下游：train sklearn LogReg 做酶分類、結合位 binary mask 等</span>
+<span class="kw">from</span> sklearn.linear_model <span class="kw">import</span> LogisticRegression
+clf = <span class="func">LogisticRegression</span>().<span class="func">fit</span>(fp.<span class="func">cpu</span>().<span class="func">numpy</span>(), y_train)</pre></div>
+
+<div class="code-tab-content" id="h3"><pre><span class="comment"># Tab 3: AlphaFold 3 — 兩種使用方式</span>
+<span class="comment"># A. AlphaFold Server (web UI, 免費學術用)</span>
+<span class="comment">#    https://alphafoldserver.com → 貼序列 / SMILES → 取得 CIF + PAE/ipTM 報告</span>
+<span class="comment">#    限制：每日 quota、不可商用、不可發送共結晶/未發表序列</span>
+
+<span class="comment"># B. 開源實作 (2024/11 釋出 weights，學術非商用)</span>
+<span class="comment">#    https://github.com/google-deepmind/alphafold3</span>
 
 <span class="kw">from</span> alphafold3.model.run <span class="kw">import</span> Pipeline
-pipe = <span class="func">Pipeline</span>(weights_dir=<span class="str">"./af3_weights"</span>)
-result = pipe.<span class="func">predict</span>(
-    proteins=[<span class="str">"MKTAY..."</span>],
-    ligands=[<span class="str">"CCO"</span>],       <span class="comment"># SMILES of ethanol</span>
-    n_recycles=<span class="num">10</span>,
+<span class="kw">from</span> alphafold3.data <span class="kw">import</span> Input
+
+inp = <span class="func">Input</span>(
+    name=<span class="str">"my_complex"</span>,
+    sequences=[
+        {<span class="str">"proteinChain"</span>: {<span class="str">"sequence"</span>: <span class="str">"MKTAY..."</span>, <span class="str">"count"</span>: <span class="num">1</span>}},
+        {<span class="str">"dnaSequence"</span>: {<span class="str">"sequence"</span>: <span class="str">"GATTACA"</span>, <span class="str">"count"</span>: <span class="num">1</span>}},
+        {<span class="str">"ligand"</span>: {<span class="str">"smiles"</span>: <span class="str">"CC(=O)Oc1ccccc1C(=O)O"</span>, <span class="str">"count"</span>: <span class="num">1</span>}},
+    ],
 )
-result.<span class="func">save_pdb</span>(<span class="str">"complex.pdb"</span>)</pre></div></div>
+pipe = <span class="func">Pipeline</span>(weights_dir=<span class="str">"./af3_weights"</span>)
+result = pipe.<span class="func">predict</span>(inp, n_recycles=<span class="num">10</span>, n_diffusion_samples=<span class="num">5</span>)
+
+<span class="func">print</span>(<span class="str">f"pTM={result.pTM:.3f} ipTM={result.ipTM:.3f}"</span>)
+result.<span class="func">save_cif</span>(<span class="str">"complex.cif"</span>)</pre></div>
+
+<div class="code-tab-content" id="h4"><pre><span class="comment"># Tab 4: ColabFold 一行指令 — 最省事的 AF2 入口</span>
+<span class="comment"># 安裝 (一次性)</span>
+pip install <span class="str">"colabfold[alphafold]"</span> @ git+https://github.com/sokrypton/ColabFold
+
+<span class="comment"># 預測：一個指令解所有事 (MSA 用 MMseqs2 雲端，model = AF2 / AF2-Multimer)</span>
+colabfold_batch \
+    input.fasta out_dir/ \
+    --num-recycle <span class="num">3</span> \
+    --num-models <span class="num">5</span> \
+    --amber \                  <span class="comment"># Amber relax 修側鏈衝突</span>
+    --templates                <span class="comment"># 啟用 PDB templates</span>
+
+<span class="comment"># 輸出：out_dir/job/job_unrelaxed_rank_001_alphafold2_ptm_model_X.pdb</span>
+<span class="comment">#       含 pLDDT (b-factor)、PAE matrix .json、ranking 全套</span>
+
+<span class="comment"># Python 互動式用 (Jupyter)：</span>
+<span class="kw">from</span> colabfold.batch <span class="kw">import</span> run
+<span class="func">run</span>(queries=[(<span class="str">"my_protein"</span>, <span class="str">"MKTAY..."</span>, <span class="kw">None</span>)],
+    result_dir=<span class="str">"out"</span>, num_models=<span class="num">5</span>, msa_mode=<span class="str">"mmseqs2_uniref_env"</span>)
+
+<span class="comment"># 為什麼用 ColabFold？</span>
+<span class="comment">#   - MMseqs2 雲端 MSA：5 分鐘 (vs JackHMMER 數小時)</span>
+<span class="comment">#   - 開盒即用、無需 100 GB 序列資料庫</span>
+<span class="comment">#   - Jupyter / CLI 都支援；Mirdita et al. Nat Methods 2022</span></pre></div>
+</div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="2"><p data-lang="zh">AlphaFold 3 相較 AlphaFold 2 的最重大架構改動是？</p><p data-lang="en">AlphaFold 3's biggest architectural change vs. AF2?</p>
+
+<!-- ============ Section 17: Discussion ============ -->
+<section class="section" id="sec-discussion"><div class="section-label" data-zh="討論問題" data-en="DISCUSSION">討論問題 7</div><h2 data-zh="供進階閱讀者反思的七道題" data-en="Seven Reflection Questions">供進階反思的七道題</h2>
+
+<div class="discussion-box"><h4 data-zh="深入思考 (建議讀書會 / 課堂討論)" data-en="Deep questions (for journal clubs)">深入思考 (建議讀書會 / 課堂討論)</h4>
+<ol>
+<li data-lang="zh">AlphaFold 2 真的「<strong>解決</strong>」了蛋白質摺疊問題嗎？哪些方面確實解決，哪些還沒？(IDR、構象集合、新摺疊、變構等)</li>
+<li data-lang="en">Has AF2 really "<strong>solved</strong>" the folding problem? Which aspects yes, which not? (IDRs, ensembles, novel folds, allostery…)</li>
+
+<li data-lang="zh">為什麼 ESMFold 不用 MSA 仍能折好結構？這暗示 large LM 在序列分布裡已隱含學會了「演化共變」嗎？這對「scale is all you need」論爭是支持還是反證？</li>
+<li data-lang="en">Why can ESMFold fold without MSA? Does this mean large LMs implicitly learn coevolution from sequence distribution? Does it support or refute "scale is all you need"?</li>
+
+<li data-lang="zh">AF2 預測 single conformation 是好是壞？對 allosteric / 多態蛋白 (如 G-protein、kinase active/inactive 狀態) 如何擴充？</li>
+<li data-lang="en">Single-conformation prediction — feature or bug? How to extend to allosteric / multi-state proteins (G-protein, kinase active/inactive)?</li>
+
+<li data-lang="zh">PLM vs 結構預測二選一：什麼時候用 ESM embedding 做下游任務比直接看 AF 結構更好？</li>
+<li data-lang="en">PLM vs structure prediction: when is using ESM embedding for downstream tasks preferable to looking at AF structures?</li>
+
+<li data-lang="zh">DL 預測是否會「取代」實驗結構生物學 (cryo-EM, X-ray)？哪些情境仍需實驗?</li>
+<li data-lang="en">Will DL prediction "replace" experimental structural biology (cryo-EM, X-ray)? Which scenarios still need experiments?</li>
+
+<li data-lang="zh">設計「自然界不存在」的新摺疊 (de novo folds) 是否會帶來生物安全 / 倫理風險？要怎麼 governance？(BioRxiv / WHO 已開始討論)</li>
+<li data-lang="en">Designing folds that don't exist in nature — biosafety/ethics risks? How to govern? (bioRxiv / WHO have started conversations.)</li>
+
+<li data-lang="zh">蛋白-蛋白、蛋白-核酸、蛋白-小分子三類 multimer 中，哪一類目前 DL 最弱？瓶頸是訓練資料還是模型架構？</li>
+<li data-lang="en">Among protein-protein, protein-nucleic-acid, protein-ligand multimers, which is the DL weakest? Is the bottleneck data or architecture?</li>
+</ol></div>
+</section>
+
+<!-- ============ Section 18: FAQ ============ -->
+<section class="section" id="sec-faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">常見問題 FAQ 12</div><h2 data-zh="常見問題 FAQ" data-en="Frequently Asked Questions">常見問題</h2>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q1. MSA 為什麼對 AlphaFold 2 這麼重要？" data-en="Q1. Why is MSA so important to AlphaFold 2?">Q1. MSA 為什麼對 AlphaFold 2 這麼重要？</span></button><div class="faq-a"><div data-lang="zh">同源序列在演化上共享結構，當兩個位置「共變異」(一個變另一個跟著變) 時，幾乎可確定它們在 3D 中接觸。MSA 就是這種共演化訊號的最直接編碼。AF2 的 Evoformer 設計專為提取 MSA 共變特徵——MSA 越深、共變訊號越強、預測越準。對於 <10 條同源的 orphan 蛋白，AF2 表現會顯著退化。</div><div data-lang="en">Homologous sequences share structure through evolution; when two columns co-vary (one mutates and the other tracks), they almost certainly contact in 3D. MSA is the most direct encoding of this coevolution signal. Evoformer is purpose-built to extract MSA co-variation — deeper MSA → stronger signal → better prediction. For orphans (<10 homologs), AF2 degrades significantly.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q2. AlphaFold 2 vs 3 怎麼選？" data-en="Q2. AlphaFold 2 vs 3 — which to use?">Q2. AlphaFold 2 vs 3 怎麼選？</span></button><div class="faq-a"><div data-lang="zh">純單體蛋白且要最高精度→AF2 / OpenFold (運算便宜、開源完整、社群成熟)。蛋白-蛋白 / 蛋白-DNA/RNA / 蛋白-配體複合物→AF3 / Chai-1 / Boltz-1。商用→避開 AF3 weights (學術非商用)，改用 Chai-1 (Apache 2.0)、Boltz-1 (MIT) 或自訓 OpenFold/AF2。</div><div data-lang="en">Pure monomer, max accuracy → AF2 / OpenFold (cheap compute, fully open, mature community). Protein-protein/DNA/RNA/ligand complex → AF3 / Chai-1 / Boltz-1. Commercial use → avoid AF3 weights (academic-only); use Chai-1 (Apache 2.0), Boltz-1 (MIT), or retrain OpenFold/AF2.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q3. pLDDT 怎麼解讀？" data-en="Q3. How do I read pLDDT?">Q3. pLDDT 怎麼解讀？</span></button><div class="faq-a"><div data-lang="zh">逐殘基的 0–100 信心，越高越好：<strong>>90</strong> 高信心 (原子級可信)、<strong>70–90</strong> 中等 (主鏈可信、側鏈謹慎)、<strong>50–70</strong> 低 (僅 fold 拓樸可信)、<strong><50</strong> 不可信 (常為 IDR)。下游分析應該先把 <70 的區段 mask 掉再做。視覺化用 PyMol <code>spectrum b, blue_white_red, 50, 90</code>。</div><div data-lang="en">Per-residue 0–100 confidence: <strong>>90</strong> high (atomic-level), <strong>70–90</strong> medium (backbone OK, sidechain caution), <strong>50–70</strong> low (only topology trustworthy), <strong><50</strong> untrustworthy (often IDR). Mask &lt;70 regions before downstream analysis. Visualize with PyMol <code>spectrum b, blue_white_red, 50, 90</code>.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q4. PAE 是什麼？什麼時候要看？" data-en="Q4. What is PAE and when should I look at it?">Q4. PAE 是什麼？什麼時候要看？</span></button><div class="faq-a"><div data-lang="zh">PAE (Predicted Aligned Error) 是 L×L 矩陣 (Å)：對齊到 i 後 j 的預期座標誤差。<strong>multi-domain 蛋白</strong>或 multimer 時必看——domain 內 PAE 低、跨 domain PAE 高代表 domain 排列不確定。AF3 在 AlphaFold Server 報告會自動畫 PAE heatmap，可直接看哪些 domain 之間「相對排列可信」。</div><div data-lang="en">PAE (Predicted Aligned Error): L×L matrix (Å) of predicted positional error of j when aligned at i. Essential for <strong>multi-domain</strong> or multimer cases — low intra-domain PAE but high inter-domain PAE means domain arrangement is uncertain. AF3's server report includes a PAE heatmap; check which domain-domain relative positions are trustworthy.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q5. 怎麼把 AF prediction 用在我的研究？" data-en="Q5. How do I use AF predictions in my research?">Q5. 怎麼把 AF predictions 用在我的研究？</span></button><div class="faq-a"><div data-lang="zh">標準流程：(1) AlphaFold DB (alphafold.ebi.ac.uk) 搜尋你的 UniProt ID；(2) 看 pLDDT/PAE 染色；(3) PyMol/ChimeraX 視覺；(4) 對應你的實驗 (突變、結合、酶活)；(5) 若多 domain，可用 Foldseek 做結構相似性搜尋。對 multimer/complex 用 AlphaFold Server (web) 或 AF3 / Chai-1 (local)。</div><div data-lang="en">Standard flow: (1) AlphaFold DB (alphafold.ebi.ac.uk) by UniProt ID; (2) color by pLDDT/PAE; (3) inspect in PyMol/ChimeraX; (4) map to your experiment (mutation, binding, enzymatic); (5) for multi-domain, run Foldseek for structural-similarity search. For multimers/complexes use AlphaFold Server (web) or AF3/Chai-1 locally.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q6. ESMFold 速度多快？適合什麼場景？" data-en="Q6. How fast is ESMFold and when does it shine?">Q6. ESMFold 速度多快？適合什麼場景？</span></button><div class="faq-a"><div data-lang="zh">單條 ~300 殘基蛋白在 A100 上約 10 秒 (AF2 約 30 分鐘+MSA 搜尋更久)。最適合：(a) 大規模 metagenomic / library screen (萬條起跳)；(b) orphan 蛋白無同源；(c) 快速原型測試。精度比 AF2 略低 (~5 GDT-TS)，所以對 hit 還是建議用 AF2 再驗。</div><div data-lang="en">~10 s per ~300-residue protein on A100 (AF2: ~30 min + much longer MSA search). Best for: (a) large-scale metagenomic/library screens (tens of thousands); (b) orphans without homologs; (c) rapid prototyping. ~5 GDT-TS below AF2 — refine hits with AF2 afterwards.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q7. AlphaFold Server (AF3 web UI) 有什麼限制？" data-en="Q7. What are the limits of AlphaFold Server (AF3 web UI)?">Q7. AlphaFold Server 限制？</span></button><div class="faq-a"><div data-lang="zh">免費學術用，每日有任務數 quota；不可用於商業；不可上傳未發表/合作夥伴未授權序列；某些化學 token 不支援；最大複合物大小限制 (~5000 token)。Isomorphic 商業合作需另外授權。</div><div data-lang="en">Free academic use with daily job quota; no commercial use; do not upload unpublished or partner-restricted sequences; some chemical tokens unsupported; complex-size cap (~5000 tokens). Commercial collaboration via Isomorphic requires separate licensing.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q8. 開源 AlphaFold 3 怎麼裝？" data-en="Q8. How to install open-source AlphaFold 3?">Q8. 開源 AlphaFold 3 怎麼裝？</span></button><div class="faq-a"><div data-lang="zh">2024/11 DeepMind 釋出 weights (學術非商用) 與代碼。流程：clone github.com/google-deepmind/alphafold3 → 申請 weights → 安裝 docker container (CUDA 12, ~80GB disk for chemical databases) → 運行 <code>python run_alphafold.py --json_path=input.json</code>。最低 A100 80GB，建議 H100。Chai-1 (chaidiscovery/chai-lab Apache 2.0) 安裝更簡單，可作為替代。</div><div data-lang="en">In Nov 2024 DeepMind released weights (academic-only) and code. Flow: clone github.com/google-deepmind/alphafold3 → request weights → install docker container (CUDA 12, ~80 GB disk for chemical databases) → run <code>python run_alphafold.py --json_path=input.json</code>. Minimum A100 80GB, H100 recommended. Chai-1 (chaidiscovery/chai-lab, Apache 2.0) installs more easily as an alternative.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q9. AF3 預測 protein-ligand pose 可以多信任？" data-en="Q9. How much to trust AF3 protein-ligand poses?">Q9. AF3 protein-ligand pose 信度？</span></button><div class="faq-a"><div data-lang="zh">在 PoseBusters 盲測上 76% 成功 (pose RMSD < 2 Å)，比 AF2+Vina docking 22% 大幅提升。但仍有 ~24 % 失敗，特別是：(a) novel chemotypes 無相似配體在訓練；(b) 高度撓性 ligand (rotatable bonds > 10)；(c) cryptic pocket。臨床/工程決策前一定要實驗驗證 (SPR, ITC, cryo-EM)。</div><div data-lang="en">76% success on PoseBusters blind test (pose RMSD < 2 Å), vs 22% for AF2+Vina. But ~24% fail — especially: (a) novel chemotypes absent from training; (b) highly flexible ligands (rotatable bonds > 10); (c) cryptic pockets. Always experimentally validate (SPR, ITC, cryo-EM) before clinical/engineering decisions.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q10. Multimer / complex 怎麼處理？" data-en="Q10. How to handle multimers / complexes?">Q10. Multimer / 複合物怎麼處理？</span></button><div class="faq-a"><div data-lang="zh">2022–2024 用 AF-Multimer (Evans 2022)；2024+ 改 AF3 / Chai-1 / Boltz-1，精度顯著提升尤其 antibody-antigen。<strong>千萬不要</strong>把多個 AF2 單體手拼成 complex (介面完全沒被建模)。看 ipTM > 0.6 才信 multimer 預測；> 0.8 高品質。對大型複合物 (>1500 殘基/總計) 可能要分 sub-complex 跑。</div><div data-lang="en">2022–2024 use AF-Multimer (Evans 2022); 2024+ use AF3/Chai-1/Boltz-1 — significantly better, especially antibody-antigen. <strong>Never</strong> manually combine AF2 monomers (interfaces unmodeled). Trust multimer only if ipTM > 0.6; > 0.8 = high quality. For huge complexes (>1500 total residues) split into sub-complexes.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q11. 用 AI 設計的蛋白真的能合成出來嗎？" data-en="Q11. Can AI-designed proteins actually be synthesized?">Q11. AI 設計的蛋白真的可合成？</span></button><div class="faq-a"><div data-lang="zh">可以，且越來越成功。流程：(1) RFdiffusion 設計骨架 → (2) ProteinMPNN 反向設計序列 → (3) AF2 驗證 (pLDDT > 80 + 與目標骨架 RMSD < 2Å 才採用) → (4) 基因合成 (~$0.1/bp，Twist/IDT) → (5) 大腸桿菌表達 / 純化 → (6) CD spectrum + SEC 驗證摺好 → (7) 功能 assay。Baker lab 報告：filter 通過率 ~5–30%，最後表達 / 摺好成功率 30–70%。已有疫苗、binder 進入臨床。</div><div data-lang="en">Yes, and increasingly successful. Pipeline: (1) RFdiffusion → backbone; (2) ProteinMPNN → sequence; (3) AF2 validation (accept only pLDDT > 80 and RMSD < 2 Å to target); (4) gene synthesis (~$0.1/bp, Twist/IDT); (5) E. coli expression / purification; (6) CD spectrum + SEC to verify fold; (7) functional assay. Baker reports: ~5–30% pass filters, 30–70% express and fold. Vaccines and binders are already in clinical trials.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q12. 我學蛋白質結構預測，路線怎麼走？" data-en="Q12. Learning roadmap for protein structure prediction?">Q12. 學習路線怎麼走？</span></button><div class="faq-a"><div data-lang="zh">建議：(1) 先讀 Jumper 2021 Nature AF2 主文 + supp；(2) 看 ColabFold Jupyter notebook 跑一條自己蛋白；(3) 讀 AlphaFold Distillation note (Outerbounds / Alex Ouyang blog) 理解 IPA；(4) 讀 ESM-2 / ESMFold Lin 2023 Science；(5) RFdiffusion + ProteinMPNN 跟做 Baker lab 教學 Colab；(6) 進階：讀 AF3 Abramson 2024 Nature + supp。配套課程：MIT 6.8721 "Machine Learning for Proteins"、Stanford CS279。</div><div data-lang="en">Suggested: (1) Read Jumper 2021 Nature AF2 paper + supplement; (2) run a ColabFold notebook on your own protein; (3) read an "AlphaFold distillation" blog for IPA intuition; (4) read ESM-2/ESMFold Lin 2023 Science; (5) follow Baker lab's RFdiffusion + ProteinMPNN Colabs; (6) advanced: AF3 Abramson 2024 Nature + supp. Recommended courses: MIT 6.8721 "Machine Learning for Proteins", Stanford CS279.</div></div></div>
+</section>
+
+<!-- ============ Section 19: Further reading ============ -->
+<section class="section" id="sec-further"><div class="section-label" data-zh="延伸閱讀" data-en="FURTHER READING">延伸閱讀</div><h2 data-zh="深入文獻" data-en="Going Deeper">深入文獻</h2>
+
+<ul class="ref-list">
+<li><strong>Jumper et al. 2021.</strong> Highly accurate protein structure prediction with AlphaFold. <em>Nature</em> 596, 583–589. <a href="https://doi.org/10.1038/s41586-021-03819-2">DOI:10.1038/s41586-021-03819-2</a> — AF2 主論文。</li>
+<li><strong>Abramson et al. 2024.</strong> Accurate structure prediction of biomolecular interactions with AlphaFold 3. <em>Nature</em> 630, 493–500. <a href="https://doi.org/10.1038/s41586-024-07487-w">DOI:10.1038/s41586-024-07487-w</a> — AF3 主論文。</li>
+<li><strong>Baek et al. 2021.</strong> Accurate prediction of protein structures and interactions using a three-track neural network. <em>Science</em> 373, 871–876. <a href="https://doi.org/10.1126/science.abj8754">DOI:10.1126/science.abj8754</a> — RoseTTAFold。</li>
+<li><strong>Lin et al. 2023.</strong> Evolutionary-scale prediction of atomic-level protein structure. <em>Science</em> 379, 1123–1130. <a href="https://doi.org/10.1126/science.ade2574">DOI:10.1126/science.ade2574</a> — ESM-2 / ESMFold。</li>
+<li><strong>Rives et al. 2021.</strong> Biological structure and function emerge from scaling unsupervised learning. <em>PNAS</em> 118, e2016239118. <a href="https://doi.org/10.1073/pnas.2016239118">DOI:10.1073/pnas.2016239118</a> — ESM-1b。</li>
+<li><strong>Hayes et al. 2025.</strong> Simulating 500 million years of evolution with a language model. <em>Science</em> 387, 850–858. <a href="https://doi.org/10.1126/science.ads0018">DOI:10.1126/science.ads0018</a> — ESM3。</li>
+<li><strong>Watson et al. 2023.</strong> De novo design of protein structure and function with RFdiffusion. <em>Nature</em> 620, 1089–1100. <a href="https://doi.org/10.1038/s41586-023-06415-8">DOI:10.1038/s41586-023-06415-8</a> — RFdiffusion。</li>
+<li><strong>Dauparas et al. 2022.</strong> Robust deep learning-based protein sequence design using ProteinMPNN. <em>Science</em> 378, 49–56. <a href="https://doi.org/10.1126/science.add2187">DOI:10.1126/science.add2187</a> — ProteinMPNN。</li>
+<li><strong>Ingraham et al. 2023.</strong> Illuminating protein space with a programmable generative model. <em>Nature</em> 623, 1070–1078. <a href="https://doi.org/10.1038/s41586-023-06728-8">DOI:10.1038/s41586-023-06728-8</a> — Chroma。</li>
+<li><strong>Varadi et al. 2024.</strong> AlphaFold Protein Structure Database in 2024. <em>NAR</em> 52, D368-D375. <a href="https://doi.org/10.1093/nar/gkad1011">DOI:10.1093/nar/gkad1011</a> — AlphaFold DB 200M。</li>
+<li><strong>Mirdita et al. 2022.</strong> ColabFold: making protein folding accessible to all. <em>Nat Methods</em> 19, 679–682. <a href="https://doi.org/10.1038/s41592-022-01488-1">DOI:10.1038/s41592-022-01488-1</a></li>
+<li><strong>Ahdritz et al. 2024.</strong> OpenFold: retraining AlphaFold 2 yields new insights into its learning mechanisms and capacity for generalization. <em>Nat Methods</em> 21, 1514–1524. <a href="https://doi.org/10.1038/s41592-024-02272-z">DOI:10.1038/s41592-024-02272-z</a></li>
+<li><strong>Anfinsen C.B. 1973.</strong> Principles that govern the folding of protein chains. <em>Science</em> 181, 223–230. <a href="https://doi.org/10.1126/science.181.4096.223">DOI:10.1126/science.181.4096.223</a> — Anfinsen 教條經典。</li>
+<li><strong>Mariani et al. 2013.</strong> lDDT: a local superposition-free score for comparing protein structures and models using distance difference tests. <em>Bioinformatics</em> 29, 2722. <a href="https://doi.org/10.1093/bioinformatics/btt473">DOI:10.1093/bioinformatics/btt473</a></li>
+<li><strong>Wayment-Steele et al. 2024.</strong> Predicting multiple conformations via sequence clustering and AlphaFold2. <em>Nature</em> 625, 832–839. <a href="https://doi.org/10.1038/s41586-023-06832-9">DOI:10.1038/s41586-023-06832-9</a> — AF-Cluster ensembles。</li>
+<li><strong>Steinegger & Söding 2017.</strong> MMseqs2 enables sensitive protein sequence searching for the analysis of massive data sets. <em>Nat Biotechnol</em> 35, 1026. <a href="https://doi.org/10.1038/nbt.3988">DOI:10.1038/nbt.3988</a></li>
+<li>📖 <a href="references/index.html">本教程整合的所有 DOI 與書目都在 references/index.html</a>。</li>
+</ul>
+</section>
+
+
+<!-- ============ Section 20: Quiz ============ -->
+<section class="quiz-section" id="sec-quiz"><h3>📝 <span data-zh="自我檢測 (8 題)" data-en="Self-Check (8 questions)">自我檢測 (8 題)</span></h3>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q1. AlphaFold 3 相較 AlphaFold 2 的最重大架構改動是？</p><p data-lang="en">Q1. AlphaFold 3's biggest architectural change vs. AF2?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 移除 Transformer</span><span data-lang="en">A. Removed Transformer</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 改用 RNN</span><span data-lang="en">B. Switched to RNN</span></div>
@@ -110,13 +797,61 @@ result.<span class="func">save_pdb</span>(<span class="str">"complex.pdb"</span>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 移除所有 attention</span><span data-lang="en">D. Removed all attention</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="0"><p data-lang="zh">ESMFold 相較 AlphaFold 2 的關鍵差異是？</p><p data-lang="en">Key difference of ESMFold vs. AlphaFold 2?</p>
+<div class="quiz-q" data-answer="0"><p data-lang="zh">Q2. ESMFold 相較 AlphaFold 2 的關鍵差異是？</p><p data-lang="en">Q2. Key difference of ESMFold vs. AlphaFold 2?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 不需要 MSA，速度快 ~60×</span><span data-lang="en">A. No MSA required; ~60× faster</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 準確度永遠更高</span><span data-lang="en">B. Always more accurate</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 用 CNN 取代 Transformer</span><span data-lang="en">C. Replaces Transformer with CNN</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 只能預測單一胺基酸</span><span data-lang="en">D. Predicts only single residues</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">Q3. 殘基 pLDDT = 45，這個位置應該怎麼解讀？</p><p data-lang="en">Q3. A residue has pLDDT = 45. How should you read it?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 高信心可用於 docking</span><span data-lang="en">A. High confidence — usable for docking</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 低信心，通常代表 IDR 或模型猜測；應 mask 掉</span><span data-lang="en">B. Low confidence — often IDR or model guess; should mask</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 表示蛋白變性</span><span data-lang="en">C. Indicates protein denaturation</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 預測誤差以 Å 計</span><span data-lang="en">D. Error in Å</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q4. AlphaFold 2 Evoformer 中 triangle attention 的核心目的是？</p><p data-lang="en">Q4. Core purpose of triangle attention in AF2's Evoformer?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 減少參數量</span><span data-lang="en">A. Reduce parameter count</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 加速 GPU 計算</span><span data-lang="en">B. Speed up GPU compute</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 對 pair repr 強制三角不等式幾何約束</span><span data-lang="en">C. Enforce triangle-inequality geometric constraint on pair repr</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 增加 dropout 隨機性</span><span data-lang="en">D. Add dropout randomness</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">Q5. ProteinMPNN 解決什麼問題？</p><p data-lang="en">Q5. What problem does ProteinMPNN solve?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 反向設計：給骨架座標 → 生成最可能折好的序列</span><span data-lang="en">A. Inverse design: given backbone coords → generate sequence likely to fold to it</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 正向預測：序列 → 結構</span><span data-lang="en">B. Forward prediction: sequence → structure</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 預測 RNA 結構</span><span data-lang="en">C. Predict RNA structure</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 訓練 LLM</span><span data-lang="en">D. Train LLMs</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">Q6. 為什麼 IPA (Invariant Point Attention) 設計成 SE(3)-equivariant？</p><p data-lang="en">Q6. Why is IPA (Invariant Point Attention) designed to be SE(3)-equivariant?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 為了減少訓練 epoch</span><span data-lang="en">A. To reduce training epochs</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 因為要對接 ESM</span><span data-lang="en">B. Because it must interface with ESM</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 可以在 CPU 上跑</span><span data-lang="en">C. So it can run on CPU</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 蛋白質結構在 3D 中旋轉/平移後物理上等價，模型應對此不變</span><span data-lang="en">D. Protein structures are physically equivalent under 3D rotation/translation; the model should respect this</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">Q7. AlphaFold 3 加進來的「ipTM」分數最常用於評估什麼？</p><p data-lang="en">Q7. AlphaFold's "ipTM" score is most commonly used to evaluate what?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 單一殘基局部品質</span><span data-lang="en">A. Single-residue local quality</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. multimer / 複合物的介面品質</span><span data-lang="en">B. Multimer / complex interface quality</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 訓練時 GPU 利用率</span><span data-lang="en">C. GPU utilization during training</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 配體溶解度</span><span data-lang="en">D. Ligand solubility</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q8. ESM3 與 ESM-2 最大的差別是？</p><p data-lang="en">Q8. Biggest difference of ESM3 vs ESM-2?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 改用 GAN</span><span data-lang="en">A. Switched to GAN</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 移除 attention</span><span data-lang="en">B. Removed attention</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 多模態 (sequence + structure VQ + function) 統一 token，可條件生成新蛋白</span><span data-lang="en">C. Multimodal (sequence + structure VQ + function) unified tokens; can conditionally generate proteins</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 只在 DNA 訓練</span><span data-lang="en">D. Trained only on DNA</span></div>
+</div><div class="quiz-feedback" id="fb8"></div></div>
 </section>
 
 <nav class="page-nav"><a href="genomic-sequences.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.11 基因組序列" data-en="Ch.11 Genomic Sequences">Ch.11 基因組序列</span></a><a href="single-cell-dl.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.13 單細胞 DL" data-en="Ch.13 Single-cell DL">Ch.13 單細胞 DL</span></a></nav>
@@ -124,18 +859,190 @@ result.<span class="func">save_pdb</span>(<span class="str">"complex.pdb"</span>
 <footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
 <script>
+// ===== progress bar =====
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+
+// ===== code tab switch =====
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// MSA depth chart
+// ===== FAQ accordion =====
+document.querySelectorAll(".faq-q").forEach(btn=>btn.addEventListener("click",()=>{btn.classList.toggle("open");btn.nextElementSibling.classList.toggle("open");}));
+
+// ===== Interactive 1: MSA depth chart =====
 const xs=Array.from({length:50},(_,i)=>i*0.08);
 const af2Curve=xs.map(x=>40+55*(1-Math.exp(-(x-0.3)/0.8)));
 const af1Curve=xs.map(x=>30+30*(1-Math.exp(-(x-0.3)/0.6)));
 const esmCurve=xs.map(()=>78);
-const msaChart=new Chart(document.getElementById('msaChart'),{type:'line',data:{labels:xs.map(x=>x.toFixed(1)),datasets:[{label:'AlphaFold 2',data:af2Curve,borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.3,fill:false,pointRadius:0},{label:'AlphaFold 1',data:af1Curve,borderColor:'#d4a03c',tension:0.3,fill:false,pointRadius:0},{label:'ESMFold (no MSA)',data:esmCurve,borderColor:'#c0392b',borderDash:[6,4],tension:0,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'log₁₀(MSA depth)'}},y:{min:20,max:100,title:{display:true,text:'GDT-TS'}}}}});
+const msaChart=new Chart(document.getElementById('msaChart'),{type:'line',data:{labels:xs.map(x=>x.toFixed(1)),datasets:[{label:'AlphaFold 2',data:af2Curve,borderColor:'#1A237E',backgroundColor:'rgba(26,35,126,0.1)',tension:0.3,fill:false,pointRadius:0},{label:'AlphaFold 1',data:af1Curve,borderColor:'#d4a03c',tension:0.3,fill:false,pointRadius:0},{label:'ESMFold (no MSA)',data:esmCurve,borderColor:'#c0392b',borderDash:[6,4],tension:0,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'log₁₀(MSA depth)'}},y:{min:20,max:100,title:{display:true,text:'GDT-TS'}}}}});
 function upMSA(){const m=+document.getElementById('sliderM').value;document.getElementById('valM').textContent=m.toFixed(1);const idx=Math.min(Math.round(m/0.08),xs.length-1);const af2=af2Curve[idx],af1=af1Curve[idx];const L=I18n.get();document.getElementById('msaDesc').innerHTML=(L==='zh'?'MSA 約 10^'+m.toFixed(1)+' 序列：AF2='+af2.toFixed(1)+', AF1='+af1.toFixed(1)+', ESMFold=78':'MSA ~10^'+m.toFixed(1)+': AF2='+af2.toFixed(1)+', AF1='+af1.toFixed(1)+', ESMFold=78')+' · '+(m<1?(L==='zh'?'⚠️ MSA 不足，AF2 表現大降':'⚠️ Shallow MSA hurts AF2'):'');}
 document.getElementById('sliderM').addEventListener('input',upMSA);document.addEventListener('langchange',upMSA);upMSA();
 
-window._QF={zh:{q1_y:'正確！AF3 把 structure module 換成 diffusion，這是最大改動。',q1_n:'答案是 C。AF3 用 diffusion-based atom coordinate decoder。',q2_y:'正確！ESMFold 直接用 PLM embedding，不需做 MSA 搜尋。',q2_n:'答案是 A。免去 MSA 是 ESMFold 的速度關鍵。'},en:{q1_y:'Correct — replacing the structure module with diffusion is AF3’s biggest change.',q1_n:'Answer: C. AF3 uses a diffusion-based atom coordinate decoder.',q2_y:'Correct — ESMFold uses PLM embeddings directly, no MSA search.',q2_n:'Answer: A. Skipping MSA is what makes ESMFold fast.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+// ===== Interactive 2: pLDDT bar visualization =====
+function plddtColor(v){if(v>90)return'#1d4ed8';if(v>70)return'#0891b2';if(v>50)return'#eab308';return'#dc2626';}
+function upPLDDT(){
+  const r=+document.getElementById('sliderR').value;
+  const n=+document.getElementById('sliderN').value;
+  document.getElementById('valR').textContent=r.toFixed(2);
+  document.getElementById('valN').textContent=n;
+  const L=80;
+  const bar=document.getElementById('plddtBar');bar.innerHTML='';
+  let high=0,med=0,low=0,dis=0;
+  for(let i=0;i<L;i++){
+    const wellFolded=(i/L)<r;
+    let base=wellFolded?92:42;
+    const v=Math.max(0,Math.min(100,base+(Math.random()-0.5)*2*n));
+    const seg=document.createElement('div');
+    seg.style.flex='1';
+    seg.style.height=Math.max(8,v*0.45)+'px';
+    seg.style.background=plddtColor(v);
+    seg.title='res '+(i+1)+' pLDDT='+v.toFixed(1);
+    bar.appendChild(seg);
+    if(v>90)high++;else if(v>70)med++;else if(v>50)low++;else dis++;
+  }
+  const Lg=I18n.get();
+  const stats=document.getElementById('plddtStats');stats.innerHTML='';
+  function st(k,v,cls){const s=document.createElement('div');s.className='sim-stat '+(cls||'');s.innerHTML='<strong>'+k+'</strong> '+v;stats.appendChild(s);}
+  if(Lg==='zh'){
+    st('>90 高信心',high+' ('+(high/L*100).toFixed(0)+'%)','pass');
+    st('70-90 中等',med+' ('+(med/L*100).toFixed(0)+'%)','');
+    st('50-70 低',low+' ('+(low/L*100).toFixed(0)+'%)','');
+    st('<50 不可信',dis+' ('+(dis/L*100).toFixed(0)+'%)',dis>10?'fail':'');
+  }else{
+    st('>90 high',high+' ('+(high/L*100).toFixed(0)+'%)','pass');
+    st('70-90 med',med+' ('+(med/L*100).toFixed(0)+'%)','');
+    st('50-70 low',low+' ('+(low/L*100).toFixed(0)+'%)','');
+    st('<50 untrusted',dis+' ('+(dis/L*100).toFixed(0)+'%)',dis>10?'fail':'');
+  }
+}
+document.getElementById('sliderR').addEventListener('input',upPLDDT);
+document.getElementById('sliderN').addEventListener('input',upPLDDT);
+document.addEventListener('langchange',upPLDDT);
+upPLDDT();
+
+// ===== Interactive 3: contact map =====
+let topo='helix';
+function buildCMap(topo,L){
+  const m=Array.from({length:L},()=>new Float32Array(L));
+  for(let i=0;i<L;i++)for(let j=0;j<L;j++){
+    const d=Math.abs(i-j);
+    let v=0;
+    // local contacts (helix/strand-like)
+    if(d<=4)v=Math.max(v,1-d/5);
+    if(topo==='helix'){
+      if(d>=3&&d<=4)v=Math.max(v,0.85); // i,i+3 / i+4
+    }
+    if(topo==='sheet'){
+      // antiparallel β: pair (i, L-1-i)
+      if(Math.abs((L-1-i)-j)<=1)v=Math.max(v,0.9);
+    }
+    if(topo==='mixed'){
+      if(d>=3&&d<=4)v=Math.max(v,0.7);
+      if(Math.abs((L-1-i)-j)<=1&&i<L/2)v=Math.max(v,0.85);
+      // a long-range β-strand at quarter
+      if(Math.abs(i-(j+8))<=1&&Math.abs(i-j)>6)v=Math.max(v,0.7);
+    }
+    m[i][j]=v;
+  }
+  return m;
+}
+function drawCMap(){
+  const noise=+document.getElementById('sliderNc').value;
+  document.getElementById('valNc').textContent=noise.toFixed(2);
+  const L=30;
+  const cv=document.getElementById('cmapCanvas');const ctx=cv.getContext('2d');
+  const cs=cv.width/L;
+  const m=buildCMap(topo,L);
+  let tp=0,fp=0,fn=0;
+  for(let i=0;i<L;i++)for(let j=0;j<L;j++){
+    let v=m[i][j]+(Math.random()-0.5)*2*noise;
+    v=Math.max(0,Math.min(1,v));
+    const true_contact=m[i][j]>0.5;
+    const pred_contact=v>0.5;
+    if(true_contact&&pred_contact)tp++;
+    else if(!true_contact&&pred_contact)fp++;
+    else if(true_contact&&!pred_contact)fn++;
+    const shade=255-Math.floor(v*255);
+    ctx.fillStyle='rgb('+shade+','+shade+','+(255-Math.floor(v*120))+')';
+    ctx.fillRect(j*cs,i*cs,cs,cs);
+  }
+  // diag overlay
+  ctx.strokeStyle='rgba(26,35,126,0.3)';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(cv.width,cv.height);ctx.stroke();
+  const prec=tp/Math.max(1,(tp+fp));const rec=tp/Math.max(1,(tp+fn));
+  const Lg=I18n.get();
+  const stats=document.getElementById('cmapStats');stats.innerHTML='';
+  function st(k,v,cls){const s=document.createElement('div');s.className='sim-stat '+(cls||'');s.innerHTML='<strong>'+k+'</strong> '+v;stats.appendChild(s);}
+  if(Lg==='zh'){
+    st('topology',topo,'pass');
+    st('Precision',prec.toFixed(2),prec>0.8?'pass':'fail');
+    st('Recall',rec.toFixed(2),rec>0.8?'pass':'fail');
+    st('F1',((2*prec*rec)/Math.max(1e-6,(prec+rec))).toFixed(2),'');
+  }else{
+    st('topology',topo,'pass');
+    st('Precision',prec.toFixed(2),prec>0.8?'pass':'fail');
+    st('Recall',rec.toFixed(2),rec>0.8?'pass':'fail');
+    st('F1',((2*prec*rec)/Math.max(1e-6,(prec+rec))).toFixed(2),'');
+  }
+}
+document.querySelectorAll('[data-topo]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-topo]').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  topo=b.dataset.topo;drawCMap();
+}));
+document.getElementById('sliderNc').addEventListener('input',drawCMap);
+document.addEventListener('langchange',drawCMap);
+drawCMap();
+
+// ===== Quiz feedback =====
+window._QF={zh:{
+q1_y:'正確！AF3 把 structure module 換成 diffusion，這是最大改動。',
+q1_n:'答案是 C。AF3 用 diffusion-based atom coordinate decoder。',
+q2_y:'正確！ESMFold 直接用 PLM embedding，不需做 MSA 搜尋。',
+q2_n:'答案是 A。免去 MSA 是 ESMFold 的速度關鍵。',
+q3_y:'正確！pLDDT < 50 通常是 IDR 或不可信區，應在分析前 mask 掉。',
+q3_n:'答案是 B。pLDDT 45 屬於低信心，常為 IDR；不可用於原子級分析。',
+q4_y:'正確！triangle attention 把 triangle-inequality 幾何約束硬塞進架構。',
+q4_n:'答案是 C。triangle attention 強制 pair repr 滿足三角不等式。',
+q5_y:'正確！ProteinMPNN 解的是「給骨架→生成序列」的反向設計問題。',
+q5_n:'答案是 A。ProteinMPNN 是 inverse-design (backbone → sequence)。',
+q6_y:'正確！3D 中旋轉/平移後物理上等價，模型對稱性要 respect 此性。',
+q6_n:'答案是 D。蛋白結構在 3D 中旋轉/平移後物理等價；SE(3)-equivariance 是合理的 inductive bias。',
+q7_y:'正確！ipTM 評估 multimer 介面品質；>0.8 高、>0.6 可信。',
+q7_n:'答案是 B。ipTM = interface predicted TM-score；針對 multimer。',
+q8_y:'正確！ESM3 是多模態生成模型，可條件生成新蛋白 (如 esmGFP)。',
+q8_n:'答案是 C。ESM3 統一 sequence + structure VQ + function 為 token 流。'
+},en:{
+q1_y:'Correct — replacing the structure module with diffusion is AF3’s biggest change.',
+q1_n:'Answer: C. AF3 uses a diffusion-based atom coordinate decoder.',
+q2_y:'Correct — ESMFold uses PLM embeddings directly, no MSA search.',
+q2_n:'Answer: A. Skipping MSA is what makes ESMFold fast.',
+q3_y:'Correct — pLDDT < 50 usually means IDR or unreliable; mask before analysis.',
+q3_n:'Answer: B. pLDDT 45 is low confidence, often IDR; not usable for atomic-level work.',
+q4_y:'Correct — triangle attention bakes the triangle-inequality constraint into the architecture.',
+q4_n:'Answer: C. Triangle attention enforces the triangle inequality on pair repr.',
+q5_y:'Correct — ProteinMPNN solves the inverse-design problem (backbone → sequence).',
+q5_n:'Answer: A. ProteinMPNN does inverse design: given backbone, generate likely sequence.',
+q6_y:'Correct — protein structures are physically equivalent under SE(3); the model should be too.',
+q6_n:'Answer: D. Structures rotated/translated in 3D are physically equivalent; SE(3)-equivariance is a sensible inductive bias.',
+q7_y:'Correct — ipTM evaluates multimer interface quality; >0.8 = high.',
+q7_n:'Answer: B. ipTM = interface predicted TM-score for multimer interfaces.',
+q8_y:'Correct — ESM3 is multimodal generative; can prompt-generate proteins (e.g. esmGFP).',
+q8_n:'Answer: C. ESM3 unifies sequence + structure VQ + function as token streams.'
+}};
+const QF=window._QF||{};
+document.querySelectorAll(".quiz-q").forEach((q,qi)=>{
+  const ans=+q.dataset.answer;
+  q.querySelectorAll(".quiz-opt").forEach(o=>{
+    o.addEventListener("click",()=>{
+      if(q.classList.contains("answered"))return;
+      q.classList.add("answered");
+      const fb=document.getElementById("fb"+(qi+1));
+      const ok=+o.dataset.idx===ans;
+      o.classList.add(ok?"correct":"wrong");
+      if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");
+      const L=I18n.get();
+      fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");
+      fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");
+    });
+  });
+});
 </script></body></html>

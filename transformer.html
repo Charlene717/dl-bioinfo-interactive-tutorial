@@ -3,127 +3,875 @@
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 8 / 14</div><h1 data-zh="Transformer 與注意力" data-en="Transformer & Attention">Transformer 與注意力</h1><p class="subtitle" data-lang="zh">Attention is all you need——全並行、O(L²) 但可無限長距離互動的架構。</p><p class="subtitle" data-lang="en">Attention is all you need — fully parallel, O(L²) but with unlimited long-range interaction.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 8 / 14</div><h1 data-zh="Transformer 與注意力" data-en="Transformer & Attention">Transformer 與注意力</h1><p class="subtitle" data-lang="zh">Attention is all you need——從 Vaswani 2017 到 AlphaFold 3、ESM3、ChatGPT，當代 AI 的共同骨架。</p><p class="subtitle" data-lang="en">Attention is all you need — from Vaswani 2017 to AlphaFold 3, ESM3, and ChatGPT, the common scaffold of contemporary AI.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="動機" data-en="MOTIVATION">動機</div><h2 data-zh="為什麼 RNN 被取代？" data-en="Why did RNNs get replaced?">為什麼 RNN 被取代？</h2>
-<div data-lang="zh"><p>RNN 必須<strong>逐步串行</strong>計算 h_t，無法平行；長距離依賴仍需多步傳遞。Vaswani et al. 2017 提出 Transformer，用 self-attention 一次性看到整個序列，每對 token 直接互動。</p></div>
-<div data-lang="en"><p>RNN must compute h_t <strong>sequentially</strong>; can't parallelize, and long-range info still hops through many steps. Vaswani et al. 2017's Transformer uses self-attention to see the whole sequence at once — every token pair interacts directly.</p></div>
+
+<div class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="概覽：為什麼是「Attention is all you need」" data-en="Overview: Why &quot;Attention is all you need&quot;">概覽：為什麼是「Attention is all you need」</a></li>
+<li><a href="#timeline" data-zh="歷史脈絡（2014→2024）" data-en="Historical context (2014→2024)">歷史脈絡</a></li>
+<li><a href="#selfattn" data-zh="Self-attention 拆解（矩陣級走訪）" data-en="Self-attention walkthrough">Self-attention 拆解</a></li>
+<li><a href="#interact1" data-zh="互動 1：Attention 權重視覺化" data-en="Interactive 1: Attention weight visualizer">互動 1：Attention 權重</a></li>
+<li><a href="#interact2" data-zh="互動 2：√d_k 縮放的影響" data-en="Interactive 2: Effect of √d_k scaling">互動 2：√d_k 縮放</a></li>
+<li><a href="#interact3" data-zh="互動 3：位置編碼視覺化" data-en="Interactive 3: Positional encoding">互動 3：位置編碼</a></li>
+<li><a href="#multihead" data-zh="Multi-head 數學" data-en="Multi-head math">Multi-head 數學</a></li>
+<li><a href="#block" data-zh="Transformer block 詳解（Pre-LN vs Post-LN）" data-en="Transformer block (Pre/Post-LN)">Transformer block 詳解</a></li>
+<li><a href="#pe-compare" data-zh="位置編碼方案比較" data-en="Positional encoding schemes">位置編碼方案比較</a></li>
+<li><a href="#archfamily" data-zh="Encoder/Decoder/Both" data-en="Encoder vs Decoder vs Both">Encoder/Decoder/Both</a></li>
+<li><a href="#glossary" data-zh="核心專有名詞" data-en="Core terminology">核心專有名詞</a></li>
+<li><a href="#complexity" data-zh="計算複雜度與優化" data-en="Compute complexity & optimization">複雜度與優化</a></li>
+<li><a href="#training" data-zh="訓練實務（warmup, dropout, clipping）" data-en="Training practice">訓練實務</a></li>
+<li><a href="#pitfalls" data-zh="常見陷阱" data-en="Common pitfalls">常見陷阱</a></li>
+<li><a href="#linear-time" data-zh="進階：Linear-time alternatives" data-en="Advanced: Linear-time alternatives">線性時間替代品</a></li>
+<li><a href="#cases" data-zh="案例研究" data-en="Case studies">案例研究</a></li>
+<li><a href="#discussion" data-zh="討論點" data-en="Discussion">討論點</a></li>
+<li><a href="#bio" data-zh="生物應用深入" data-en="Bio applications">生物應用</a></li>
+<li><a href="#code" data-zh="程式碼" data-en="Code">程式碼</a></li>
+<li><a href="#faq" data-zh="FAQ" data-en="FAQ">FAQ</a></li>
+<li><a href="#further" data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</a></li>
+<li><a href="#quiz" data-zh="自我檢測" data-en="Self-check">自我檢測</a></li>
+</ol>
+</div>
+
+<section class="section" id="overview"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="為什麼是「Attention is all you need」？" data-en="Why &quot;Attention is all you need&quot;?">為什麼是「Attention is all you need」？</span></h2>
+<div data-lang="zh"><p>2017 年 Vaswani 等人在 NeurIPS 發表的 8 頁論文 <em>Attention Is All You Need</em>，幾乎以一己之力改寫了整個 AI 領域的軌跡。短短七年，Transformer 成為 <strong>ChatGPT</strong>（GPT-3.5/4）、<strong>AlphaFold 2/3</strong>（結構預測 RMSD &lt; 1 Å）、<strong>ESM-2/3</strong>（650M~98B 參數蛋白質語言模型）、<strong>scGPT/Geneformer</strong>（單細胞 foundation model）、<strong>Stable Diffusion / Sora</strong>（影像/影片生成）的共同核心。2024 年發表的論文中，超過 90 % 的 SOTA 模型以 Transformer 為骨架。</p><p>它的成功不是因為「更聰明」，而是因為三個工程性的勝利：(1) 全並行——每個 token 可以同時計算，徹底擺脫 RNN 的序列瓶頸，與 GPU/TPU 完美契合；(2) 直接互動——任意兩個 token 一步可達 (path length=1)，長距離依賴不再需要多步傳遞；(3) 可微分——整個架構由矩陣乘法 + softmax + LayerNorm 組成，反向傳播暢通無阻。</p></div>
+<div data-lang="en"><p>The 8-page NeurIPS paper <em>Attention Is All You Need</em> by Vaswani et al. (2017) almost single-handedly rerouted the trajectory of AI. In just seven years, the Transformer became the common engine of <strong>ChatGPT</strong> (GPT-3.5/4), <strong>AlphaFold 2/3</strong> (structure RMSD &lt; 1 Å), <strong>ESM-2/3</strong> (650M–98B-parameter protein LMs), <strong>scGPT / Geneformer</strong> (single-cell foundation models), and <strong>Stable Diffusion / Sora</strong> (image/video generation). Among 2024 SOTA papers, &gt; 90 % rest on a Transformer backbone.</p><p>Its win isn't "being smarter" — it's three engineering wins. (1) Full parallelism: every token computes simultaneously, eliminating the RNN bottleneck and fitting GPU/TPU perfectly. (2) Direct interaction: any two tokens are one hop apart (path length = 1), so long-range dependencies no longer hop through dozens of steps. (3) Differentiability: the whole stack is matrix-multiply + softmax + LayerNorm, so gradients flow cleanly.</p></div>
+
+<div class="analogy-box" data-lang-marker="zh">
+<h4>🎯 會議室類比 / Meeting-room analogy</h4>
+<p data-lang="zh">想像你坐在一場 10 人會議中（10 個 token），主席要求每個人「自己決定要認真聽誰」。RNN 像是傳話遊戲——你只能聽前一個人說的，前面所有訊息被壓縮成一句話傳下來，傳到第 8 個人時細節早已失真。Transformer 的 self-attention 則允許你直接和任何人對話：你（Query）對每個人（Key）丟出一個「我們相關嗎？」的問句，每個人給出相關性分數，你再根據分數加權他們的內容（Value）。沒有傳話遊戲、沒有失真、沒有序列瓶頸——這就是「Attention is all you need」。</p>
+<p data-lang="en">Imagine sitting in a 10-person meeting (10 tokens). The chair says: "decide who you want to listen to." RNNs are telephone-game style — you only hear the person next to you; by the 8th hop, detail is gone. Transformer self-attention lets you talk directly to anyone: you (Query) ask each person (Key) "are we relevant?", they answer with a score, and you weight their content (Value) by that score. No relay, no distortion, no sequence bottleneck — that's "Attention is all you need".</p>
+</div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">2017</span><span class="kpi-label" data-zh="Vaswani 論文發表" data-en="Vaswani paper">Vaswani 論文發表</span></div>
+<div class="kpi-card"><span class="kpi-val">175B</span><span class="kpi-label" data-zh="GPT-3 參數量" data-en="GPT-3 params">GPT-3 參數量</span></div>
+<div class="kpi-card"><span class="kpi-val">&gt;100k</span><span class="kpi-label" data-zh="該論文被引次數" data-en="Citations of Vaswani 2017">被引次數</span></div>
+<div class="kpi-card"><span class="kpi-val">O(L²)</span><span class="kpi-label" data-zh="原始 attention 複雜度" data-en="Vanilla attention complexity">原始複雜度</span></div>
+<div class="kpi-card warn"><span class="kpi-val">128k+</span><span class="kpi-label" data-zh="當前主流上下文長度" data-en="Modern context length">當前上下文長度</span></div>
+</div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2 data-zh="Scaled Dot-Product Attention" data-en="Scaled Dot-Product Attention">縮放點積注意力</h2>
-<div data-lang="zh"><p>把每個 token 投影成 Query (Q)、Key (K)、Value (V)。Q 與所有 K 做內積得到相似度，softmax 後加權 V。</p></div>
-<div data-lang="en"><p>Each token is projected to Query (Q), Key (K), Value (V). Q dots with all K for similarity, softmax-normalized, then weights V.</p></div>
+<section class="section" id="timeline"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="歷史脈絡 2014 → 2024" data-en="Historical context 2014 → 2024">歷史脈絡 2014 → 2024</span></h2>
+<div class="timeline">
+<div class="tl-event milestone"><span class="tl-year">2014</span><h4 data-zh="Bahdanau Attention（注意力的雛形）" data-en="Bahdanau attention (proto-attention)">Bahdanau Attention</h4><p data-lang="zh">Bahdanau, Cho, Bengio 在 NMT 提出「對齊注意力」：decoder 每一步從 encoder 取得加權上下文。這是「attention」一詞首次具象化，但仍依附於 RNN。</p><p data-lang="en">Bahdanau, Cho, Bengio introduced soft alignment attention for NMT: at each decoder step a weighted context is pulled from the encoder. The first concrete realization of "attention" — still bolted onto an RNN.</p></div>
+<div class="tl-event"><span class="tl-year">2015</span><h4 data-zh="Luong Attention（dot / general / concat）" data-en="Luong attention variants">Luong Attention 變體</h4><p data-lang="zh">Luong, Pham, Manning 比較 dot / general / concat 三種對齊函數，奠定後來 dot-product attention 的主流地位。</p><p data-lang="en">Luong, Pham, Manning compared dot / general / concat alignment, paving the way for dot-product attention.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2017</span><h4 data-zh="Vaswani 等人提出 Transformer" data-en="Vaswani et al. propose Transformer">Vaswani 等人提出 Transformer</h4><p data-lang="zh"><em>Attention Is All You Need</em>（NeurIPS）——丟掉 RNN，只用 self-attention + FFN + 殘差 + LayerNorm。原始任務是 WMT EN-DE 翻譯，BLEU 28.4 即超越所有先前模型；訓練時間僅需 12 小時（8× P100）。</p><p data-lang="en"><em>Attention Is All You Need</em> (NeurIPS) — drop the RNN, keep only self-attention + FFN + residual + LayerNorm. Original task: WMT EN-DE; BLEU 28.4 already beat every previous model; trained in 12 h on 8× P100.</p></div>
+<div class="tl-event"><span class="tl-year">2018</span><h4 data-zh="BERT（雙向 encoder）+ GPT-1（decoder LM）" data-en="BERT (bidirectional encoder) + GPT-1 (decoder LM)">BERT + GPT-1</h4><p data-lang="zh">Devlin 等人提出 BERT（masked LM），ELMo 雙向理念被 Transformer 化；同年 Radford 提出 GPT-1（decoder-only autoregressive）。兩條主線從此分流。</p><p data-lang="en">Devlin et al. proposed BERT (masked LM); Radford proposed GPT-1 (decoder-only autoregressive). The encoder vs decoder lineages split here.</p></div>
+<div class="tl-event"><span class="tl-year">2019</span><h4 data-zh="GPT-2 / T5 / RoBERTa：規模化的開始" data-en="GPT-2 / T5 / RoBERTa: scaling begins">GPT-2 / T5 / RoBERTa</h4><p data-lang="zh">GPT-2 (1.5B) 因「太危險」延遲開源；T5 把所有 NLP 統一成 text-to-text；RoBERTa 證明 BERT 還沒被訓練夠。</p><p data-lang="en">GPT-2 (1.5B) was delayed for "safety"; T5 unified all NLP as text-to-text; RoBERTa showed BERT was undertrained.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2020</span><h4 data-zh="GPT-3（175B）+ ViT（影像也用 Transformer）" data-en="GPT-3 (175B) + ViT (Transformer for images)">GPT-3 + ViT</h4><p data-lang="zh">Brown 等人 GPT-3（175B）展現 in-context learning；Dosovitskiy 等人 ViT 把影像切成 16×16 patch 餵 Transformer，徹底動搖 CNN 的影像霸主地位。Scaling laws (Kaplan 2020, Chinchilla 2022) 隨後揭露模型尺寸、資料、算力的冪律關係。</p><p data-lang="en">Brown et al.'s GPT-3 (175B) revealed in-context learning; Dosovitskiy et al.'s ViT cut images into 16×16 patches fed to a Transformer, dethroning CNNs. Scaling laws (Kaplan 2020, Chinchilla 2022) revealed power-law relations among size, data, compute.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2021</span><h4 data-zh="AlphaFold 2 Evoformer" data-en="AlphaFold 2 Evoformer">AlphaFold 2 Evoformer</h4><p data-lang="zh">Jumper 等人在 Nature 發表 AlphaFold 2，核心 <strong>Evoformer</strong> 是定製化 Transformer：在 MSA × MSA、pair × pair 兩個表示間交替做 row/column/triangle attention，最終端對端預測 3D 結構，RMSD 中位數 0.96 Å——解決了結構生物學 50 年的 grand challenge。</p><p data-lang="en">Jumper et al.'s AlphaFold 2 (Nature) — the <strong>Evoformer</strong> is a custom Transformer that alternates row/column/triangle attention over MSA × MSA and pair × pair representations, end-to-end predicting 3D structure with median RMSD 0.96 Å — solving a 50-year grand challenge.</p></div>
+<div class="tl-event"><span class="tl-year">2022 H1</span><h4 data-zh="ChatGPT 引爆大眾關注" data-en="ChatGPT goes viral">ChatGPT 引爆</h4><p data-lang="zh">11 月 OpenAI 開放 ChatGPT (GPT-3.5)，5 天破百萬用戶。Transformer 第一次成為公眾日常工具。</p><p data-lang="en">OpenAI released ChatGPT (GPT-3.5) on Nov 30; 1M users in 5 days. The Transformer entered daily life.</p></div>
+<div class="tl-event"><span class="tl-year">2022 H2</span><h4 data-zh="FlashAttention（IO-aware exact attention）" data-en="FlashAttention (IO-aware exact attention)">FlashAttention</h4><p data-lang="zh">Dao 等人在 NeurIPS 提出 FlashAttention：透過 tiling + recomputation 避免在 GPU HBM 上實體化 N×N 矩陣，2–4× 加速、不損精度。FlashAttention-2 (2023) 再快 2×，v3 (2024) 在 H100 上接近理論上限。</p><p data-lang="en">Dao et al. (NeurIPS) introduced FlashAttention — tiling + recomputation avoids materializing the N×N matrix in HBM; 2–4× speed-up, exact. v2 (2023) is 2× faster; v3 (2024) approaches the H100 roofline.</p></div>
+<div class="tl-event"><span class="tl-year">2023</span><h4 data-zh="LLaMA + RoPE 標準化 + ESM-2 + scGPT" data-en="LLaMA + RoPE standard + ESM-2 + scGPT">LLaMA / RoPE / ESM-2 / scGPT</h4><p data-lang="zh">Meta LLaMA 7B-65B 開源；RoPE (Su 2021) 成為事實標準；ESM-2 (15B) 達到 atomic-level 結構預測；scGPT (Cui 2024 NMI) 在 33M 細胞上預訓練單細胞 foundation model。</p><p data-lang="en">Meta open-sourced LLaMA 7B-65B; RoPE (Su 2021) became the de facto standard; ESM-2 (15B) reached atomic-level structure prediction; scGPT (Cui 2024 NMI) pretrained a single-cell foundation model on 33M cells.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2024</span><h4 data-zh="AlphaFold 3 Pairformer + ESM3 + Mamba" data-en="AlphaFold 3 Pairformer + ESM3 + Mamba">AlphaFold 3 / ESM3 / Mamba</h4><p data-lang="zh">Abramson 等人 AlphaFold 3 (Nature)：用 <strong>Pairformer</strong> 取代 Evoformer 並加入 diffusion head，支援蛋白-DNA-RNA-小分子複合預測；ESM3 (Hayes 2024) 同時對序列、結構、功能 token 化做多模態生成；Gu &amp; Dao 的 Mamba (state-space model, SSM) 在多項任務上挑戰 Transformer——但 Transformer 仍是主流。</p><p data-lang="en">Abramson et al.'s AlphaFold 3 (Nature) replaced Evoformer with <strong>Pairformer</strong> plus a diffusion head, supporting protein-DNA-RNA-ligand co-prediction; ESM3 (Hayes 2024) tokenized sequence/structure/function jointly for multi-modal generation; Gu &amp; Dao's Mamba (state-space model) challenged Transformers — yet Transformers remain dominant.</p></div>
+</div>
+</section>
 
-<div class="math-block"><span class="math-label">EQ 8.1 · Self-attention</span>
+<section class="section" id="selfattn"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Self-attention 拆解（矩陣級走訪）" data-en="Self-attention walkthrough (matrix-level)">Self-attention 拆解</span></h2>
+<div data-lang="zh"><p>我們用一個極小例子完整跑一次：<strong>L=4 個 token，d<sub>model</sub>=4，h=2 個 head（所以 d<sub>k</sub>=d<sub>v</sub>=2）</strong>。輸入序列 X ∈ ℝ<sup>4×4</sup>，每一列是一個 token embedding。下面所有矩陣都是「示意」（為閱讀方便取整數），但流程與真實實作完全一致。</p></div>
+<div data-lang="en"><p>We run a tiny worked example: <strong>L = 4 tokens, d<sub>model</sub> = 4, h = 2 heads (so d<sub>k</sub> = d<sub>v</sub> = 2)</strong>. Input X ∈ ℝ<sup>4×4</sup>; each row is a token embedding. The numbers below are for readability (rounded), but the procedure matches real implementations.</p></div>
+
+<div class="matrix-vis">X (input, 4×4)        W_Q (4×4, projection)         W_K (4×4)              W_V (4×4)
+[ 1  0  1  0 ]        [ 0.5 0.0 0.2 0.1 ]           [ 0.0 0.5 0.1 0.2 ]    [ 0.3 0.1 0.5 0.0 ]
+[ 0  2  0  2 ]        [ 0.1 0.4 0.0 0.5 ]           [ 0.4 0.1 0.0 0.3 ]    [ 0.0 0.6 0.0 0.4 ]
+[ 1  1  1  0 ]        [ 0.0 0.3 0.5 0.0 ]           [ 0.2 0.0 0.6 0.0 ]    [ 0.5 0.0 0.2 0.3 ]
+[ 0  0  2  1 ]        [ 0.4 0.0 0.0 0.5 ]           [ 0.0 0.4 0.0 0.5 ]    [ 0.1 0.3 0.0 0.4 ]
+
+Step 1: Project Q = X W_Q,  K = X W_K,  V = X W_V    (each is 4×4)
+
+Step 2: Split into h=2 heads → each head sees a 4×2 slice of (Q,K,V)
+        Head 1: columns 0–1     Head 2: columns 2–3</div>
+
+<div data-lang="zh"><p><strong>Step 3：QKᵀ / √d<sub>k</sub>。</strong>head 1 的 Q (4×2) × Kᵀ (2×4) 給出 4×4 的「相似度矩陣」S。再除以 √d<sub>k</sub>=√2 ≈ 1.414。這就是「每個 token 對其他 token 的原始興趣」。</p></div>
+<div data-lang="en"><p><strong>Step 3: QKᵀ / √d<sub>k</sub>.</strong> Head-1 Q (4×2) × Kᵀ (2×4) gives the 4×4 similarity matrix S; divide by √d<sub>k</sub>=√2 ≈ 1.414. This is each token's raw interest in every other.</p></div>
+
+<div class="matrix-vis">Head-1 S = Q₁ K₁ᵀ / √2  (4×4, scaled)         softmax(S) row-wise         output = softmax(S) · V₁
+[  1.2  -0.3   0.8  -0.5 ]                  [ 0.42  0.09  0.32  0.17 ]   [ 0.38  0.21 ]
+[ -0.1   2.1   0.4   1.7 ]   ── softmax ──▶ [ 0.07  0.52  0.10  0.31 ]   [ 0.55  0.42 ]
+[  0.5   0.6   1.5   0.2 ]                  [ 0.18  0.20  0.49  0.13 ]   [ 0.44  0.28 ]
+[ -0.2   1.0   0.3   1.8 ]                  [ 0.07  0.24  0.13  0.56 ]   [ 0.51  0.39 ]
+        ↑                                           ↑                          ↑
+   raw logits                          probabilities sum to 1            weighted V vectors
+
+Step 4: same for head 2  →  output₂ (4×2)
+Step 5: Concat heads → (4×4) → multiply by W_O (4×4) → final output (4×4)</div>
+
+<div data-lang="zh"><p><strong>關鍵直覺：</strong>(a) softmax 是<strong>逐列</strong>的——每個 query token 自己歸一化；(b) <strong>對角線</strong>不一定最大——token 不一定最關注自己；(c) 除以 √d<sub>k</sub> 把 logits 控制在 softmax 線性區間，避免變成「only one neighbor matters」的 near-one-hot 分布；(d) 整個流程是 6 個矩陣乘法 + 1 個 softmax，沒有 if/else、沒有迴圈，因此可全並行於 GPU 上。</p></div>
+<div data-lang="en"><p><strong>Key intuitions:</strong> (a) softmax is <strong>row-wise</strong> — each query normalizes itself; (b) the diagonal isn't necessarily largest — a token need not attend most to itself; (c) dividing by √d<sub>k</sub> keeps logits in softmax's linear regime, avoiding near-one-hot "only one neighbor matters"; (d) the whole pipeline is 6 matmuls + 1 softmax — no branches, no loops, fully parallelizable on GPUs.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 8.1 · Scaled dot-product attention</span>
 <div style="font-size:1.1rem;text-align:center;padding:8px 0;">
 Attention(Q, K, V) = softmax( Q K<sup>T</sup> / √d<sub>k</sub> ) V
 </div>
-<div class="math-note" data-lang="zh"><strong>為何除以 √d<sub>k</sub>？</strong> 當 d<sub>k</sub> 大時，Q·K 的方差也大，softmax 飽和導致梯度幾乎為零；除以 √d<sub>k</sub> 把方差控制回 1，是 Transformer 訓練穩定的關鍵。</div>
-<div class="math-note" data-lang="en"><strong>Why divide by √d<sub>k</sub>?</strong> Large d<sub>k</sub> inflates Q·K variance; softmax saturates → vanishing gradients. Dividing by √d<sub>k</sub> brings variance back to 1 — crucial for stable training.</div>
-</div>
-
-<h3 data-zh="多頭注意力 (Multi-Head Attention)" data-en="Multi-Head Attention">多頭注意力</h3>
-<div data-lang="zh"><p>讓模型同時學習多種「關注模式」：把 d<sub>model</sub> 拆成 h 個小頭，每頭獨立做 attention，再串接後線性投影。直觀類比於 CNN 多個 filter：每個頭可能對齊不同類型的關係（句法、語意、共指…）。</p></div>
-<div data-lang="en"><p>Let the model learn multiple attention patterns simultaneously: split d<sub>model</sub> into h heads, each runs attention independently, then concat + linear project. Analogous to multiple CNN filters — each head may attend to a different relation (syntax, semantics, coref…).</p></div>
-
-<div class="math-block"><span class="math-label">EQ 8.2 · Multi-head</span>
-<div style="font-size:1rem;text-align:left;padding:6px 0;line-height:1.9;font-family:var(--font-mono)">
-head<sub>i</sub> = Attention(Q W<sub>i</sub><sup>Q</sup>, K W<sub>i</sub><sup>K</sup>, V W<sub>i</sub><sup>V</sup>)<br>
-MultiHead(Q,K,V) = Concat(head<sub>1</sub>,…,head<sub>h</sub>) W<sup>O</sup>
-</div>
-<div class="math-note" data-lang="zh">通常 d<sub>k</sub> = d<sub>v</sub> = d<sub>model</sub>/h；Vaswani 原論文 d<sub>model</sub>=512, h=8。</div>
-<div class="math-note" data-lang="en">Typically d<sub>k</sub> = d<sub>v</sub> = d<sub>model</sub>/h; original paper used d<sub>model</sub>=512, h=8.</div>
+<div class="math-note" data-lang="zh">記憶體上：實作時 QKᵀ 是 L×L 矩陣，這正是 O(L²) 複雜度的來源；FlashAttention 透過 tiling 不實體化它即可算出同樣結果。</div>
+<div class="math-note" data-lang="en">In practice QKᵀ is an L×L matrix — the source of the O(L²) cost. FlashAttention computes the same result via tiling without materializing it.</div>
 </div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="架構" data-en="ARCH">架構</div><h2 data-zh="Transformer Block" data-en="Transformer Block">Transformer Block</h2>
-<div data-lang="zh"><p>一個標準 block = <strong>Multi-Head Attention → 殘差 + LayerNorm → FFN → 殘差 + LayerNorm</strong>。FFN 是 position-wise MLP（兩層線性 + GELU）。Encoder 用 bidirectional self-attention（BERT），Decoder 加上 causal mask（GPT）並可插入 cross-attention。</p></div>
-<div data-lang="en"><p>A standard block: <strong>Multi-Head Attention → residual + LayerNorm → FFN → residual + LayerNorm</strong>. FFN is a position-wise MLP (two linears + GELU). Encoder uses bidirectional self-attention (BERT); decoder adds a causal mask (GPT) and may include cross-attention.</p></div>
-
-<div class="arch-diagram">
-<svg viewBox="0 0 720 280" xmlns="http://www.w3.org/2000/svg">
-<defs><marker id="ar2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1a6b5a"/></marker></defs>
-<g font-family="DM Sans" font-size="12" text-anchor="middle">
-<rect x="40" y="100" width="120" height="60" rx="6" fill="#e6f4f0" stroke="#1a6b5a"/><text x="100" y="130" font-weight="700">Input Embedding</text><text x="100" y="148" fill="#888" font-size="10">+ Positional Encoding</text>
-<rect x="200" y="40" width="180" height="200" rx="6" fill="#fdf3dd" stroke="#d4a03c" stroke-dasharray="4 3"/><text x="290" y="58" font-weight="700">Transformer Block × N</text>
-<rect x="220" y="75" width="140" height="38" rx="4" fill="#fff" stroke="#1a6b5a"/><text x="290" y="98" font-size="11">Multi-Head Self-Attn</text>
-<rect x="220" y="125" width="140" height="22" rx="4" fill="#e6f4f0" stroke="#1a6b5a"/><text x="290" y="140" font-size="10">Add &amp; LayerNorm</text>
-<rect x="220" y="160" width="140" height="38" rx="4" fill="#fff" stroke="#1a6b5a"/><text x="290" y="183" font-size="11">FFN (GELU)</text>
-<rect x="220" y="210" width="140" height="22" rx="4" fill="#e6f4f0" stroke="#1a6b5a"/><text x="290" y="225" font-size="10">Add &amp; LayerNorm</text>
-<rect x="430" y="100" width="140" height="60" rx="6" fill="#e6f4f0" stroke="#1a6b5a"/><text x="500" y="125" font-weight="700">Output</text><text x="500" y="145" fill="#888" font-size="10">Logits / Embedding</text>
-<line x1="160" y1="130" x2="200" y2="130" stroke="#1a6b5a" stroke-width="1.5" marker-end="url(#ar2)"/>
-<line x1="380" y1="130" x2="430" y2="130" stroke="#1a6b5a" stroke-width="1.5" marker-end="url(#ar2)"/>
-<rect x="610" y="100" width="90" height="60" rx="6" fill="#fde8e5" stroke="#c0392b"/><text x="655" y="130" font-weight="700" fill="#c0392b">Softmax</text>
-<line x1="570" y1="130" x2="610" y2="130" stroke="#c0392b" stroke-width="1.5" marker-end="url(#ar2)"/>
-</g></svg>
-</div>
-
-<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>位置編碼 (Positional Encoding)</strong>：因為 attention 對 token 順序不敏感（permutation-equivariant），必須注入位置資訊。原始論文用 sinusoidal；BERT 學習 learned PE；現代主流是 <strong>RoPE</strong>（Rotary）或 <strong>ALiBi</strong>，支援長度外推。</div><div data-lang="en"><strong>Positional encoding:</strong> attention is permutation-equivariant, so position must be injected. Original paper used sinusoidal; BERT used learned PE; modern standard is <strong>RoPE</strong> (rotary) or <strong>ALiBi</strong> for length extrapolation.</div></div>
-</section>
-
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="Attention 權重視覺化" data-en="Attention Weight Visualizer">Attention 權重</h2>
-<div data-lang="zh"><p>選一個 token 觀察它對其他 token 的注意力分數 (softmax 後)。</p></div>
-<div data-lang="en"><p>Pick a token to see its post-softmax attention weights over all tokens.</p></div>
+<section class="section" id="interact1"><div class="section-label" data-zh="互動模擬 1" data-en="INTERACTIVE 1">互動模擬 1</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="Attention 權重視覺化（含 head 切換）" data-en="Attention weight visualizer (with head toggle)">Attention 權重視覺化</span></h2>
+<div data-lang="zh"><p>挑一個 Query token，觀察它對其他 token 的 softmax 後權重。本互動模擬 8 個 head，每個 head 學到不同的「偏好模式」：head 0 偏好近鄰、head 1 偏好同詞、head 2 偏好句首/句尾、head 3 偏好語意相關詞等等（Voita 2019 觀察的典型分工）。你可以滑動 Query 位置、調整 d<sub>k</sub>、切換 head，並觀察分布如何改變。</p></div>
+<div data-lang="en"><p>Pick a Query token and view its post-softmax weights. We simulate 8 heads, each with a different preference: head 0 likes neighbors, head 1 likes identical tokens, head 2 attends to BOS/EOS, head 3 attends to semantic peers (the typical division observed by Voita 2019). Slide Query position, adjust d<sub>k</sub>, toggle head, and watch the distribution shift.</p></div>
 <div class="interactive-panel">
 <div style="margin-bottom:12px;font-size:.9rem"><span data-zh="序列：" data-en="Sequence:">序列：</span><span id="seqDisp" style="font-family:var(--font-mono);font-size:.95rem"></span></div>
 <div class="slider-group"><label data-zh="Query 位置" data-en="Query position">Query 位置 <span id="valQ">3</span></label><input type="range" id="sliderQ" min="0" max="7" value="3" step="1"></div>
 <div class="slider-group"><label>d<sub>k</sub> <span id="valDk">8</span></label><input type="range" id="sliderDk" min="2" max="128" value="8" step="2"></div>
-<div id="attDesc" style="font-size:.85rem;color:var(--c-ink-light);"></div>
+<div class="slider-group"><label data-zh="選擇 head" data-en="Select head">Head <span id="valHead">0</span> / 8</label><input type="range" id="sliderHead" min="0" max="7" value="0" step="1"></div>
+<div id="attDesc" style="font-size:.85rem;color:var(--c-ink-light);margin-bottom:6px"></div>
 <div class="chart-container" style="height:240px;"><canvas id="attChart"></canvas></div>
+<div style="font-size:.8rem;color:var(--c-ink-muted);margin-top:8px" data-lang="zh">提示：head 0=近鄰；head 1=同詞；head 2=句首/句尾；head 3=語意；head 4-7=隨機混合。</div>
+<div style="font-size:.8rem;color:var(--c-ink-muted);margin-top:8px" data-lang="en">Hints: head 0 = neighbors; head 1 = identical token; head 2 = BOS/EOS; head 3 = semantic; heads 4-7 = mixed.</div>
 </div></section>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (from scratch)</button><button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (built-in)</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
-<div class="code-tab-content active" id="pt1"><pre><span class="kw">class</span> <span class="func">MultiHeadAttention</span>(nn.Module):
-    <span class="kw">def</span> __init__(self, d_model=<span class="num">512</span>, n_heads=<span class="num">8</span>):
-        <span class="func">super</span>().__init__()
-        self.h = n_heads; self.d_k = d_model // n_heads
-        self.q = nn.<span class="func">Linear</span>(d_model, d_model)
-        self.k = nn.<span class="func">Linear</span>(d_model, d_model)
-        self.v = nn.<span class="func">Linear</span>(d_model, d_model)
-        self.o = nn.<span class="func">Linear</span>(d_model, d_model)
-    <span class="kw">def</span> <span class="func">forward</span>(self, x, mask=<span class="kw">None</span>):
-        B, L, D = x.shape
-        Q = self.<span class="func">q</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>,<span class="num">2</span>)
-        K = self.<span class="func">k</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>,<span class="num">2</span>)
-        V = self.<span class="func">v</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>,<span class="num">2</span>)
-        s = Q @ K.<span class="func">transpose</span>(-<span class="num">2</span>,-<span class="num">1</span>) / math.<span class="func">sqrt</span>(self.d_k)
-        <span class="kw">if</span> mask <span class="kw">is</span> <span class="kw">not</span> <span class="kw">None</span>: s = s.<span class="func">masked_fill</span>(mask==<span class="num">0</span>, -<span class="num">1e9</span>)
-        a = s.<span class="func">softmax</span>(-<span class="num">1</span>) @ V                          <span class="comment"># (B,h,L,d_k)</span>
-        <span class="kw">return</span> self.<span class="func">o</span>(a.<span class="func">transpose</span>(<span class="num">1</span>,<span class="num">2</span>).<span class="func">reshape</span>(B, L, D))</pre></div>
-<div class="code-tab-content" id="pt2"><pre>enc = nn.<span class="func">TransformerEncoderLayer</span>(d_model=<span class="num">512</span>, nhead=<span class="num">8</span>,
-                                  dim_feedforward=<span class="num">2048</span>,
-                                  dropout=<span class="num">0.1</span>, activation=<span class="str">'gelu'</span>,
-                                  batch_first=<span class="kw">True</span>, norm_first=<span class="kw">True</span>)
-encoder = nn.<span class="func">TransformerEncoder</span>(enc, num_layers=<span class="num">6</span>)
+<section class="section" id="interact2"><div class="section-label" data-zh="互動模擬 2" data-en="INTERACTIVE 2">互動模擬 2</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="√d_k 縮放對 softmax 的影響" data-en="Effect of √d_k scaling on softmax">√d<sub>k</sub> 縮放的影響</span></h2>
+<div data-lang="zh"><p>當 d<sub>k</sub> 大時，Q·K（兩個 d<sub>k</sub> 維向量的內積）的方差正比於 d<sub>k</sub>；softmax 對輸入尺度極敏感——大 logits 會把分布壓向 one-hot，使梯度 ∂L/∂Q ≈ 0，模型無法學習。下面的互動：左邊紅線是「未縮放」softmax，右邊綠線是「除以 √d<sub>k</sub>」後的 softmax。看看 d<sub>k</sub>=256 時兩者的差距有多誇張，順便看 entropy 數值——熵越接近 0 越「尖銳」（沒梯度）。</p></div>
+<div data-lang="en"><p>For large d<sub>k</sub>, the variance of Q·K (dot of two d<sub>k</sub>-dim vectors) scales as d<sub>k</sub>; softmax is scale-sensitive — large logits collapse to one-hot, killing the gradient ∂L/∂Q ≈ 0. Below: red = unscaled softmax, green = softmax after dividing by √d<sub>k</sub>. At d<sub>k</sub>=256 the gap is dramatic. The entropy readouts go to ~0 when distribution is one-hot (no gradient).</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="d_k 維度" data-en="d_k dimension">d<sub>k</sub> <span id="valDkScale">64</span></label><input type="range" id="sliderDkScale" min="2" max="256" value="64" step="2"></div>
+<div class="kpi-row" style="margin:10px 0">
+<div class="kpi-card"><span class="kpi-val" id="kEntUns">—</span><span class="kpi-label" data-zh="entropy（未縮放）" data-en="entropy (unscaled)">entropy（未縮放）</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kEntSc">—</span><span class="kpi-label" data-zh="entropy（縮放）" data-en="entropy (scaled)">entropy（縮放）</span></div>
+<div class="kpi-card warn"><span class="kpi-val" id="kMaxUns">—</span><span class="kpi-label" data-zh="max P（未縮放）" data-en="max P (unscaled)">max P（未縮放）</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kMaxSc">—</span><span class="kpi-label" data-zh="max P（縮放）" data-en="max P (scaled)">max P（縮放）</span></div>
+</div>
+<div class="chart-container" style="height:240px;"><canvas id="scaleChart"></canvas></div>
+<p style="font-size:.85rem;color:var(--c-ink-light);margin-top:10px" data-lang="zh">觀察：d<sub>k</sub>=2 時兩條線幾乎相同；d<sub>k</sub>=128 開始未縮放版本變得極尖銳；d<sub>k</sub>=256 時未縮放 max-P ≈ 1.0，幾乎沒有梯度可供學習。這就是 √d<sub>k</sub> 縮放被視為 Transformer「訓練穩定性的隱形支柱」的原因。</p>
+<p style="font-size:.85rem;color:var(--c-ink-light);margin-top:10px" data-lang="en">Watch: at d<sub>k</sub>=2 the two curves match; from d<sub>k</sub>=128 the unscaled version sharpens dramatically; at d<sub>k</sub>=256 max-P ≈ 1.0 with virtually no gradient. This is why √d<sub>k</sub> scaling is the "invisible pillar of training stability".</p>
+</div></section>
 
-x = torch.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">128</span>, <span class="num">512</span>)               <span class="comment"># (B, L, D)</span>
-h = encoder(x)                                  <span class="comment"># same shape</span></pre></div>
-<div class="code-tab-content" id="tf1"><pre>inputs = tf.keras.<span class="func">Input</span>((<span class="num">128</span>, <span class="num">512</span>))
-x = layers.<span class="func">MultiHeadAttention</span>(num_heads=<span class="num">8</span>, key_dim=<span class="num">64</span>)(inputs, inputs)
-x = layers.<span class="func">LayerNormalization</span>()(layers.<span class="func">Add</span>()([inputs, x]))
-ffn = tf.keras.<span class="func">Sequential</span>([layers.<span class="func">Dense</span>(<span class="num">2048</span>, activation=<span class="str">'gelu'</span>), layers.<span class="func">Dense</span>(<span class="num">512</span>)])
-out = layers.<span class="func">LayerNormalization</span>()(layers.<span class="func">Add</span>()([x, ffn(x)]))
-encoder = tf.keras.<span class="func">Model</span>(inputs, out)</pre></div></div>
+<section class="section" id="interact3"><div class="section-label" data-zh="互動模擬 3" data-en="INTERACTIVE 3">互動模擬 3</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="位置編碼視覺化（Sinusoidal vs RoPE）" data-en="Positional encoding (Sinusoidal vs RoPE)">位置編碼視覺化</span></h2>
+<div data-lang="zh"><p>左邊：Vaswani 原始 sinusoidal PE 熱圖，PE(pos, 2i) = sin(pos / 10000<sup>2i/d</sup>)、PE(pos, 2i+1) = cos(...)；同一個 pos 不同 channel 看到不同頻率，使模型可學到絕對與相對位置。右邊：RoPE（Su 2021）把每對 (2i, 2i+1) 視為一個 2D 向量，乘上一個旋轉矩陣 R(pos · θ<sub>i</sub>)；點積後相對位置 (pos<sub>q</sub> − pos<sub>k</sub>) 自然湧現，相對位置編碼不需要額外查表。可拖動 pos 觀察動態。</p></div>
+<div data-lang="en"><p>Left: Vaswani's original sinusoidal PE heatmap, PE(pos, 2i) = sin(pos / 10000<sup>2i/d</sup>); same pos, different channel = different frequency. Right: RoPE (Su 2021) treats each (2i, 2i+1) pair as a 2D vector multiplied by a rotation matrix R(pos · θ<sub>i</sub>); after the dot product, relative position (pos<sub>q</sub> − pos<sub>k</sub>) emerges naturally — no lookup table. Drag pos to animate.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="序列長度" data-en="Sequence length">L <span id="valPeL">32</span></label><input type="range" id="sliderPeL" min="8" max="64" value="32" step="4"></div>
+<div class="slider-group"><label data-zh="觀察 pos" data-en="Observed pos">pos <span id="valPeP">5</span></label><input type="range" id="sliderPeP" min="0" max="31" value="5" step="1"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px">
+<div><h5 style="margin:0 0 6px;font-size:.9rem">Sinusoidal PE heatmap</h5><canvas id="peSinCanvas" width="280" height="160" style="border:1px solid var(--c-border-light);width:100%"></canvas></div>
+<div><h5 style="margin:0 0 6px;font-size:.9rem">RoPE rotation (head 0)</h5><canvas id="peRopeCanvas" width="280" height="160" style="border:1px solid var(--c-border-light);width:100%"></canvas></div>
+</div>
+<p style="font-size:.85rem;color:var(--c-ink-light);margin-top:10px" data-lang="zh">Sinusoidal 看到的是「絕對 pos × 頻率」的條紋；RoPE 看到的是同一對通道在不同 pos 旋轉到不同角度，相對 pos 差就是兩個向量的夾角差。</p>
+<p style="font-size:.85rem;color:var(--c-ink-light);margin-top:10px" data-lang="en">Sinusoidal shows stripes of "absolute pos × frequency"; RoPE shows the same channel pair rotating to different angles at different pos, so relative pos = angle difference between two vectors.</p>
+</div></section>
+
+<section class="section" id="multihead"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Multi-head 數學：為什麼一定要多頭？" data-en="Multi-head math: why multiple heads?">Multi-head 數學</span></h2>
+<div data-lang="zh"><p>單個 attention head 只能學到一種「相關性度量」（一組 Q/K 投影），但語言中關係的種類繁多：句法相鄰（adjacent）、共指（coreference）、語意相似（semantic）、語法依存（syntactic dependency）……。Multi-head attention 把 d<sub>model</sub> 拆成 h 個子空間，每個 head 在自己的子空間中學一種模式，最後 concat 並通過 W<sup>O</sup> 整合。直觀類比於 CNN：一層用多個 filter 同時學「邊緣」「轉角」「紋理」。</p></div>
+<div data-lang="en"><p>A single head learns one similarity metric (one Q/K projection), but linguistic relations are diverse: adjacency, coreference, semantic similarity, syntactic dependency, etc. Multi-head attention splits d<sub>model</sub> into h subspaces; each head learns one pattern in its subspace; concat and W<sup>O</sup> mix them. Analogous to multiple CNN filters in one layer simultaneously learning "edges", "corners", "textures".</p></div>
+
+<div class="math-block"><span class="math-label">EQ 8.2 · Multi-head attention</span>
+<div style="font-size:1rem;text-align:left;padding:6px 0;line-height:1.9;font-family:var(--font-mono)">
+head<sub>i</sub> = Attention(Q W<sub>i</sub><sup>Q</sup>, K W<sub>i</sub><sup>K</sup>, V W<sub>i</sub><sup>V</sup>)<br>
+MultiHead(Q,K,V) = Concat(head<sub>1</sub>,…,head<sub>h</sub>) W<sup>O</sup>
+</div>
+<div class="math-note" data-lang="zh">Vaswani 原論文：d<sub>model</sub>=512, h=8, d<sub>k</sub>=d<sub>v</sub>=64；GPT-3：d=12288, h=96, d<sub>k</sub>=128；LLaMA-2 70B：d=8192, h=64（GQA：8 個 KV-head）。</div>
+<div class="math-note" data-lang="en">Vaswani: d<sub>model</sub>=512, h=8, d<sub>k</sub>=d<sub>v</sub>=64; GPT-3: d=12288, h=96, d<sub>k</sub>=128; LLaMA-2 70B: d=8192, h=64 (GQA: 8 KV heads).</div>
+</div>
+
+<h3 data-zh="形狀走訪（B=2, L=128, d=512, h=8）" data-en="Shape walkthrough (B=2, L=128, d=512, h=8)">形狀走訪</h3>
+<div class="matrix-vis">x         : (B, L, d)            = (2, 128, 512)
+W_Q,W_K,W_V                       each (512, 512)
+Q = x W_Q : (B, L, d)            = (2, 128, 512)
+Reshape   : (B, L, h, d/h)       = (2, 128, 8, 64)
+Transpose : (B, h, L, d/h)       = (2, 8, 128, 64)        ← attention head-major
+
+S = Q Kᵀ / √d_k :
+  matmul on last two dims         (2, 8, 128, 128)        ← attention map
+mask + softmax (over last dim)    (2, 8, 128, 128)
+out = S V                         (2, 8, 128, 64)
+Transpose back                    (2, 128, 8, 64)
+Reshape (concat heads)            (2, 128, 512)
+out W_O                           (2, 128, 512)           ← back to d_model</div>
+
+<div data-lang="zh"><p><strong>Voita 2019（ACL Best Paper）發現：</strong>multi-head 雖然有 h 個 head，但<strong>真正可解釋且重要的 head 不到一半</strong>；其他可被 pruning 掉而效能幾乎不變。被保留的 head 通常落入幾類：(a) positional head（attend 近鄰），(b) syntactic head（attend 句法依存對象），(c) rare-token head（attend BOS 或標點，類似 "register"），(d) cross-lingual head（在多語模型中對齊翻譯對應詞）。這呼應了 head 並非冗餘設計，而是模型自動分工的結果。</p></div>
+<div data-lang="en"><p><strong>Voita 2019 (ACL Best Paper):</strong> not all heads matter — <strong>fewer than half</strong> are interpretable and important; the rest can be pruned with negligible loss. The kept heads fall into a few classes: (a) positional (attend to neighbors), (b) syntactic (attend to dependency parent), (c) rare-token (attend to BOS/punctuation — "registers"), (d) cross-lingual (align translation pairs). Heads aren't redundant by design; they self-organize into roles.</p></div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="1"><p data-lang="zh">為什麼 attention 分數要除以 √d<sub>k</sub>？</p><p data-lang="en">Why divide attention scores by √d<sub>k</sub>?</p>
+<section class="section" id="block"><div class="section-label" data-zh="架構" data-en="ARCH">架構</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Transformer block 詳解：Pre-LN vs Post-LN" data-en="Transformer block: Pre-LN vs Post-LN">Transformer block 詳解</span></h2>
+<div data-lang="zh"><p>原始論文（Vaswani 2017）採用 <strong>Post-LN</strong>：LayerNorm 在每個子層的「殘差加總之後」。後續實踐（Xiong 2020, ICML; OpenAI GPT-2/3, BERT-large）發現 Post-LN 訓練不穩、需要極小心的 learning-rate warmup。<strong>Pre-LN</strong>（LayerNorm 在子層之前）更穩定、可以省去 warmup、深層也不會 NaN。當代幾乎所有大型 LLM（GPT-3+/LLaMA/PaLM/Gemini）採用 Pre-LN 或其變體（RMSNorm + Pre-LN）。</p></div>
+<div data-lang="en"><p>The original paper (Vaswani 2017) used <strong>Post-LN</strong>: LayerNorm after the residual add. Subsequent work (Xiong 2020 ICML; OpenAI GPT-2/3, BERT-large) found Post-LN unstable, requiring careful warmup. <strong>Pre-LN</strong> (LayerNorm before the sub-layer) is more stable, skips warmup, and works at depth. Modern LLMs (GPT-3+/LLaMA/PaLM/Gemini) use Pre-LN or variants (RMSNorm + Pre-LN).</p></div>
+
+<div class="compare-twoside">
+<div class="cmp-pane bad"><h5>Post-LN (Vaswani 2017)</h5><pre style="font-size:.78rem;line-height:1.45;font-family:var(--font-mono);color:#7f1d1d;background:transparent;border:none;padding:0;margin:0">x = LN(x + Attn(x))
+x = LN(x + FFN(x))</pre><ul style="margin-top:8px;color:#7f1d1d"><li data-lang="zh">深層梯度方差爆炸/消失</li><li data-lang="en">Gradient variance blows up at depth</li><li data-lang="zh">需要精心調 warmup（4k-10k 步）</li><li data-lang="en">Needs careful warmup (4k-10k steps)</li><li data-lang="zh">小心 NaN，要 fp16 loss-scaling</li><li data-lang="en">NaN-prone, needs fp16 loss scaling</li></ul></div>
+<div class="cmp-pane good"><h5>Pre-LN (modern default)</h5><pre style="font-size:.78rem;line-height:1.45;font-family:var(--font-mono);color:var(--c-accent-dark);background:transparent;border:none;padding:0;margin:0">x = x + Attn(LN(x))
+x = x + FFN(LN(x))</pre><ul style="margin-top:8px;color:var(--c-accent-dark)"><li data-lang="zh">殘差路徑無 LN，梯度暢通</li><li data-lang="en">Residual path bypasses LN, gradients flow</li><li data-lang="zh">可訓 1000+ 層（DeepNet 2022）</li><li data-lang="en">Trainable to 1000+ layers (DeepNet 2022)</li><li data-lang="zh">warmup 可選；GPT/LLaMA 標準</li><li data-lang="en">Warmup optional; GPT/LLaMA standard</li></ul></div>
+</div>
+
+<div class="flowchart">
+<svg viewBox="0 0 880 320" xmlns="http://www.w3.org/2000/svg" style="background:transparent">
+<defs><marker id="ar3" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#1a6b5a"/></marker></defs>
+<g font-family="DM Sans" font-size="11" text-anchor="middle">
+<!-- Post-LN block (left) -->
+<text x="180" y="22" font-size="14" font-weight="700" fill="#c0392b">Post-LN (original)</text>
+<rect x="100" y="40" width="160" height="32" rx="6" fill="#fff" stroke="#888"/><text x="180" y="60">Input x</text>
+<line x1="180" y1="72" x2="180" y2="92" stroke="#1a6b5a" marker-end="url(#ar3)"/>
+<rect x="100" y="92" width="160" height="36" rx="6" fill="#fff" stroke="#1a6b5a"/><text x="180" y="113">Multi-Head Self-Attn</text>
+<line x1="180" y1="128" x2="180" y2="148" stroke="#1a6b5a" marker-end="url(#ar3)"/>
+<rect x="100" y="148" width="160" height="30" rx="6" fill="#fde8e5" stroke="#c0392b"/><text x="180" y="168" font-weight="600">Add &amp; LN  ← LN here</text>
+<line x1="180" y1="178" x2="180" y2="198" stroke="#1a6b5a" marker-end="url(#ar3)"/>
+<rect x="100" y="198" width="160" height="36" rx="6" fill="#fff" stroke="#1a6b5a"/><text x="180" y="219">FFN (GELU)</text>
+<line x1="180" y1="234" x2="180" y2="254" stroke="#1a6b5a" marker-end="url(#ar3)"/>
+<rect x="100" y="254" width="160" height="30" rx="6" fill="#fde8e5" stroke="#c0392b"/><text x="180" y="274" font-weight="600">Add &amp; LN  ← LN here</text>
+<!-- residual arrows -->
+<path d="M 100 56 Q 60 56 60 163 Q 60 163 100 163" stroke="#c0392b" stroke-dasharray="4 3" fill="none"/><text x="40" y="110" fill="#c0392b">resid</text>
+<path d="M 100 178 Q 70 178 70 269 Q 70 269 100 269" stroke="#c0392b" stroke-dasharray="4 3" fill="none"/>
+
+<!-- Pre-LN block (right) -->
+<text x="700" y="22" font-size="14" font-weight="700" fill="#1a6b5a">Pre-LN (modern)</text>
+<rect x="620" y="40" width="160" height="32" rx="6" fill="#fff" stroke="#888"/><text x="700" y="60">Input x</text>
+<line x1="700" y1="72" x2="700" y2="92" stroke="#1a6b5a" marker-end="url(#ar3)"/>
+<rect x="620" y="92" width="160" height="30" rx="6" fill="#e6f4f0" stroke="#1a6b5a"/><text x="700" y="112" font-weight="600">LN  ← LN here</text>
+<line x1="700" y1="122" x2="700" y2="142" stroke="#1a6b5a" marker-end="url(#ar3)"/>
+<rect x="620" y="142" width="160" height="36" rx="6" fill="#fff" stroke="#1a6b5a"/><text x="700" y="163">Multi-Head Self-Attn</text>
+<line x1="700" y1="178" x2="700" y2="198" stroke="#1a6b5a" marker-end="url(#ar3)"/>
+<rect x="620" y="198" width="160" height="30" rx="6" fill="#e6f4f0" stroke="#1a6b5a"/><text x="700" y="218" font-weight="600">LN  ← LN here</text>
+<line x1="700" y1="228" x2="700" y2="248" stroke="#1a6b5a" marker-end="url(#ar3)"/>
+<rect x="620" y="248" width="160" height="36" rx="6" fill="#fff" stroke="#1a6b5a"/><text x="700" y="269">FFN (GELU)</text>
+<!-- residual arrows (pure resid, no LN) -->
+<path d="M 620 56 Q 560 56 560 162 Q 560 162 620 162" stroke="#1a6b5a" fill="none"/><text x="540" y="110" fill="#1a6b5a">resid (clean)</text>
+<path d="M 620 188 Q 570 188 570 266 Q 570 266 620 266" stroke="#1a6b5a" fill="none"/>
+</g></svg>
+</div>
+
+<div class="term-glossary">
+<h5 data-zh="FFN sublayer 重點" data-en="FFN sublayer essentials">FFN sublayer 重點</h5>
+<dl>
+<dt>FFN(x) = W₂ · GELU(W₁ x + b₁) + b₂</dt><dd data-lang="zh">兩層 MLP，d<sub>ff</sub> 通常 4d<sub>model</sub>（Vaswani 2017）；佔總參數量 60-65%。</dd><dd data-lang="en">Two-layer MLP, d<sub>ff</sub> typically = 4 × d<sub>model</sub> (Vaswani 2017); ~60-65% of total params.</dd>
+<dt>SwiGLU (Shazeer 2020 / LLaMA)</dt><dd data-lang="zh">FFN(x) = (x W₁) ⊙ SiLU(x W₂) W₃，3 個矩陣；參數量補回到 2/3 × 4d 以保 FLOPs 不變。LLaMA/PaLM/Gemini 預設。</dd><dd data-lang="en">FFN(x) = (x W₁) ⊙ SiLU(x W₂) W₃ — three matrices; param-count adjusted to ⅔ × 4d to preserve FLOPs. LLaMA/PaLM/Gemini default.</dd>
+<dt>RMSNorm (Zhang &amp; Sennrich 2019)</dt><dd data-lang="zh">不減 mean，只除 RMS；比 LayerNorm 快約 7-15%，效能相當。LLaMA、PaLM、Gemini 採用。</dd><dd data-lang="en">No mean subtraction, divide by RMS only; ~7-15% faster than LayerNorm with comparable quality. Used in LLaMA, PaLM, Gemini.</dd>
+</dl>
+</div>
+</section>
+
+<section class="section" id="pe-compare"><div class="section-label" data-zh="比較" data-en="COMPARE">比較</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="位置編碼方案比較" data-en="Positional encoding schemes compared">位置編碼方案比較</span></h2>
+<div data-lang="zh"><p>因為 self-attention 對 token 順序是 permutation-equivariant（打亂順序，輸出也跟著打亂，但 token 本身的表示不變），必須注入位置資訊。常見方案：</p></div>
+<div data-lang="en"><p>Since self-attention is permutation-equivariant (shuffle inputs → outputs shuffle accordingly, but token representations unchanged), position must be injected. Common schemes:</p></div>
+
+<table class="comp-table">
+<thead><tr><th data-zh="方案" data-en="Scheme">方案</th><th data-zh="加在哪" data-en="Added where">加在哪</th><th data-zh="相對/絕對" data-en="Relative/absolute">相對/絕對</th><th data-zh="長度外推" data-en="Length extrapolation">長度外推</th><th data-zh="代表模型" data-en="Used by">代表模型</th></tr></thead>
+<tbody>
+<tr><td>Sinusoidal (Vaswani 2017)</td><td data-zh="加在 token embedding（addition）" data-en="Added to token embedding">embedding+</td><td data-zh="絕對（含相對 trick）" data-en="Absolute (relative trick)">絕對</td><td data-zh="差（訓 512 推 2048 退化）" data-en="Poor">差</td><td>原始 Transformer</td></tr>
+<tr><td>Learned absolute (Devlin 2018)</td><td data-zh="加在 token embedding" data-en="Added to embedding">embedding+</td><td data-zh="絕對" data-en="Absolute">絕對</td><td data-zh="差（超過 max_pos 即失效）" data-en="Fails beyond max_pos">差</td><td>BERT, GPT-2, ViT</td></tr>
+<tr><td>RoPE (Su 2021)</td><td data-zh="作用於 Q/K（旋轉，乘法）" data-en="Applied to Q/K (rotation)">Q,K (rotate)</td><td data-zh="相對" data-en="Relative">相對</td><td data-zh="中（搭配 NTK scaling 可外推 4-8×）" data-en="Medium (NTK scaling extends 4-8×)">中</td><td>LLaMA, PaLM, Mistral, Gemma</td></tr>
+<tr><td>ALiBi (Press 2022)</td><td data-zh="加在 attention score（線性偏置）" data-en="Added to attention score (linear bias)">attn score+</td><td data-zh="相對" data-en="Relative">相對</td><td data-zh="優（訓 1k 推 16k 仍工作）" data-en="Strong (train 1k → infer 16k)">優</td><td>BLOOM, MPT</td></tr>
+<tr><td>NoPE (Kazemnejad 2023)</td><td data-zh="不加（decoder-only causal mask 隱含位置）" data-en="None (causal mask carries position)">—</td><td data-zh="隱含" data-en="Implicit">—</td><td data-zh="意外地好（在 length-gen 任務）" data-en="Surprisingly OK">中</td><td data-zh="實驗模型" data-en="Experimental">實驗</td></tr>
+</tbody>
+</table>
+
+<div class="compare-twoside">
+<div class="cmp-pane"><h5 style="color:var(--c-accent-dark)">RoPE（旋轉位置編碼）</h5>
+<p data-lang="zh">每對 (2i, 2i+1) 通道乘上 R(pos · θ<sub>i</sub>)，等同於把每個 Q/K 拆成複數平面上的旋轉。dot product 後，q·k 自動展開成只依賴 (pos<sub>q</sub> − pos<sub>k</sub>) 的形式——相對位置！</p>
+<p data-lang="en">Each (2i, 2i+1) channel pair is multiplied by R(pos · θ<sub>i</sub>), equivalent to a rotation in the complex plane. After dot product, q·k automatically reduces to a form depending only on (pos<sub>q</sub> − pos<sub>k</sub>) — relative position.</p>
+<ul><li data-lang="zh">優：相對位置「免費」湧現</li><li data-lang="en">Pro: relative position emerges for free</li><li data-lang="zh">優：可與 FlashAttention 完全相容</li><li data-lang="en">Pro: fully FlashAttention-compatible</li><li data-lang="zh">缺：外推超過訓練長度仍會退化</li><li data-lang="en">Con: degrades beyond train length</li></ul>
+</div>
+<div class="cmp-pane"><h5 style="color:var(--c-accent-dark)">ALiBi（線性偏置）</h5>
+<p data-lang="zh">直接在 attention logits 上加一個與 (pos<sub>q</sub> − pos<sub>k</sub>) 線性遞減的負值 −m·|i−j|，每個 head 有自己的 slope m。完全無需位置 embedding。</p>
+<p data-lang="en">Add a head-specific linear penalty −m·|i−j| directly to attention logits, where m differs per head. No positional embedding at all.</p>
+<ul><li data-lang="zh">優：訓 1k 推 16k 性能幾乎不掉</li><li data-lang="en">Pro: train 1k → infer 16k with little loss</li><li data-lang="zh">優：零額外參數</li><li data-lang="en">Pro: zero extra parameters</li><li data-lang="zh">缺：對「精確絕對位置」任務較弱</li><li data-lang="en">Con: weaker on exact-position tasks</li></ul>
+</div>
+</div>
+</section>
+
+<section class="section" id="archfamily"><div class="section-label" data-zh="架構家族" data-en="ARCH FAMILY">架構家族</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="Encoder-only / Decoder-only / Encoder-Decoder" data-en="Encoder-only / Decoder-only / Encoder-Decoder">三大架構家族</span></h2>
+<div data-lang="zh"><p>同樣是 Transformer，可依「注意力是否被遮罩」分成三類，影響適用任務與訓練方式：</p></div>
+<div data-lang="en"><p>The same Transformer block, depending on which attention is masked, splits into three families with different tasks and training:</p></div>
+
+<div class="compare-twoside" style="grid-template-columns:repeat(3, 1fr)">
+<div class="cmp-pane"><h5 style="color:var(--c-accent-dark)">Encoder-only · BERT 家族</h5>
+<ul><li data-lang="zh">雙向 self-attention（每個 token 看左也看右）</li><li data-lang="en">Bidirectional self-attention (sees left + right)</li><li data-lang="zh">Masked Language Modeling 預訓練</li><li data-lang="en">Masked LM pretraining</li><li data-lang="zh">擅長：分類、NER、抽取式問答</li><li data-lang="en">Best for: classification, NER, extractive QA</li><li data-lang="zh">代表：BERT, RoBERTa, DeBERTa, ELECTRA</li><li data-lang="en">e.g.: BERT, RoBERTa, DeBERTa, ELECTRA</li><li data-lang="zh">生物：DNABERT, ESM-1b/2, scBERT</li><li data-lang="en">Bio: DNABERT, ESM-1b/2, scBERT</li></ul>
+</div>
+<div class="cmp-pane"><h5 style="color:var(--c-accent-dark)">Decoder-only · GPT 家族</h5>
+<ul><li data-lang="zh">Causal mask（每個 token 只看左）</li><li data-lang="en">Causal mask (each token sees only left)</li><li data-lang="zh">Next-token prediction 預訓練</li><li data-lang="en">Next-token prediction pretraining</li><li data-lang="zh">擅長：生成、in-context learning、agent</li><li data-lang="en">Best for: generation, in-context learning</li><li data-lang="zh">代表：GPT-2/3/4, LLaMA, Mistral, Gemma</li><li data-lang="en">e.g.: GPT-2/3/4, LLaMA, Mistral, Gemma</li><li data-lang="zh">生物：scGPT, Geneformer, ProGen2, ESM3</li><li data-lang="en">Bio: scGPT, Geneformer, ProGen2, ESM3</li></ul>
+</div>
+<div class="cmp-pane"><h5 style="color:var(--c-accent-dark)">Encoder-Decoder · T5 家族</h5>
+<ul><li data-lang="zh">Encoder 雙向 + Decoder causal + cross-attention</li><li data-lang="en">Bidirectional encoder + causal decoder + cross-attn</li><li data-lang="zh">Span-corruption / Seq2Seq 預訓練</li><li data-lang="en">Span-corruption / seq2seq pretraining</li><li data-lang="zh">擅長：翻譯、摘要、QA</li><li data-lang="en">Best for: translation, summarization, QA</li><li data-lang="zh">代表：T5, BART, mT5, FLAN-T5, mBART</li><li data-lang="en">e.g.: T5, BART, mT5, FLAN-T5, mBART</li><li data-lang="zh">生物：AlphaFold 2 Evoformer (custom)</li><li data-lang="en">Bio: AlphaFold 2 Evoformer (custom)</li></ul>
+</div>
+</div>
+
+<div data-lang="zh"><p><strong>causal mask 實作：</strong>在 softmax 之前，把 S 矩陣上三角（j &gt; i 的位置）填入 −∞；softmax(−∞)=0，未來 token 的權重就被歸零。實作上常用 torch.triu 或 attention_mask=tril(L,L).bool()。</p></div>
+<div data-lang="en"><p><strong>Causal mask in practice:</strong> before softmax, set the upper triangle of S (positions j &gt; i) to −∞; softmax(−∞)=0 zeros out future tokens. In PyTorch this is torch.triu or attention_mask = tril(L,L).bool().</p></div>
+</section>
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞表" data-en="GLOSSARY">名詞表</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="核心專有名詞 20+" data-en="Core terminology 20+">核心專有名詞 20+</span></h2>
+
+<div class="term-glossary">
+<h5 data-zh="Attention 構件" data-en="Attention building blocks">Attention 構件</h5>
+<dl>
+<dt>Query (Q)</dt><dd data-lang="zh">「我在問什麼？」由當前 token 投影而成。形狀 (L, d<sub>k</sub>)。</dd><dd data-lang="en">"What am I asking?" Projected from current token; shape (L, d<sub>k</sub>).</dd>
+<dt>Key (K)</dt><dd data-lang="zh">「我能提供什麼資訊？」由所有候選 token 投影。形狀 (L, d<sub>k</sub>)。</dd><dd data-lang="en">"What info can I offer?" Projected from candidate tokens; shape (L, d<sub>k</sub>).</dd>
+<dt>Value (V)</dt><dd data-lang="zh">「我實際的內容是什麼？」最後加權的對象。形狀 (L, d<sub>v</sub>)。</dd><dd data-lang="en">"What is my actual content?" The vector that gets weighted; shape (L, d<sub>v</sub>).</dd>
+<dt>Attention head</dt><dd data-lang="zh">一組獨立的 (Q, K, V) 投影；學一種特定的相關性模式。</dd><dd data-lang="en">One independent (Q, K, V) triplet; learns one similarity pattern.</dd>
+<dt>Multi-head</dt><dd data-lang="zh">h 個 head 並聯，每個 head 在 d/h 維子空間運作；最後 concat + W<sup>O</sup>。</dd><dd data-lang="en">h heads run in parallel in d/h subspaces; concat + W<sup>O</sup>.</dd>
+<dt>Softmax temperature τ</dt><dd data-lang="zh">softmax(s/τ)：τ→0 接近 one-hot；τ→∞ 接近均勻。Attention 中 τ=√d<sub>k</sub>。</dd><dd data-lang="en">softmax(s/τ): τ→0 ≈ one-hot, τ→∞ ≈ uniform. In attention τ=√d<sub>k</sub>.</dd>
+</dl>
+</div>
+
+<div class="term-glossary">
+<h5 data-zh="Mask 與位置" data-en="Masks &amp; positions">Mask 與位置</h5>
+<dl>
+<dt>Causal mask (lookahead mask)</dt><dd data-lang="zh">decoder 用，禁止 token i 看到 token j (j&gt;i)。實作：S 的上三角填 −∞。</dd><dd data-lang="en">Decoder-only; forbids token i from seeing token j (j&gt;i). Upper triangle of S set to −∞.</dd>
+<dt>Padding mask</dt><dd data-lang="zh">把 [PAD] 位置的 K/V 在 softmax 前設 −∞，避免 attention 浪費在 padding。</dd><dd data-lang="en">Set K/V at [PAD] positions to −∞ before softmax; avoid attending to padding.</dd>
+<dt>Attention mask (broad)</dt><dd data-lang="zh">總稱：任何在 softmax 前對 S 加的 mask（causal、padding、sliding window 等）。</dd><dd data-lang="en">Umbrella term for any mask added to S before softmax (causal, padding, sliding window…).</dd>
+<dt>Positional encoding (PE)</dt><dd data-lang="zh">注入順序資訊；可為加法（sin / learned）或乘法（RoPE）或偏置（ALiBi）。</dd><dd data-lang="en">Inject order info; additive (sin / learned), multiplicative (RoPE), or bias (ALiBi).</dd>
+<dt>Sinusoidal PE</dt><dd data-lang="zh">PE(pos, 2i)=sin(pos/10000^(2i/d))。原始論文選擇。</dd><dd data-lang="en">PE(pos, 2i)=sin(pos/10000^(2i/d)). Vaswani's original choice.</dd>
+<dt>Learned PE</dt><dd data-lang="zh">把 PE 當成 nn.Embedding(max_len, d) 學習。BERT/ViT 用。</dd><dd data-lang="en">PE = nn.Embedding(max_len, d), learned. BERT/ViT.</dd>
+<dt>RoPE (Rotary)</dt><dd data-lang="zh">乘法旋轉，相對位置自然湧現；LLaMA/PaLM 標準。</dd><dd data-lang="en">Multiplicative rotation; relative position emerges naturally. LLaMA/PaLM standard.</dd>
+<dt>ALiBi</dt><dd data-lang="zh">在 attention logits 加線性距離偏置，最強長度外推。</dd><dd data-lang="en">Linear distance bias added to logits; strongest length extrapolation.</dd>
+</dl>
+</div>
+
+<div class="term-glossary">
+<h5 data-zh="Normalization &amp; sublayer" data-en="Normalization &amp; sublayer">Normalization &amp; sublayer</h5>
+<dl>
+<dt>LayerNorm (Ba 2016)</dt><dd data-lang="zh">對每個 token 沿 d 維做 (x−μ)/σ；參數 γ, β。</dd><dd data-lang="en">Per-token, along d: (x−μ)/σ; learnable γ, β.</dd>
+<dt>RMSNorm (Zhang &amp; Sennrich 2019)</dt><dd data-lang="zh">不減 mean，只除 RMS；LLaMA 標準，省 7-15% 計算。</dd><dd data-lang="en">No mean subtraction, just RMS divide; LLaMA default, 7-15% faster.</dd>
+<dt>Residual connection</dt><dd data-lang="zh">x ← x + sublayer(x)；保梯度、加深可行。</dd><dd data-lang="en">x ← x + sublayer(x); preserves gradient, enables depth.</dd>
+<dt>FFN sublayer</dt><dd data-lang="zh">兩層 position-wise MLP（GELU/SiLU）；佔總參數 60-65%。</dd><dd data-lang="en">Two-layer position-wise MLP (GELU/SiLU); ~60-65% of params.</dd>
+<dt>Pre-LN</dt><dd data-lang="zh">LN 在子層前（殘差路徑乾淨）；訓練穩定，當代主流。</dd><dd data-lang="en">LN before the sublayer (clean residual path); stable, modern default.</dd>
+<dt>Post-LN</dt><dd data-lang="zh">LN 在子層後（殘差加總後再 LN）；原始論文。</dd><dd data-lang="en">LN after the sublayer (after residual add); Vaswani original.</dd>
+</dl>
+</div>
+
+<div class="term-glossary">
+<h5 data-zh="推理階段（inference）" data-en="Inference-stage">推理階段</h5>
+<dl>
+<dt>KV cache</dt><dd data-lang="zh">decoder 推理時每步只需新增 1 個 token 的 Q，但 K/V 需要過去所有 token——快取 K, V 避免重算。記憶體 ∝ 2·n_layers·n_heads·L·d_k。</dd><dd data-lang="en">During decoder inference, each step adds one new Q, but needs all past K/V — cache K, V to avoid recompute. Memory ∝ 2·n_layers·n_heads·L·d_k.</dd>
+<dt>Attention sink (Xiao 2024 ICLR)</dt><dd data-lang="zh">streaming generation 時，模型對開頭幾個 token 賦予異常高權重（softmax 必須有 outlet）；保留前 4 個 KV 即可穩定長對話。</dd><dd data-lang="en">In streaming generation, models give disproportionate weight to the first few tokens (softmax needs an outlet). Keep the first 4 KVs to stabilize long dialogue.</dd>
+<dt>Sliding window attention</dt><dd data-lang="zh">每個 token 只 attend 最近 W 個 token（Longformer, Mistral）；複雜度 O(L·W)。</dd><dd data-lang="en">Each token attends to the last W tokens (Longformer, Mistral); cost O(L·W).</dd>
+<dt>Grouped Query Attention (GQA)</dt><dd data-lang="zh">Ainslie 2023；多個 Q head 共享 1 個 KV head；MQA(極端共享)/GQA(分組)/MHA(獨立) 三者折衷。LLaMA-2 70B、Mistral 採用。</dd><dd data-lang="en">Ainslie 2023; multiple Q heads share one KV head; MQA (full share) / GQA (grouped) / MHA (independent) trade-offs. LLaMA-2 70B and Mistral use GQA.</dd>
+<dt>Flash attention (Dao 2022/2023/2024)</dt><dd data-lang="zh">IO-aware exact attention：在 SRAM 上 tile QKᵀ + softmax + V，不實體化 N×N。v1 → v2 → v3。</dd><dd data-lang="en">IO-aware exact attention: tile QKᵀ + softmax + V in SRAM without materializing the N×N matrix. v1 → v2 → v3.</dd>
+</dl>
+</div>
+</section>
+
+<section class="section" id="complexity"><div class="section-label" data-zh="複雜度" data-en="COMPLEXITY">複雜度</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="計算複雜度與優化" data-en="Compute complexity & optimization">計算複雜度與優化</span></h2>
+<div data-lang="zh"><p>標準 self-attention 的時間與記憶體都是 O(L²·d)（L 是序列長度，d 是 d<sub>model</sub>）。當 L=4k 時尚可，L=128k 時 attention 矩陣本身就需要 ~64 GB——這是現代 LLM「長上下文」的核心障礙。多年來研究者提出大量替代方案：</p></div>
+<div data-lang="en"><p>Vanilla self-attention costs O(L²·d) in both time and memory (L = sequence length, d = d<sub>model</sub>). At L=4k it's fine; at L=128k the attention matrix alone is ~64 GB — the central obstacle to long context in modern LLMs. Many approximations have been proposed:</p></div>
+
+<table class="comp-table">
+<thead><tr><th data-zh="方案" data-en="Method">方案</th><th data-zh="複雜度" data-en="Complexity">複雜度</th><th data-zh="精確性" data-en="Exact?">精確</th><th data-zh="代表作" data-en="Reference">代表</th><th data-zh="備註" data-en="Note">備註</th></tr></thead>
+<tbody>
+<tr><td data-zh="Vanilla attention" data-en="Vanilla attention">Vanilla</td><td>O(L²·d)</td><td>✓ exact</td><td>Vaswani 2017</td><td data-zh="基線" data-en="Baseline">基線</td></tr>
+<tr><td>FlashAttention</td><td>O(L²·d) FLOPs，O(L) HBM</td><td>✓ exact</td><td>Dao 2022 / 2023 / 2024</td><td data-zh="IO-aware；SRAM tile" data-en="IO-aware; SRAM tiling">IO-aware tile</td></tr>
+<tr><td data-zh="Sparse / local（sliding window）" data-en="Sparse / local (sliding window)">Sparse / sliding</td><td>O(L·W·d)</td><td data-zh="近似" data-en="approx">近似</td><td>Longformer (Beltagy 2020), BigBird (Zaheer 2020), Mistral</td><td data-zh="局部+少數 global" data-en="Local + few global">局部 + global</td></tr>
+<tr><td>Linear attention</td><td>O(L·d²)</td><td data-zh="近似" data-en="approx">近似</td><td>Performer (Choromanski 2021), Linformer (Wang 2020)</td><td data-zh="kernel 重排" data-en="Kernel re-order">kernel 重排</td></tr>
+<tr><td>State-Space Model</td><td>O(L·d)</td><td data-zh="近似" data-en="approx">近似</td><td>Mamba (Gu &amp; Dao 2024), S4 (Gu 2022)</td><td data-zh="無 attention，連續系統離散化" data-en="No attention, discretized SSM">無 attention</td></tr>
+<tr><td>Recurrence-style</td><td>O(L·d)</td><td data-zh="近似" data-en="approx">近似</td><td>RWKV (Peng 2023), RetNet (Sun 2023)</td><td data-zh="可並行訓練、序列推理" data-en="Parallel train, sequential infer">訓並行/推串行</td></tr>
+</tbody>
+</table>
+
+<div data-lang="zh"><p><strong>FlashAttention 關鍵直覺：</strong>GPU 的 HBM (high-bandwidth memory) 雖然容量大但頻寬低；on-chip SRAM 容量小但頻寬高 10×。傳統實作把整個 N×N 矩陣寫進 HBM 又讀回來，搬運成本主導。FlashAttention 把 Q/K/V 切成小 tile（如 128×128），在 SRAM 上算完 softmax 和 V 加權再寫回——一次運算 IO 次數從 O(N²d) 降到 O(N²d²/M)（M=SRAM 容量）。v2 (2023) 進一步改進 work partitioning；v3 (2024) 在 H100 上用 FP8 + 異步調度，達到 75% 理論吞吐。</p></div>
+<div data-lang="en"><p><strong>FlashAttention key intuition:</strong> GPU HBM is large but slow; on-chip SRAM is small but ~10× faster bandwidth. Naive implementations write the N×N matrix to HBM and read it back — IO dominates. FlashAttention tiles Q/K/V (e.g., 128×128), computes softmax + V-weighting fully in SRAM, then writes back; IO drops from O(N²d) to O(N²d²/M) (M = SRAM size). v2 (2023) improves work partitioning; v3 (2024) uses FP8 + async scheduling on H100, reaching ~75 % of theoretical FLOPs.</p></div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">2-4×</span><span class="kpi-label">FlashAttention v1 speed-up</span></div>
+<div class="kpi-card"><span class="kpi-val">2×</span><span class="kpi-label">FlashAttention v2 vs v1</span></div>
+<div class="kpi-card"><span class="kpi-val">~1.5-2×</span><span class="kpi-label">FlashAttention v3 vs v2 (H100)</span></div>
+<div class="kpi-card warn"><span class="kpi-val">10×</span><span class="kpi-label" data-zh="SRAM/HBM 頻寬比" data-en="SRAM/HBM bandwidth ratio">SRAM/HBM 頻寬比</span></div>
+</div>
+</section>
+
+<section class="section" id="training"><div class="section-label" data-zh="訓練實務" data-en="TRAINING">訓練實務</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="訓練實務：warmup, dropout, gradient clipping" data-en="Training practice: warmup, dropout, gradient clipping">訓練實務</span></h2>
+<div data-lang="zh"><p>Transformer 雖然強，但<strong>對超參數極挑剔</strong>：忘了 warmup、用了普通 lr schedule、batch 太小、忘了 dropout——任一條件出錯都能讓 loss 爆 NaN 或永遠不收斂。下方是 Vaswani 原論文 + 後續最佳實踐的 recipe：</p></div>
+<div data-lang="en"><p>Transformers are powerful but <strong>fussy about hyperparameters</strong>: forget warmup, use a generic lr schedule, too-small batch, no dropout — any single misstep can blow up the loss to NaN or stall convergence. The recipe below blends Vaswani's original and later best practice:</p></div>
+
+<div class="term-glossary">
+<h5 data-zh="標準訓練 recipe" data-en="Standard training recipe">標準訓練 recipe</h5>
+<dl>
+<dt>1. Optimizer = AdamW，β₁=0.9, β₂=0.98 (或 0.95), ε=1e-9</dt><dd data-lang="zh">Vaswani 用 β₂=0.98（大 batch）；GPT 系列用 0.95；ε 比預設小（1e-9 vs 1e-8）。</dd><dd data-lang="en">Vaswani used β₂=0.98 (large batch); GPT uses 0.95; ε smaller than default (1e-9 vs 1e-8).</dd>
+<dt>2. lr schedule = Noam / inverse-sqrt 或 cosine + warmup</dt><dd data-lang="zh">Noam: lr = d<sup>−0.5</sup> · min(step<sup>−0.5</sup>, step·warmup<sup>−1.5</sup>)。warmup 通常 4k-10k 步。現代 LLM 多用 cosine decay。</dd><dd data-lang="en">Noam: lr = d<sup>−0.5</sup> · min(step<sup>−0.5</sup>, step·warmup<sup>−1.5</sup>). Warmup typically 4k-10k steps. Modern LLMs prefer cosine decay.</dd>
+<dt>3. Warmup 為什麼必要？</dt><dd data-lang="zh">初始時權重隨機、Adam 的 v̂ 估計不準，lr 太大會打壞 LN 統計；warmup 讓 Adam 慢慢累積 momentum 統計。Liu 2020 證明 Post-LN 必須 warmup，Pre-LN 可省略。</dd><dd data-lang="en">Early on, weights are random and Adam's v̂ estimate is poor; high lr destabilizes LN stats. Warmup lets Adam accumulate momentum. Liu 2020 showed Post-LN must have warmup; Pre-LN can skip it.</dd>
+<dt>4. Dropout</dt><dd data-lang="zh">原論文 P=0.1，加在 (a) attention 權重、(b) FFN 後、(c) embedding 上。大模型（&gt;1B）常設為 0。</dd><dd data-lang="en">Original P=0.1, applied to (a) attention weights, (b) post-FFN, (c) embedding. Large models (&gt;1B) often set to 0.</dd>
+<dt>5. Gradient clipping</dt><dd data-lang="zh">‖g‖<sub>2</sub> 超過 1.0（或 0.5）就 rescale；防止偶爾的大 batch 把模型炸壞。</dd><dd data-lang="en">Rescale ‖g‖<sub>2</sub> if it exceeds 1.0 (or 0.5); guards against occasional bad batches.</dd>
+<dt>6. Label smoothing</dt><dd data-lang="zh">ε=0.1：把 one-hot 目標 (1, 0, …, 0) 改成 (1−ε, ε/(V−1), …)；BLEU 提升 ~0.5。</dd><dd data-lang="en">ε=0.1: replace one-hot target with (1−ε, ε/(V−1), …); ~0.5 BLEU gain.</dd>
+<dt>7. Mixed precision (fp16 / bf16)</dt><dd data-lang="zh">bf16 不需要 loss scaling、動態範圍大、適合 LLM；fp16 訓練必須 loss scaling。</dd><dd data-lang="en">bf16 needs no loss scaling, has wide dynamic range — best for LLMs; fp16 requires loss scaling.</dd>
+<dt>8. Batch size / token budget</dt><dd data-lang="zh">越大越好（Chinchilla 表示 20 tokens/param）；GPT-3 batch=3.2M tokens，LLaMA-2 batch=4M。</dd><dd data-lang="en">Bigger is better (Chinchilla: 20 tokens/param); GPT-3 batch = 3.2M tokens, LLaMA-2 = 4M.</dd>
+</dl>
+</div>
+
+<div class="try-it">
+<h4 data-zh="試試看：診斷 NaN" data-en="Try it: diagnose NaN">試試看：診斷 NaN</h4>
+<p data-lang="zh">如果你的 loss 在第 200-500 步突然變 NaN：(1) 檢查是否 Pre-LN？(2) warmup 步數夠嗎？(3) gradient clip 開了嗎？(4) 有沒有用 fp16 但忘了 loss scale？(5) Q/K 是否經過 norm 限制？最常見一句話：「忘了 warmup + Post-LN」必爆。</p>
+<p data-lang="en">If loss goes NaN at step 200-500: (1) Pre-LN? (2) Enough warmup? (3) Gradient clip on? (4) fp16 without loss scaling? (5) Q/K norm-clipped? The most common: "no warmup + Post-LN" reliably explodes.</p>
+</div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="常見陷阱 7+" data-en="Common pitfalls 7+">常見陷阱 7+</span></h2>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 1：忘了 causal mask（decoder 變成「作弊」）" data-en="Pitfall 1: forgot causal mask (decoder cheats)">陷阱 1：忘了 causal mask</h5>
+<p data-lang="zh">訓練 GPT 類模型，loss 看似下降很快、perplexity 接近 1，但生成出的文字毫無邏輯——通常是忘了 causal mask，每個 token 可以「偷看」未來，等於把答案塞進輸入。</p>
+<p data-lang="en">Training a GPT-like model, loss drops suspiciously fast (perplexity ≈ 1), but generation is gibberish — usually causal mask was forgotten; every token "peeks" at the future, leaking the answer.</p>
+<div class="fix" data-lang="zh">用 nn.TransformerDecoderLayer 時要傳 tgt_mask=generate_square_subsequent_mask(L)；或用 torch.nn.functional.scaled_dot_product_attention(..., is_causal=True)。</div>
+<div class="fix" data-lang="en">Pass tgt_mask=generate_square_subsequent_mask(L) to nn.TransformerDecoderLayer; or use scaled_dot_product_attention(..., is_causal=True).</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 2：padding mask 漏掉" data-en="Pitfall 2: missing padding mask">陷阱 2：padding mask 漏掉</h5>
+<p data-lang="zh">變長 batch 用 [PAD] 補齊後若不 mask，attention 會把 PAD 當成「語意 token」對它分配權重；對短句的影響尤其大。</p>
+<p data-lang="en">For variable-length batches padded with [PAD], without a padding mask attention treats PAD as a real token; short sentences suffer most.</p>
+<div class="fix" data-lang="zh">建立 src_key_padding_mask: (B, L) bool（True=PAD），在 softmax 前對應位置設 −∞。</div>
+<div class="fix" data-lang="en">Build src_key_padding_mask: (B, L) bool (True = PAD); set corresponding positions to −∞ before softmax.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 3：沒 warmup → 第 100 步 NaN" data-en="Pitfall 3: no warmup → NaN at step 100">陷阱 3：沒 warmup → NaN</h5>
+<p data-lang="zh">用 Post-LN 又用固定 lr=1e-3，幾乎一定在第 100-500 步 loss=NaN。原因：Adam 的二階動量還沒累積，大 lr 直接打壞 LN 統計。</p>
+<p data-lang="en">Post-LN with fixed lr=1e-3 reliably explodes at step 100-500: Adam's second-moment estimate hasn't stabilized, large lr breaks LN stats.</p>
+<div class="fix" data-lang="zh">至少 4000 步線性 warmup；或改用 Pre-LN。</div>
+<div class="fix" data-lang="en">At least 4000 linear-warmup steps; or switch to Pre-LN.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 4：絕對 + 相對 PE 混用" data-en="Pitfall 4: mixing absolute + relative PE">陷阱 4：絕對 + 相對 PE 混用</h5>
+<p data-lang="zh">有時為了想要「兩者好處」把 sinusoidal + RoPE 同時用，反而干擾彼此；RoPE 已內含相對位置資訊，加絕對 PE 通常退化效能。</p>
+<p data-lang="en">Some try sinusoidal + RoPE for "both worlds"; they interfere. RoPE already encodes relative position; adding absolute usually hurts.</p>
+<div class="fix" data-lang="zh">擇一即可。LLaMA、Mistral 只用 RoPE；BERT 只用 learned absolute。</div>
+<div class="fix" data-lang="en">Pick one. LLaMA/Mistral use RoPE only; BERT uses learned absolute only.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 5：對「分類」任務用 decoder-only" data-en="Pitfall 5: decoder-only for classification">陷阱 5：分類任務硬用 decoder-only</h5>
+<p data-lang="zh">causal mask 讓每個 token 只能看到自己左邊，分類往往需要「整句語意」，BERT-style encoder 在 GLUE/NER 上仍打敗類似規模的 GPT。</p>
+<p data-lang="en">Causal mask only sees the left; classification needs full-sentence semantics. BERT-style encoders still beat comparable-size GPT on GLUE/NER.</p>
+<div class="fix" data-lang="zh">分類用 encoder（BERT/RoBERTa/DeBERTa）；生成用 decoder（GPT）。</div>
+<div class="fix" data-lang="en">Classification → encoder; generation → decoder.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 6：把 attention map 當「解釋」" data-en="Pitfall 6: attention map = explanation">陷阱 6：把 attention map 當作解釋</h5>
+<p data-lang="zh">Jain &amp; Wallace 2019 (NAACL) 證明 attention weight 與「輸入特徵的重要性」並非一一對應；Wiegreffe &amp; Pinter 2019 進一步澄清。直接把 attention heatmap 當解釋，可能誤導醫療/法律決策。</p>
+<p data-lang="en">Jain &amp; Wallace 2019 (NAACL) showed attention weights do not always reflect feature importance; Wiegreffe &amp; Pinter 2019 nuanced this. Using attention heatmaps directly as "explanations" can mislead in medical/legal use.</p>
+<div class="fix" data-lang="zh">配合 integrated gradients、SHAP 或 attention rollout（Abnar 2020）做交叉驗證。</div>
+<div class="fix" data-lang="en">Cross-validate with integrated gradients, SHAP, or attention rollout (Abnar 2020).</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 7：KV cache 在 batch 變長後爆顯存" data-en="Pitfall 7: KV cache OOM on long batches">陷阱 7：長對話 KV cache OOM</h5>
+<p data-lang="zh">推理時 KV cache 隨 L 線性成長，128k 上下文 + 70B 模型可能需要 &gt;40 GB；若 batch 動態變長很容易 OOM。</p>
+<p data-lang="en">During inference, KV cache scales linearly with L; 128k context + 70B model may need &gt;40 GB; dynamic batches easily OOM.</p>
+<div class="fix" data-lang="zh">用 GQA/MQA 共享 KV、量化 KV (8/4-bit)、PagedAttention (vLLM 2023) 動態分頁、或 streaming + attention sink 截斷。</div>
+<div class="fix" data-lang="en">Use GQA/MQA to share KV, quantize KV (8/4-bit), PagedAttention (vLLM 2023) for paging, or streaming + attention-sink truncation.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 8：softmax 數值不穩 / 沒 −max trick" data-en="Pitfall 8: numerically unstable softmax">陷阱 8：softmax 沒做 −max 穩定化</h5>
+<p data-lang="zh">自己手刻 softmax 沒減去 max(logits)，logit&gt;88 時 exp 直接 inf。所有現代 framework 預設都減 max，但自寫的 CUDA kernel 或 JAX function 仍要小心。</p>
+<p data-lang="en">Hand-rolled softmax without subtracting max(logits) overflows: exp(logit&gt;88) = inf. All modern frameworks do this internally, but hand-written CUDA / JAX functions need care.</p>
+<div class="fix" data-lang="zh">softmax(x) = softmax(x − max(x))；數學等價但數值穩定。</div>
+<div class="fix" data-lang="en">softmax(x) = softmax(x − max(x)); equivalent math, numerically stable.</div>
+</div>
+</section>
+
+<section class="section" id="linear-time"><div class="section-label" data-zh="進階" data-en="ADVANCED">進階</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="Linear-time alternatives：Mamba、RWKV、S4、Hyena" data-en="Linear-time alternatives: Mamba, RWKV, S4, Hyena">線性時間替代品</span></h2>
+<div data-lang="zh"><p>Transformer 的 O(L²) 成為長上下文（基因組、長對話、長視訊）的硬瓶頸，催生了一批 O(L) 替代品。它們大多以「state-space model」或「conv-style」為基底。</p></div>
+<div data-lang="en"><p>Transformer's O(L²) is the hard bottleneck for long context (genomes, long dialogue, long video), spawning a family of O(L) alternatives — mostly built on state-space models or convolution-style operators.</p></div>
+
+<div class="term-glossary">
+<h5 data-zh="主要候選方案" data-en="Main contenders">主要候選</h5>
+<dl>
+<dt>S4 (Gu, Goel, Ré 2022 ICLR)</dt><dd data-lang="zh">把連續系統 ḣ = A h + B u, y = C h + D u 離散化，用 HiPPO 初始化記憶長序列；對「Long Range Arena」基準屠榜。</dd><dd data-lang="en">Discretize ḣ = A h + B u, y = C h + D u with HiPPO init; dominated the Long Range Arena benchmark.</dd>
+<dt>H3 / Hyena (Poli 2023)</dt><dd data-lang="zh">用 FFT 卷積取代 attention，subquadratic；DNA 領域 HyenaDNA (Nguyen 2023 NeurIPS) 可處理 1M+ bp。</dd><dd data-lang="en">FFT convolution replaces attention; subquadratic. HyenaDNA (Nguyen 2023 NeurIPS) handles 1M+ bp.</dd>
+<dt>Mamba (Gu &amp; Dao 2024 COLM)</dt><dd data-lang="zh">selective SSM：A, B, C 依輸入動態變化（input-dependent），打破 LTI 限制；GPU-friendly 並用「parallel scan」高效訓練。Mamba-2 (2024) 與 Transformer 達成數學上連結。在 1.3B 規模上與同等 Transformer 對打互有勝負；長序列上明顯領先。</dd><dd data-lang="en">Selective SSM: A, B, C are input-dependent, breaking LTI; GPU-friendly via parallel scan. Mamba-2 (2024) reveals a mathematical link to Transformers. At 1.3B, ties or beats equivalent Transformers; on long sequences clearly wins.</dd>
+<dt>RWKV (Peng 2023)</dt><dd data-lang="zh">「Receptance Weighted Key Value」：訓練時當卷積（並行）、推理時當 RNN（序列）；7B-14B 規模已開源。</dd><dd data-lang="en">"Receptance Weighted Key Value": acts as conv during training (parallel), RNN at inference (sequential); 7B-14B open-source available.</dd>
+<dt>RetNet (Sun 2023)</dt><dd data-lang="zh">類似 RWKV 概念，加入 retention layer；Microsoft 力推但社群採用較少。</dd><dd data-lang="en">Similar to RWKV with a retention layer; Microsoft-backed but less community adoption.</dd>
+<dt>Linear attention (Performer / Linformer)</dt><dd data-lang="zh">用 kernel feature map φ 改寫 softmax(QKᵀ) ≈ φ(Q) (φ(K)ᵀ V)，先算右邊得 O(L·d²)；但精度受限。</dd><dd data-lang="en">Rewrite softmax(QKᵀ) ≈ φ(Q) (φ(K)ᵀ V) via kernel feature map; right-side first → O(L·d²). Accuracy-limited.</dd>
+</dl>
+</div>
+
+<div data-lang="zh"><p><strong>數學雛形（state-space）：</strong>給一個離散時間動力系統 h<sub>t</sub> = Ā h<sub>t-1</sub> + B̄ x<sub>t</sub>, y<sub>t</sub> = C h<sub>t</sub>。把 h 視為「壓縮整個歷史的記憶」；參數 (Ā, B̄, C) 可學。Mamba 的「selective」核心是把 (Ā, B̄, C) 改成 input-dependent：B̄<sub>t</sub> = f(x<sub>t</sub>)，這讓模型能「選擇要記住什麼」——與 attention 的「選擇要關注誰」是不同視角但類似精神。</p></div>
+<div data-lang="en"><p><strong>State-space sketch:</strong> A discrete dynamical system h<sub>t</sub> = Ā h<sub>t-1</sub> + B̄ x<sub>t</sub>, y<sub>t</sub> = C h<sub>t</sub>. Think of h as "memory compressing the past"; (Ā, B̄, C) are learned. Mamba's "selective" trick makes them input-dependent: B̄<sub>t</sub> = f(x<sub>t</sub>), so the model "chooses what to remember" — a different angle on, but similar in spirit to, attention's "choose what to attend to".</p></div>
+
+<div class="compare-twoside">
+<div class="cmp-pane"><h5>Transformer (attention)</h5><ul><li data-lang="zh">O(L²) 記憶體；任意對直接互動</li><li data-lang="en">O(L²) memory; direct pairwise</li><li data-lang="zh">in-context learning 強</li><li data-lang="en">Strong in-context learning</li><li data-lang="zh">短中序列 SOTA</li><li data-lang="en">SOTA on short-medium</li></ul></div>
+<div class="cmp-pane"><h5>SSM / Mamba</h5><ul><li data-lang="zh">O(L) 記憶體；隱含「壓縮歷史」</li><li data-lang="en">O(L) memory; implicit "compressed history"</li><li data-lang="zh">超長序列（百萬 token）優</li><li data-lang="en">Wins on very long (1M+ tokens)</li><li data-lang="zh">in-context learning 弱於 Transformer</li><li data-lang="en">Weaker in-context learning</li></ul></div>
+</div>
+</section>
+
+<section class="section" id="cases"><div class="section-label" data-zh="案例研究" data-en="CASE STUDIES">案例研究</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="四個案例：GPT-3 / AlphaFold 2 / AlphaFold 3 / ESM3" data-en="Four case studies: GPT-3 / AlphaFold 2 / AlphaFold 3 / ESM3">四個案例</span></h2>
+
+<div class="case-study"><h4 data-zh="案例 1：GPT-3 → ChatGPT — 規模化的勝利" data-en="Case 1: GPT-3 → ChatGPT — scaling triumph">案例 1：GPT-3 → ChatGPT</h4>
+<div class="case-meta"><span>Brown 2020 NeurIPS</span><span>175B params</span><span>96 layers, 96 heads</span><span>RLHF (Ouyang 2022)</span></div>
+<div data-lang="zh"><p><strong>背景：</strong>2019 年 GPT-2 (1.5B) 之後，OpenAI 沒做架構大幅改變，而是「把規模 × 100」：175B 參數、300B tokens、d=12288, h=96, n_layers=96。論文最驚人的不是任務分數，而是 <strong>in-context learning</strong>：只給少量範例（few-shot），不更新權重就能學新任務。從此 scaling law 成為主流策略。</p><p><strong>關鍵 Transformer 細節：</strong>Pre-LN、learned absolute PE、sparse attention 局部用於某幾層、batch 3.2M tokens。後續 InstructGPT (2022) 加入 RLHF（人類偏好標註 → reward model → PPO 微調），讓模型「願意」遵循指令——這便是 ChatGPT 的雛形。</p></div>
+<div data-lang="en"><p><strong>Backstory:</strong> After GPT-2 (1.5B, 2019), OpenAI made no major architectural changes — they scaled 100×: 175B params, 300B tokens, d=12288, h=96, n_layers=96. The most striking finding wasn't task scores, but <strong>in-context learning</strong> — given a few examples (few-shot), the model learns new tasks without weight updates. Scaling laws became the dominant strategy.</p><p><strong>Key Transformer details:</strong> Pre-LN, learned absolute PE, sparse attention in select layers, batch 3.2M tokens. Later, InstructGPT (2022) added RLHF (human-preference labels → reward model → PPO fine-tune), making the model "want" to follow instructions — the seed of ChatGPT.</p></div>
+<ul>
+<li data-lang="zh"><strong>啟示：</strong>架構不變，scaling 即可解鎖「湧現能力 (emergent abilities)」（Wei 2022 TMLR）。</li>
+<li data-lang="en"><strong>Takeaway:</strong> with architecture fixed, scaling unlocks "emergent abilities" (Wei 2022 TMLR).</li>
+</ul>
+</div>
+
+<div class="case-study"><h4 data-zh="案例 2：AlphaFold 2 — Evoformer 與三角注意力" data-en="Case 2: AlphaFold 2 — Evoformer & triangle attention">案例 2：AlphaFold 2 Evoformer</h4>
+<div class="case-meta"><span>Jumper 2021 Nature</span><span>CASP14 winner</span><span>RMSD 0.96 Å median</span><span>21M params</span></div>
+<div data-lang="zh"><p><strong>核心創新：</strong>不是把蛋白序列直接餵 Transformer，而是同時維護兩個表示：(a) <strong>MSA 表示</strong> (N_seq × N_res × d)：多序列比對的演化資訊；(b) <strong>pair 表示</strong> (N_res × N_res × d)：殘基對之間的距離 / 接觸資訊。Evoformer 48 個 block 在這兩個表示間交替訊息傳遞。</p>
+<p><strong>客製化 attention：</strong>(1) <em>MSA row-wise attention（gated）</em>：跨同一序列的殘基；(2) <em>MSA column-wise attention</em>：跨同一殘基位置的演化變異；(3) <em>三角更新 (triangle attention)</em>：對 pair 表示用「以第三點為樞紐」的 attention，確保距離訊息滿足三角不等式（i.e., 化學上幾何一致）。最後一個結構模組用 IPA (Invariant Point Attention) 把表示變成 3D 坐標。</p></div>
+<div data-lang="en"><p><strong>Core innovation:</strong> rather than feeding the protein sequence directly, AlphaFold 2 maintains two representations: (a) <strong>MSA</strong> (N_seq × N_res × d): evolutionary info from multiple sequence alignment; (b) <strong>pair</strong> (N_res × N_res × d): pairwise residue distance/contact info. Evoformer's 48 blocks pass messages between them.</p>
+<p><strong>Custom attention:</strong> (1) <em>MSA row-wise (gated)</em>: across residues of one sequence; (2) <em>MSA column-wise</em>: evolutionary variation at one residue position; (3) <em>triangle attention</em> on the pair rep, pivoted on a third residue to ensure distances obey the triangle inequality (i.e., chemically consistent). A final IPA (Invariant Point Attention) module turns the representation into 3D coordinates.</p></div>
+<ul>
+<li data-lang="zh"><strong>啟示：</strong>Transformer 不是「一招吃天下」——對科學問題，把先驗（演化、幾何）寫進 attention pattern，效果遠勝通用 Transformer。</li>
+<li data-lang="en"><strong>Takeaway:</strong> Transformer isn't one-size-fits-all — encoding priors (evolution, geometry) into the attention pattern beats vanilla Transformer for scientific problems.</li>
+</ul>
+</div>
+
+<div class="case-study"><h4 data-zh="案例 3：AlphaFold 3 — Pairformer + Diffusion" data-en="Case 3: AlphaFold 3 — Pairformer + Diffusion">案例 3：AlphaFold 3 Pairformer</h4>
+<div class="case-meta"><span>Abramson 2024 Nature</span><span>protein + DNA + RNA + ligand</span><span>diffusion head</span></div>
+<div data-lang="zh"><p><strong>大幅簡化：</strong>AF3 把 Evoformer 換成 <strong>Pairformer</strong>——只保留 pair 表示和一個輕量 single 表示，不再維護完整 MSA 軌跡（仍用 MSA 統計但不在主幹）。每個 Pairformer block：(a) pair 表示的三角更新與 attention，(b) single 表示的 attention，(c) single ↔ pair 訊息傳遞。深度從 AF2 的 48 降到 48（不變）但每層更輕，總算力更小。</p>
+<p><strong>結構生成：</strong>不再像 AF2 用 IPA 確定性回歸坐標，而是用 <strong>diffusion model</strong>：從高斯噪聲開始，反覆去噪到最終 3D 坐標。這也是讓 AF3 能同時生成蛋白-DNA-RNA-ligand 複合結構的關鍵（不同分子類型的坐標都統一在同一個 diffusion 空間中）。</p></div>
+<div data-lang="en"><p><strong>Major simplification:</strong> AF3 replaces Evoformer with <strong>Pairformer</strong> — only the pair rep and a light single rep are kept, no full MSA trajectory in the trunk (MSA stats are still used as input). Each Pairformer block: (a) triangle updates &amp; attention on pair, (b) attention on single, (c) single ↔ pair messaging. Depth stays at 48 but each block is lighter; total compute is smaller.</p>
+<p><strong>Structure generation:</strong> no more IPA deterministic regression; instead a <strong>diffusion model</strong> denoises Gaussian noise to 3D coordinates. This is what lets AF3 jointly generate protein-DNA-RNA-ligand complexes — all atom types share one diffusion space.</p></div>
+<ul>
+<li data-lang="zh"><strong>啟示：</strong>scientific Transformer 也在「簡化骨架 + 通用生成 head」的方向演進，回響 LLM 領域的 trend。</li>
+<li data-lang="en"><strong>Takeaway:</strong> scientific Transformers are also moving toward "simpler trunk + universal generative head", echoing the LLM trend.</li>
+</ul>
+</div>
+
+<div class="case-study"><h4 data-zh="案例 4：ESM3 — 多模態蛋白質生成 foundation model" data-en="Case 4: ESM3 — multi-modal protein foundation model">案例 4：ESM3</h4>
+<div class="case-meta"><span>Hayes et al. 2024 (EvolutionaryScale)</span><span>98B params (largest)</span><span>token化序列+結構+功能</span></div>
+<div data-lang="zh"><p>EvolutionaryScale 的 ESM3 (2024) 把蛋白質的<strong>序列</strong>（amino acid）、<strong>結構</strong>（VQ-VAE token 化 3D 坐標）、<strong>功能</strong>（GO term / SS / domain）統一表示為 token 流，用 decoder-only Transformer 做 masked-token 預測。可以「給我一個 fluorescent 蛋白」這樣的功能描述，模型直接生成新序列 + 結構。展示了生成了首個和 GFP 結構相似但序列極為不同的螢光蛋白 esmGFP。</p>
+<p><strong>架構亮點：</strong>geometric attention 在結構 token 上注入 SE(3) 等變性；訓練 token budget 1T+；同模型同時做「結構→序列」「序列→功能」「功能→序列」等多任務。</p></div>
+<div data-lang="en"><p>EvolutionaryScale's ESM3 (2024) tokenizes a protein's <strong>sequence</strong> (amino acids), <strong>structure</strong> (3D coords via VQ-VAE), and <strong>function</strong> (GO terms, SS, domains) into one token stream and trains a decoder-only Transformer for masked-token prediction. Given "give me a fluorescent protein", the model emits a new sequence + structure. Notably it generated esmGFP — a new fluorescent protein structurally similar to GFP but with very different sequence.</p>
+<p><strong>Architectural highlights:</strong> geometric attention on structure tokens for SE(3)-equivariance; 1T+ token training budget; one model handles structure→sequence, sequence→function, function→sequence, and more.</p></div>
+<ul>
+<li data-lang="zh"><strong>啟示：</strong>蛋白質科學的「ChatGPT moment」可能已近——多模態 token + scaling 解鎖生成式應用。</li>
+<li data-lang="en"><strong>Takeaway:</strong> protein science's "ChatGPT moment" may be near — multi-modal tokens + scaling unlock generative applications.</li>
+</ul>
+</div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論" data-en="DISCUSSION">討論</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="討論點 6+" data-en="Discussion points 6+">討論點 6+</span></h2>
+<div class="discussion-box">
+<h4 data-zh="開放性思考" data-en="Open-ended questions">開放性思考</h4>
+<ol>
+<li data-lang="zh"><strong>Multi-head 真的學到不同東西嗎？</strong>Voita 2019、Michel 2019 觀察許多 head 可被 prune；但 Clark 2019 (BlackboxNLP) 又發現許多有「可解釋分工」。最新觀點認為：<em>head 在訓練中隨機分配角色，並非每個都關鍵，但作為 ensemble 整體穩定性高</em>。你會如何設計一個「強迫多樣性」的 multi-head 訓練目標？</li>
+<li data-lang="en"><strong>Do heads really learn different things?</strong> Voita 2019 / Michel 2019 showed many heads can be pruned; Clark 2019 (BlackboxNLP) found many have "interpretable roles". Current view: <em>heads pick roles stochastically during training; not all are critical, but the ensemble is robust</em>. How would you design a training objective that explicitly enforces head diversity?</li>
+<li data-lang="zh"><strong>Attention map 是「解釋」嗎？</strong>Jain &amp; Wallace 2019 vs Wiegreffe &amp; Pinter 2019 之爭。當你把 attention heatmap 給臨床醫師看，你必須對患者誠實到什麼程度？</li>
+<li data-lang="en"><strong>Are attention maps explanations?</strong> Jain &amp; Wallace 2019 vs Wiegreffe &amp; Pinter 2019 debate. When showing an attention heatmap to a clinician, how honest must you be about its epistemic status?</li>
+<li data-lang="zh"><strong>Attention 真的「is all you need」嗎？</strong>2024 年 Mamba、xLSTM 重新證明 RNN 風格可行；ConvNeXt 等也讓 CNN 在 ImageNet 重新追平 ViT。或許答案是「architecture 的選擇隨資料/任務而定」，沒有 universal winner？</li>
+<li data-lang="en"><strong>Is attention really all you need?</strong> 2024's Mamba and xLSTM proved RNN-style still works; ConvNeXt closed the gap on ImageNet vs ViT. Perhaps the answer is "architecture choice depends on data/task" — no universal winner?</li>
+<li data-lang="zh"><strong>Pre-LN 真的全面勝過 Post-LN 嗎？</strong>DeepNet (2022) 通過 Post-LN + 特殊 init 也能訓 1000 層；NormFormer 提出 hybrid normalization 進一步穩定。Pre-LN 是「最終答案」還是「2018 工程權宜之計」？</li>
+<li data-lang="en"><strong>Is Pre-LN truly superior to Post-LN?</strong> DeepNet (2022) trained 1000 layers with Post-LN + special init; NormFormer proposed hybrid normalization for added stability. Is Pre-LN the "final answer" or a 2018 engineering convenience?</li>
+<li data-lang="zh"><strong>KV cache 在 128k 長上下文還能維持嗎？</strong>GQA、KV 量化、PagedAttention、attention sink streaming 都是補救方案；但每一招都有副作用。在你的應用裡，你會選哪一條 trade-off 線？</li>
+<li data-lang="en"><strong>Can KV cache survive 128k context?</strong> GQA, KV quantization, PagedAttention, attention-sink streaming each mitigate but have side effects. Which trade-off line would you pick for your application?</li>
+<li data-lang="zh"><strong>Mamba vs Transformer trade-offs：</strong>Mamba 在 1M+ 上下文上效率優；Transformer 在「需要回憶任意位置精確內容」（associative recall）上仍領先。Hybrid 模型（如 Jamba 2024）試圖兩者兼得，但訓練更複雜。你會押注哪邊？</li>
+<li data-lang="en"><strong>Mamba vs Transformer trade-offs:</strong> Mamba wins on 1M+ context efficiency; Transformer wins on associative recall (retrieving exact tokens anywhere). Hybrids like Jamba 2024 try both at cost of complexity. Where would you bet?</li>
+<li data-lang="zh"><strong>In-context learning 的神祕：</strong>GPT-3 不更新權重就能學新任務的機制至今未完全清楚。Olsson 2022 的 "induction heads" 假說提供部分線索，但完整理論仍未建立。如果搞清楚機制，是否能反過來設計「更會 ICL」的架構？</li>
+<li data-lang="en"><strong>The mystery of in-context learning:</strong> how GPT-3 learns new tasks without weight updates is still not fully understood. Olsson 2022's "induction heads" gives a partial clue; full theory is open. If we solved the mechanism, could we design an architecture that ICLs better?</li>
+</ol>
+</div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物應用" data-en="BIO APPS">生物應用</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="生物應用四大方向" data-en="Four directions of bio Transformers">生物應用深入</span></h2>
+
+<div class="case-study"><h4 data-zh="生物應用 1：ESM-2 — 蛋白語言模型" data-en="Bio app 1: ESM-2 — protein language model">ESM-2：蛋白語言模型</h4>
+<div class="case-meta"><span>Lin 2023 Science</span><span>15B params (largest)</span><span>UniRef50 65M sequences</span></div>
+<div data-lang="zh"><p>用 BERT 風格（masked LM）在 UniRef50 65M 條蛋白序列上預訓練。Encoder-only Transformer，hidden state 直接拿來做：(a) <strong>結構預測</strong>（ESMFold 不需 MSA 即可預測，比 AlphaFold 2 快 60×，精度略低），(b) <strong>序列設計</strong>（fixed-backbone protein design），(c) <strong>突變效應預測</strong>（variant effect, log-likelihood ratio）。15B 模型已能達到 atomic-level resolution。</p></div>
+<div data-lang="en"><p>BERT-style (masked LM) pretrained on UniRef50 (65M sequences). Encoder-only Transformer; hidden states directly serve (a) <strong>structure prediction</strong> (ESMFold: no MSA needed, 60× faster than AlphaFold 2 with slight precision loss), (b) <strong>sequence design</strong> (fixed-backbone protein design), (c) <strong>variant effect prediction</strong> (log-likelihood ratio). The 15B model reaches atomic-level resolution.</p></div>
+</div>
+
+<div class="case-study"><h4 data-zh="生物應用 2：DNABERT-2 / Nucleotide Transformer — DNA 語言模型" data-en="Bio app 2: DNABERT-2 / NT — DNA LM">DNABERT-2 / Nucleotide Transformer</h4>
+<div class="case-meta"><span>Zhou 2024 ICLR</span><span>Dalla-Torre 2024 NMI</span><span>BPE tokenization</span><span>multi-species</span></div>
+<div data-lang="zh"><p>DNA 序列也是「文字」（4 letters）。早期 DNABERT 用 k-mer 切詞限制長度；DNABERT-2 改用 byte-pair encoding (BPE) 大幅拓展上下文。Nucleotide Transformer (Dalla-Torre 2024 NMI) 在 850 species 上訓練 500M-2.5B 模型，把基因組 task（promoter 預測、splice site、調控元件）的 SOTA 又往前推了一段。HyenaDNA 用 Hyena 操作（O(L log L)）甚至能跑 100k-1M bp 的長序列。</p></div>
+<div data-lang="en"><p>DNA is "text" (4 letters). Early DNABERT used k-mer tokenization that capped context; DNABERT-2 switched to byte-pair encoding (BPE), greatly extending context. Nucleotide Transformer (Dalla-Torre 2024 NMI) trained 500M-2.5B models across 850 species, pushing promoter / splice site / regulatory-element SOTA further. HyenaDNA, using Hyena (O(L log L)), even handles 100k-1M bp sequences.</p></div>
+</div>
+
+<div class="case-study"><h4 data-zh="生物應用 3：scGPT / Geneformer — 單細胞 foundation model" data-en="Bio app 3: scGPT / Geneformer — single-cell foundation models">scGPT / Geneformer</h4>
+<div class="case-meta"><span>Cui 2024 NMI (scGPT)</span><span>Theodoris 2023 Nature (Geneformer)</span><span>33M cells</span></div>
+<div data-lang="zh"><p><strong>scGPT</strong>：把每個細胞表示成一連串 (gene, expression-bin) token，用 decoder-only Transformer 預訓練；可下游做 cell-type 分類、batch correction、perturbation 預測、gene-network inference。<strong>Geneformer</strong>：用 rank-value encoding（基因按表達量排序）+ encoder-only Transformer；30M 細胞預訓練；在心臟病基因發現等任務上展現「zero-shot in-silico perturbation」能力。</p></div>
+<div data-lang="en"><p><strong>scGPT</strong>: represent each cell as a stream of (gene, expression-bin) tokens; decoder-only Transformer pretrained for downstream cell-type classification, batch correction, perturbation prediction, gene-network inference. <strong>Geneformer</strong>: rank-value encoding (genes sorted by expression) + encoder-only Transformer; pretrained on 30M cells; demonstrated zero-shot in-silico perturbation in cardiac disease gene discovery.</p></div>
+</div>
+
+<div class="case-study"><h4 data-zh="生物應用 4：AlphaFold 2/3 — 結構預測（已詳述於上）" data-en="Bio app 4: AlphaFold 2/3 — structure (detailed above)">AlphaFold 2/3 — 結構預測</h4>
+<div class="case-meta"><span>Jumper 2021 / Abramson 2024 Nature</span><span>protein-DNA-RNA-ligand</span></div>
+<div data-lang="zh"><p>已於上方詳述（Evoformer、Pairformer + diffusion）。重點重提：scientific Transformer 把先驗（演化、幾何）寫進 attention pattern，而不是「通用 Transformer」直接套用，這是科學機器學習的關鍵教訓。</p></div>
+<div data-lang="en"><p>Detailed above (Evoformer, Pairformer + diffusion). Restated key lesson: scientific Transformers bake priors (evolution, geometry) into the attention pattern rather than applying a "general-purpose Transformer" directly — a key lesson for scientific ML.</p></div>
+</div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="實作範例（4 個版本）" data-en="Code examples (4 versions)">實作範例</span></h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (from scratch)</button><button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (built-in)</button><button class="code-tab-btn" onclick="switchTab(this,'pt3')">SDPA (FlashAttention)</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="kw">import</span> torch, math
+<span class="kw">from</span> torch <span class="kw">import</span> nn
+
+<span class="kw">class</span> <span class="func">MultiHeadAttention</span>(nn.Module):
+    <span class="comment"># Scaled dot-product, multi-head, with causal mask support.</span>
+    <span class="kw">def</span> __init__(self, d_model=<span class="num">512</span>, n_heads=<span class="num">8</span>, dropout=<span class="num">0.1</span>):
+        <span class="func">super</span>().__init__()
+        <span class="kw">assert</span> d_model % n_heads == <span class="num">0</span>
+        self.h     = n_heads
+        self.d_k   = d_model // n_heads
+        self.q     = nn.<span class="func">Linear</span>(d_model, d_model)
+        self.k     = nn.<span class="func">Linear</span>(d_model, d_model)
+        self.v     = nn.<span class="func">Linear</span>(d_model, d_model)
+        self.o     = nn.<span class="func">Linear</span>(d_model, d_model)        <span class="comment"># W^O</span>
+        self.drop  = nn.<span class="func">Dropout</span>(dropout)
+
+    <span class="kw">def</span> <span class="func">forward</span>(self, x, mask=<span class="kw">None</span>):
+        <span class="comment"># x:    (B, L, D)              B=batch, L=length, D=d_model</span>
+        <span class="comment"># mask: (B, 1, L, L) bool      True = keep, False = mask out</span>
+        B, L, D = x.shape
+        <span class="comment"># 1. project to Q/K/V and reshape into (B, h, L, d_k)</span>
+        Q = self.<span class="func">q</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>, <span class="num">2</span>)
+        K = self.<span class="func">k</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>, <span class="num">2</span>)
+        V = self.<span class="func">v</span>(x).<span class="func">view</span>(B, L, self.h, self.d_k).<span class="func">transpose</span>(<span class="num">1</span>, <span class="num">2</span>)
+        <span class="comment"># 2. scaled dot-product</span>
+        scores = Q @ K.<span class="func">transpose</span>(-<span class="num">2</span>, -<span class="num">1</span>) / math.<span class="func">sqrt</span>(self.d_k)
+        <span class="comment"># 3. mask: set unwanted positions to -inf BEFORE softmax</span>
+        <span class="kw">if</span> mask <span class="kw">is</span> <span class="kw">not</span> <span class="kw">None</span>:
+            scores = scores.<span class="func">masked_fill</span>(~mask, <span class="num">-1e9</span>)
+        <span class="comment"># 4. softmax over the last dim (each query normalizes itself)</span>
+        attn = scores.<span class="func">softmax</span>(dim=-<span class="num">1</span>)
+        attn = self.<span class="func">drop</span>(attn)
+        <span class="comment"># 5. weight V by attention probabilities</span>
+        out  = attn @ V                                  <span class="comment"># (B, h, L, d_k)</span>
+        <span class="comment"># 6. merge heads and final linear projection</span>
+        out  = out.<span class="func">transpose</span>(<span class="num">1</span>, <span class="num">2</span>).<span class="func">contiguous</span>().<span class="func">view</span>(B, L, D)
+        <span class="kw">return</span> self.<span class="func">o</span>(out)
+
+<span class="kw">def</span> <span class="func">causal_mask</span>(L, device):
+    <span class="comment"># Lower-triangular: token i can see j ≤ i</span>
+    <span class="kw">return</span> torch.<span class="func">ones</span>(L, L, dtype=torch.bool, device=device).<span class="func">tril</span>()
+
+<span class="comment"># Sinusoidal positional encoding</span>
+<span class="kw">def</span> <span class="func">sinusoidal_pe</span>(L, d):
+    pos = torch.<span class="func">arange</span>(L).<span class="func">unsqueeze</span>(<span class="num">1</span>)
+    i   = torch.<span class="func">arange</span>(<span class="num">0</span>, d, <span class="num">2</span>)
+    div = torch.<span class="func">exp</span>(i * (-math.<span class="func">log</span>(<span class="num">10000.0</span>) / d))
+    pe  = torch.<span class="func">zeros</span>(L, d)
+    pe[:, <span class="num">0</span>::<span class="num">2</span>] = torch.<span class="func">sin</span>(pos * div)
+    pe[:, <span class="num">1</span>::<span class="num">2</span>] = torch.<span class="func">cos</span>(pos * div)
+    <span class="kw">return</span> pe</pre></div>
+<div class="code-tab-content" id="pt2"><pre><span class="comment"># Built-in Transformer encoder layer; Pre-LN (norm_first=True) recommended.</span>
+enc_layer = nn.<span class="func">TransformerEncoderLayer</span>(
+    d_model=<span class="num">512</span>,
+    nhead=<span class="num">8</span>,
+    dim_feedforward=<span class="num">2048</span>,
+    dropout=<span class="num">0.1</span>,
+    activation=<span class="str">'gelu'</span>,
+    batch_first=<span class="kw">True</span>,
+    norm_first=<span class="kw">True</span>,                          <span class="comment"># Pre-LN</span>
+)
+encoder   = nn.<span class="func">TransformerEncoder</span>(enc_layer, num_layers=<span class="num">6</span>)
+
+<span class="comment"># Decoder for autoregressive generation</span>
+dec_layer = nn.<span class="func">TransformerDecoderLayer</span>(
+    d_model=<span class="num">512</span>, nhead=<span class="num">8</span>, dim_feedforward=<span class="num">2048</span>,
+    dropout=<span class="num">0.1</span>, batch_first=<span class="kw">True</span>, norm_first=<span class="kw">True</span>)
+decoder   = nn.<span class="func">TransformerDecoder</span>(dec_layer, num_layers=<span class="num">6</span>)
+
+<span class="comment"># Forward pass</span>
+x = torch.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">128</span>, <span class="num">512</span>)                  <span class="comment"># (B=32, L=128, D=512)</span>
+h = encoder(x)                                     <span class="comment"># same shape</span>
+
+<span class="comment"># Causal mask for decoder</span>
+L = <span class="num">128</span>
+causal = nn.<span class="func">Transformer</span>.<span class="func">generate_square_subsequent_mask</span>(L)
+y = torch.<span class="func">randn</span>(<span class="num">32</span>, L, <span class="num">512</span>)
+out = decoder(y, h, tgt_mask=causal)</pre></div>
+<div class="code-tab-content" id="pt3"><pre><span class="comment"># PyTorch &gt;= 2.0 ships scaled_dot_product_attention (SDPA) which</span>
+<span class="comment"># auto-dispatches to FlashAttention v2/v3 / memory-efficient kernels.</span>
+<span class="kw">import</span> torch
+<span class="kw">from</span> torch.nn.functional <span class="kw">import</span> scaled_dot_product_attention <span class="kw">as</span> sdpa
+
+<span class="comment"># Q, K, V each shape (B, h, L, d_k)</span>
+B, h, L, d_k = <span class="num">32</span>, <span class="num">8</span>, <span class="num">1024</span>, <span class="num">64</span>
+Q = torch.<span class="func">randn</span>(B, h, L, d_k, device=<span class="str">'cuda'</span>, dtype=torch.bfloat16)
+K = torch.<span class="func">randn_like</span>(Q); V = torch.<span class="func">randn_like</span>(Q)
+
+<span class="comment"># Causal decoder attention</span>
+out = <span class="func">sdpa</span>(Q, K, V, is_causal=<span class="kw">True</span>)                <span class="comment"># (B, h, L, d_k)</span>
+
+<span class="comment"># With explicit padding mask (True = keep)</span>
+attn_mask = torch.<span class="func">ones</span>(B, <span class="num">1</span>, L, L, device=<span class="str">'cuda'</span>, dtype=torch.bool)
+out = <span class="func">sdpa</span>(Q, K, V, attn_mask=attn_mask)
+
+<span class="comment"># Hint backend selection (PyTorch chooses the best kernel automatically)</span>
+<span class="kw">from</span> torch.nn.attention <span class="kw">import</span> SDPBackend, sdpa_kernel
+<span class="kw">with</span> <span class="func">sdpa_kernel</span>(SDPBackend.FLASH_ATTENTION):
+    out = <span class="func">sdpa</span>(Q, K, V, is_causal=<span class="kw">True</span>)
+
+<span class="comment"># Notes:</span>
+<span class="comment">#  - Use bfloat16 / fp16 on Ampere+ for FlashAttention path</span>
+<span class="comment">#  - Avoid materializing the full (B, h, L, L) attention mask if possible</span>
+<span class="comment">#  - For grouped-query attention, broadcast K/V across head groups</span></pre></div>
+<div class="code-tab-content" id="tf1"><pre><span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers
+
+<span class="kw">def</span> <span class="func">transformer_encoder_block</span>(d=<span class="num">512</span>, h=<span class="num">8</span>, ff=<span class="num">2048</span>, drop=<span class="num">0.1</span>):
+    inputs = tf.keras.<span class="func">Input</span>(shape=(<span class="kw">None</span>, d))
+    <span class="comment"># Pre-LN: normalize, then attend, then residual</span>
+    n      = layers.<span class="func">LayerNormalization</span>()(inputs)
+    attn   = layers.<span class="func">MultiHeadAttention</span>(num_heads=h, key_dim=d//h, dropout=drop)(n, n)
+    x      = layers.<span class="func">Add</span>()([inputs, attn])
+    <span class="comment"># Pre-LN FFN</span>
+    n2     = layers.<span class="func">LayerNormalization</span>()(x)
+    ffn    = tf.keras.<span class="func">Sequential</span>([
+        layers.<span class="func">Dense</span>(ff, activation=<span class="str">'gelu'</span>),
+        layers.<span class="func">Dropout</span>(drop),
+        layers.<span class="func">Dense</span>(d)])(n2)
+    out    = layers.<span class="func">Add</span>()([x, ffn])
+    <span class="kw">return</span> tf.keras.<span class="func">Model</span>(inputs, out)
+
+block = <span class="func">transformer_encoder_block</span>()
+x = tf.<span class="func">random</span>.<span class="func">normal</span>([<span class="num">32</span>, <span class="num">128</span>, <span class="num">512</span>])
+y = block(x)                                     <span class="comment"># (32, 128, 512)</span></pre></div></div>
+</section>
+
+<section class="section" id="faq"><div class="section-label">FAQ</div><h2><span data-zh="常見問題（12+）" data-en="Frequently asked questions (12+)">常見問題</span></h2>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">為什麼 attention 分數要除以 √d<sub>k</sub>？</span><span data-lang="en">Why divide attention scores by √d<sub>k</sub>?</span></button>
+<div class="faq-a"><div data-lang="zh">設 Q、K 元素是 mean 0、variance 1 的獨立隨機變數，q·k = Σᵢ qᵢ kᵢ 是 d<sub>k</sub> 個獨立乘積之和，其變異數為 d<sub>k</sub>。softmax 對輸入尺度極敏感——大尺度 logits 會把分布壓向 one-hot，使梯度 ∂L/∂Q 幾乎為 0。除以 √d<sub>k</sub> 把 variance 拉回 1，是 Transformer 訓練穩定性的隱形支柱。</div>
+<div data-lang="en">If Q, K elements are mean-0 var-1 independent random variables, q·k = Σᵢ qᵢ kᵢ is a sum of d<sub>k</sub> independent products with variance d<sub>k</sub>. Softmax is scale-sensitive — large logits collapse to one-hot, killing the gradient ∂L/∂Q. Dividing by √d<sub>k</sub> restores variance to 1 — an invisible pillar of training stability.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Multi-head 真的學到不同東西嗎？head 多就好嗎？</span><span data-lang="en">Do heads really learn different things? More is better?</span></button>
+<div class="faq-a"><div data-lang="zh">部分學到（Clark 2019、Voita 2019），但約一半 head 可被 prune 而不影響效能（Michel 2019）。實證上 h=8 至 h=64 都好，過多 head 反而每個 d<sub>k</sub> 過小，能力下降。GQA/MQA 則進一步把 KV head 數壓低以節省 inference 記憶體。</div>
+<div data-lang="en">Partly yes (Clark 2019, Voita 2019), but roughly half of heads can be pruned with no loss (Michel 2019). Empirically h=8 to 64 all work; too many makes each d<sub>k</sub> too small. GQA/MQA further reduce KV-head count to save inference memory.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Causal mask 怎麼實作？為什麼用 −∞ 而不是 0？</span><span data-lang="en">How is the causal mask implemented? Why −∞ instead of 0?</span></button>
+<div class="faq-a"><div data-lang="zh">在 softmax 之前對「未來位置」（上三角）填入很大的負數（如 −1e9 或 −∞）。softmax(−∞) = 0，於是未來 token 的權重就被歸零。直接把 attention 權重設 0 在數學上不等價——softmax 是非線性的，必須在 logits 階段就消除。</div>
+<div data-lang="en">Before softmax, set future positions (upper triangle) to a very negative value (−1e9 or −∞). softmax(−∞) = 0, so future tokens get zero weight. Setting attention weights to 0 directly is not equivalent — softmax is nonlinear; must zero out at the logit stage.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">KV cache 怎麼運作？省下多少計算？</span><span data-lang="en">How does the KV cache work? How much compute does it save?</span></button>
+<div class="faq-a"><div data-lang="zh">decoder 自回歸生成時，第 t+1 個 token 的 Q 只需新算 1 個，但要與「過去所有 K, V」做 attention。若每步都重算過去 K, V，總成本為 O(L²)；快取 K, V 後每步只需 O(L)。代價是記憶體 ∝ 2·n_layers·n_heads·L·d_k，128k context + 70B model 可達數十 GB。GQA、KV 量化、PagedAttention 都用於壓縮這份代價。</div>
+<div data-lang="en">During autoregressive decoding, only one new Q is computed at step t+1, but it must attend to all past K, V. Recomputing K, V each step costs O(L²); caching makes each step O(L). Memory cost is 2·n_layers·n_heads·L·d_k — tens of GB for 128k context + 70B model. GQA, KV quantization, PagedAttention compress this.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">RoPE 是怎麼推導出來的？為什麼相對位置會自然湧現？</span><span data-lang="en">How is RoPE derived? Why does relative position emerge naturally?</span></button>
+<div class="faq-a"><div data-lang="zh">Su 2021 的關鍵巧思：尋找一個 f(x, pos) 使得內積 ⟨f(q, m), f(k, n)⟩ = g(q, k, m−n)（只依賴相對位置 m−n）。把 d 維 token 拆成 d/2 對 (2i, 2i+1)，每對視為 2D 平面向量，乘上旋轉矩陣 R(pos · θ<sub>i</sub>)，θ<sub>i</sub> = 10000<sup>−2i/d</sup>。兩個旋轉向量內積 = cos(角差) × ‖x‖‖y‖；角差 = (pos_q − pos_k)·θ<sub>i</sub>，相對位置自然湧現。</div>
+<div data-lang="en">Su 2021's key idea: find f(x, pos) so that ⟨f(q, m), f(k, n)⟩ = g(q, k, m−n) (depends only on relative position m−n). Split d-dim tokens into d/2 pairs (2i, 2i+1), view each pair as a 2D vector, multiply by rotation R(pos · θ<sub>i</sub>) with θ<sub>i</sub> = 10000<sup>−2i/d</sup>. Dot product of two rotated vectors = cos(angle diff) × ‖x‖‖y‖; angle diff = (pos_q − pos_k)·θ<sub>i</sub> — relative position emerges naturally.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Attention sink 是什麼？為什麼開頭 token 那麼重要？</span><span data-lang="en">What is the "attention sink"? Why are the first tokens so important?</span></button>
+<div class="faq-a"><div data-lang="zh">Xiao 2024 (ICLR) 觀察到 LLM 在 streaming 推理時，對序列前幾個 token 賦予異常高的 attention 權重——即使這些 token 語意上無關。原因：softmax 強制權重和為 1，當某些 query 找不到「真正相關」的 key，模型需要一個「outlet」吐掉這些 attention；於是訓練中第一個 token 自然成為 sink。實作上保留前 4 個 KV cache 即可讓 streaming generation 在長對話中穩定。</div>
+<div data-lang="en">Xiao 2024 (ICLR) observed that LLMs assign disproportionately high attention to the first few tokens during streaming inference — even when those tokens are semantically irrelevant. Reason: softmax forces weights to sum to 1; when a query has no truly relevant key, the model needs an "outlet"; the first token becomes the sink during training. Keeping the first 4 KVs stabilizes long streaming generation.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Sliding window attention 是什麼？什麼時候用？</span><span data-lang="en">What is sliding-window attention? When to use it?</span></button>
+<div class="faq-a"><div data-lang="zh">每個 token 只 attend 最近 W 個 token（典型 W=512 或 4096），不再是全 L。複雜度從 O(L²) 降到 O(L·W)。Longformer (Beltagy 2020) 額外加幾個「global token」維持長距離資訊；Mistral 7B 使用滑動窗口 + 「rolling buffer cache」做到 32k 上下文。適用於：(a) 局部依賴強的任務（程式碼、DNA），(b) 長文件，全 attention 過貴。</div>
+<div data-lang="en">Each token attends only to the last W tokens (typically W=512 or 4096) instead of all L. Cost drops from O(L²) to O(L·W). Longformer (Beltagy 2020) adds a few "global tokens" for long-range; Mistral 7B uses sliding window + "rolling buffer cache" to reach 32k context. Use when (a) local dependencies dominate (code, DNA), (b) full attention is too expensive on long documents.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Grouped Query Attention (GQA) 是什麼？vs MQA vs MHA？</span><span data-lang="en">What is Grouped Query Attention (GQA)? vs MQA vs MHA?</span></button>
+<div class="faq-a"><div data-lang="zh">MHA：h 個 Q head + h 個 KV head（原始 Transformer）；MQA (Shazeer 2019)：h 個 Q head 共享 1 個 KV head——KV cache 縮小 h 倍，但效能略損；GQA (Ainslie 2023)：h 個 Q 分 g 組，每組共享 1 個 KV——折衷方案。LLaMA-2 70B 用 8 個 KV head（64 個 Q head），KV cache 縮 8×，效能損失可忽略。</div>
+<div data-lang="en">MHA: h Q heads + h KV heads (original). MQA (Shazeer 2019): h Q heads share 1 KV head — KV cache shrinks h×, slight quality loss. GQA (Ainslie 2023): h Q heads in g groups, each group shares 1 KV — middle ground. LLaMA-2 70B uses 8 KV heads (with 64 Q heads), 8× cache reduction with negligible loss.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">FlashAttention v1 / v2 / v3 差別？</span><span data-lang="en">Differences among FlashAttention v1 / v2 / v3?</span></button>
+<div class="faq-a"><div data-lang="zh">v1 (Dao 2022)：IO-aware tile + online softmax + recomputation；2-4× 加速。v2 (Dao 2023)：改進 work partitioning（內外迴圈互換、減少 non-matmul FLOPs）；再 2× 加速。v3 (Dao 2024)：H100 專用，用 warp-specialized async + FP8 + register-level optimization；達到 H100 75% 理論峰值。三代都是 <strong>exact</strong>（非近似），與普通 attention 數學等價。</div>
+<div data-lang="en">v1 (Dao 2022): IO-aware tiling + online softmax + recomputation; 2-4× faster. v2 (Dao 2023): improved work partitioning (loop swap, fewer non-matmul FLOPs); another 2×. v3 (Dao 2024): H100-specific with warp-specialized async + FP8 + register-level opts; reaches 75% of H100 roofline. All three are <strong>exact</strong>, mathematically equivalent to vanilla attention.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Pre-LN vs Post-LN 真的差很多嗎？</span><span data-lang="en">Pre-LN vs Post-LN — does it really matter?</span></button>
+<div class="faq-a"><div data-lang="zh">在 6-12 層深度差別不大；在 24+ 層 Post-LN 訓練時梯度方差會隨深度指數增長 / 衰減，幾乎一定發散，必須有 warmup + 小心 init。Pre-LN 殘差路徑乾淨，梯度方差恆定，可訓 100+ 層。DeepNet (2022) 提出 DeepNorm 讓 Post-LN 也能訓 1000 層，但需要特殊 init scale。實務上：除非有特殊需求，預設 Pre-LN（norm_first=True）。</div>
+<div data-lang="en">At depth 6-12 it barely matters; at 24+ layers Post-LN's gradient variance grows/decays exponentially with depth and almost always diverges without careful warmup and init. Pre-LN's clean residual path keeps variance constant, enabling 100+ layers. DeepNet (2022) introduced DeepNorm to train Post-LN to 1000 layers but needs special init scaling. Practical default: Pre-LN (norm_first=True).</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">為什麼 FFN 維度通常是 4×d_model？</span><span data-lang="en">Why is FFN hidden dim usually 4× d_model?</span></button>
+<div class="faq-a"><div data-lang="zh">Vaswani 原論文選擇 d_ff = 4d 沒有強理論依據，但後續實驗（GPT、PaLM）發現此比例幾乎是 sweet spot：擴大到 8d 收益有限，縮小到 2d 性能下降。SwiGLU 因為三個矩陣，d_ff 改為 2/3 × 4d 以維持 FLOPs。Geva 2021 (EMNLP) 把 FFN 解讀為「key-value memory」，4d 提供足夠記憶容量。</div>
+<div data-lang="en">Vaswani's original choice of d_ff = 4d had no strong theory, but later work (GPT, PaLM) found this ratio close to a sweet spot — going to 8d brings diminishing returns, shrinking to 2d hurts. SwiGLU uses three matrices, so d_ff = ⅔ × 4d to keep FLOPs. Geva 2021 (EMNLP) interpreted FFN as "key-value memory" with 4d providing sufficient capacity.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">為什麼用 GELU/SiLU 取代 ReLU？</span><span data-lang="en">Why GELU/SiLU instead of ReLU?</span></button>
+<div class="faq-a"><div data-lang="zh">ReLU 在 x&lt;0 處梯度為 0（dying ReLU），且不可微分。GELU (Hendrycks &amp; Gimpel 2016)：x · Φ(x)，光滑、近似 ReLU 但小負值仍有梯度；SiLU (= swish, x · σ(x))：類似但 Sigmoid 替代正態 CDF；SwiGLU 把 SiLU 與 gated linear unit 結合。實證上 GELU/SiLU 在 Transformer 上比 ReLU 提升 0.5-1.5 perplexity 點。</div>
+<div data-lang="en">ReLU has zero gradient at x&lt;0 (dying ReLU) and is non-differentiable. GELU (Hendrycks &amp; Gimpel 2016): x · Φ(x), smooth, approximates ReLU but keeps gradient for small negatives. SiLU (= swish, x · σ(x)): similar with sigmoid instead of normal CDF. SwiGLU combines SiLU with a gated linear unit. Empirically GELU/SiLU give 0.5-1.5 perplexity improvement over ReLU in Transformers.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">In-context learning 的機制是什麼？</span><span data-lang="en">What is the mechanism of in-context learning?</span></button>
+<div class="faq-a"><div data-lang="zh">尚無完整理論。三個主要假說：(1) Olsson 2022 的「induction heads」——某些 head 在訓練中習得「複製前文相似 pattern」的能力；(2) Xie 2022 把 ICL 視為「貝氏推理」對訓練分布的擬合；(3) Akyürek 2023 證明 Transformer 可實作 gradient descent，ICL = 隱式 fine-tune。實證上 ICL 能力與 induction head 出現高度相關。</div>
+<div data-lang="en">No complete theory yet. Three main hypotheses: (1) Olsson 2022's "induction heads" — certain heads learn to copy similar patterns from earlier context; (2) Xie 2022 frames ICL as Bayesian inference fitting the training distribution; (3) Akyürek 2023 showed Transformers can implement gradient descent, so ICL = implicit fine-tuning. Empirically, ICL ability is strongly correlated with the emergence of induction heads.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Transformer 真的會「思考」嗎？還是只是統計鸚鵡？</span><span data-lang="en">Does Transformer actually "think", or is it just a stochastic parrot?</span></button>
+<div class="faq-a"><div data-lang="zh">這是 2023-2025 年最熱的哲學辯論。Bender 2021 的「stochastic parrots」立場 vs Bubeck 2023 「sparks of AGI」立場。技術上，Transformer 的計算等價於 (Pérez 2021) 「Turing-complete with positional encoding + arbitrary precision」。實務上它能解數學、生成程式碼、推理多步邏輯，但仍會犯離譜錯誤、無法可靠分辨自己「不知道」。是否「思考」取決於你對 thinking 的定義。</div>
+<div data-lang="en">The hottest philosophical debate of 2023-2025. Bender 2021's "stochastic parrots" vs Bubeck 2023's "sparks of AGI". Theoretically, the Transformer's computation is Turing-complete with positional encoding + arbitrary precision (Pérez 2021). Practically it solves math, writes code, performs multi-step reasoning — yet still makes egregious errors and can't reliably know what it doesn't know. Whether it "thinks" depends on your definition of thinking.</div></div></div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸閱讀" data-en="FURTHER READING">延伸閱讀</div><h2><span data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</span></h2>
+<ul class="ref-list">
+<li><a href="https://arxiv.org/abs/1706.03762" target="_blank">Vaswani et al. 2017 — Attention Is All You Need (NeurIPS)</a><br><span data-lang="zh">原始 Transformer 論文。必讀。</span><span data-lang="en">The original Transformer paper. Must-read.</span></li>
+<li><a href="https://nlp.seas.harvard.edu/annotated-transformer/" target="_blank">The Annotated Transformer (Harvard NLP, Rush 2018)</a><br><span data-lang="zh">逐行對照論文與 PyTorch 實作。</span><span data-lang="en">Line-by-line paper-to-PyTorch walkthrough.</span></li>
+<li><a href="https://jalammar.github.io/illustrated-transformer/" target="_blank">The Illustrated Transformer (Jay Alammar)</a><br><span data-lang="zh">圖解式入門。視覺學習者首選。</span><span data-lang="en">Visual tutorial — first stop for visual learners.</span></li>
+<li><a href="https://arxiv.org/abs/2104.09864" target="_blank">Su et al. 2021 — RoFormer / RoPE</a><br><span data-lang="zh">旋轉位置編碼。當代 LLM 標準。</span><span data-lang="en">Rotary positional encoding; modern LLM standard.</span></li>
+<li><a href="https://arxiv.org/abs/2205.14135" target="_blank">Dao et al. 2022 — FlashAttention</a><br><span data-lang="zh">IO-aware exact attention。GPU 工程必讀。</span><span data-lang="en">IO-aware exact attention. Essential GPU engineering.</span></li>
+<li><a href="https://arxiv.org/abs/2307.08691" target="_blank">Dao 2023 — FlashAttention-2</a></li>
+<li><a href="https://arxiv.org/abs/2407.08608" target="_blank">Shah et al. 2024 — FlashAttention-3 (H100, FP8)</a></li>
+<li><a href="https://arxiv.org/abs/2312.00752" target="_blank">Gu &amp; Dao 2024 — Mamba (SSM)</a><br><span data-lang="zh">Transformer 的線性時間挑戰者。</span><span data-lang="en">A linear-time challenger to Transformer.</span></li>
+<li><a href="https://www.nature.com/articles/s41586-021-03819-2" target="_blank">Jumper et al. 2021 — AlphaFold 2 (Nature)</a></li>
+<li><a href="https://www.nature.com/articles/s41586-024-07487-w" target="_blank">Abramson et al. 2024 — AlphaFold 3 (Nature)</a></li>
+<li><a href="https://www.science.org/doi/10.1126/science.ade2574" target="_blank">Lin et al. 2023 — ESM-2 / ESMFold (Science)</a></li>
+<li><a href="https://www.evolutionaryscale.ai/blog/esm3-release" target="_blank">Hayes et al. 2024 — ESM3 (EvolutionaryScale)</a></li>
+<li><a href="https://www.nature.com/articles/s41592-024-02201-0" target="_blank">Cui et al. 2024 — scGPT (Nature Methods)</a></li>
+<li><a href="https://www.nature.com/articles/s41586-023-06139-9" target="_blank">Theodoris et al. 2023 — Geneformer (Nature)</a></li>
+<li><a href="https://arxiv.org/abs/1911.02150" target="_blank">Shazeer 2019 — Multi-Query Attention (MQA)</a></li>
+<li><a href="https://arxiv.org/abs/2305.13245" target="_blank">Ainslie et al. 2023 — GQA</a></li>
+<li><a href="https://arxiv.org/abs/2309.17453" target="_blank">Xiao et al. 2024 — Attention Sink (StreamingLLM, ICLR)</a></li>
+<li><a href="https://arxiv.org/abs/2002.04745" target="_blank">Xiong et al. 2020 — On Layer Normalization in Transformer (ICML)</a></li>
+<li><a href="references/index.html" data-zh="📚 本教程完整參考清單" data-en="📚 Full reference list">📚 本教程完整參考清單</a></li>
+</ul>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測（10 題）" data-en="Self-check (10 questions)">自我檢測</span></h3>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">1. 為什麼 attention 分數要除以 √d<sub>k</sub>？</p><p data-lang="en">1. Why divide attention scores by √d<sub>k</sub>?</p>
 <div class="quiz-options">
-<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 加速計算</span><span data-lang="en">A. Speed up computation</span></div>
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 加速計算</span><span data-lang="en">A. To speed up computation</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 避免 softmax 飽和導致梯度消失</span><span data-lang="en">B. Prevent softmax saturation / vanishing gradient</span></div>
-<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 讓輸出與輸入維度匹配</span><span data-lang="en">C. Match output to input dimension</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 讓輸出維度匹配輸入</span><span data-lang="en">C. Match output dim to input</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 補償浮點精度</span><span data-lang="en">D. Offset floating-point error</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="2"><p data-lang="zh">Transformer 為什麼需要位置編碼？</p><p data-lang="en">Why does Transformer need positional encoding?</p>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">2. Transformer 為什麼需要位置編碼？</p><p data-lang="en">2. Why does Transformer need positional encoding?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 為了加快收斂</span><span data-lang="en">A. To speed up convergence</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 為了讓 softmax 工作</span><span data-lang="en">B. To make softmax work</span></div>
-<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Self-attention 對 token 順序不敏感，需顯式注入位置資訊</span><span data-lang="en">C. Self-attention is permutation-equivariant — position must be injected</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Self-attention 是 permutation-equivariant，順序需顯式注入</span><span data-lang="en">C. Self-attention is permutation-equivariant — order must be injected</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 為了實作 dropout</span><span data-lang="en">D. To enable dropout</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">3. 下面哪個是 decoder-only Transformer (GPT) 必備而 encoder-only (BERT) 不需要的？</p><p data-lang="en">3. Which is essential for decoder-only (GPT) but not encoder-only (BERT)?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Multi-head attention</span><span data-lang="en">A. Multi-head attention</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. LayerNorm</span><span data-lang="en">B. LayerNorm</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Causal mask（禁看未來）</span><span data-lang="en">C. Causal mask (no peek at future)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. FFN sublayer</span><span data-lang="en">D. FFN sublayer</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">4. FlashAttention 的關鍵想法是？</p><p data-lang="en">4. The key idea of FlashAttention is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 把 softmax 近似為線性函數</span><span data-lang="en">A. Approximate softmax as linear</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. IO-aware tile + online softmax + recomputation，不在 HBM 實體化 N×N 矩陣</span><span data-lang="en">B. IO-aware tiling + online softmax + recomputation, no N×N matrix in HBM</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 把 attention 換成卷積</span><span data-lang="en">C. Replace attention with convolution</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 用 fp8 訓練</span><span data-lang="en">D. Train in fp8</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">5. RoPE 的核心特性是？</p><p data-lang="en">5. The core property of RoPE is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 加在 token embedding 上</span><span data-lang="en">A. Added to token embedding</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 是學習的查表</span><span data-lang="en">B. A learned lookup table</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 不需要 attention 即可工作</span><span data-lang="en">C. Works without attention</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 透過旋轉作用於 Q/K，相對位置自然從點積中湧現</span><span data-lang="en">D. Rotates Q/K so relative position emerges from the dot product</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">6. 下列關於 Pre-LN vs Post-LN 何者正確？</p><p data-lang="en">6. Which statement about Pre-LN vs Post-LN is correct?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Pre-LN 殘差路徑乾淨，深層訓練更穩定；當代 LLM 主流</span><span data-lang="en">A. Pre-LN has a cleaner residual path, more stable at depth; modern LLM standard</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. Pre-LN 必須 warmup，Post-LN 可省</span><span data-lang="en">B. Pre-LN needs warmup, Post-LN doesn't</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 兩者數學上等價</span><span data-lang="en">C. They are mathematically equivalent</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Post-LN 是 LLaMA 預設</span><span data-lang="en">D. Post-LN is the LLaMA default</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">7. KV cache 的目的是？</p><p data-lang="en">7. The purpose of the KV cache is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 加快訓練</span><span data-lang="en">A. Speed up training</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 增加模型容量</span><span data-lang="en">B. Increase model capacity</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 自回歸推理時避免重算過去 K, V，每步從 O(L²) 降到 O(L)</span><span data-lang="en">C. Avoid recomputing past K, V during autoregressive inference; O(L²) → O(L) per step</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 取代 attention</span><span data-lang="en">D. Replace attention</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">8. AlphaFold 2 Evoformer 的關鍵設計是？</p><p data-lang="en">8. The key design of AlphaFold 2 Evoformer is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 用 RNN 處理 MSA</span><span data-lang="en">A. Uses RNN to process MSA</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 同時維護 MSA 和 pair 兩個表示，用客製 row/column/triangle attention 交替更新</span><span data-lang="en">B. Maintains both MSA &amp; pair reps, alternates row/column/triangle attention</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 純 CNN</span><span data-lang="en">C. Pure CNN</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 用 diffusion model</span><span data-lang="en">D. Uses diffusion model</span></div>
+</div><div class="quiz-feedback" id="fb8"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">9. 若你發現 GPT 訓練 loss 異常下降到接近 0，最可能的原因是？</p><p data-lang="en">9. If your GPT loss drops suspiciously close to 0 during training, the most likely cause is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. learning rate 太小</span><span data-lang="en">A. learning rate too small</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. dropout 太高</span><span data-lang="en">B. dropout too high</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 忘了 causal mask，模型偷看了未來</span><span data-lang="en">C. forgot causal mask; model peeks at future</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. batch 太大</span><span data-lang="en">D. batch too big</span></div>
+</div><div class="quiz-feedback" id="fb9"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">10. 下列哪個不是 O(L²) attention 的替代方案？</p><p data-lang="en">10. Which is NOT an alternative to O(L²) attention?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Adam optimizer</span><span data-lang="en">A. Adam optimizer</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. Sliding window attention</span><span data-lang="en">B. Sliding window attention</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Mamba (state-space model)</span><span data-lang="en">C. Mamba (state-space model)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Linear attention (Performer)</span><span data-lang="en">D. Linear attention (Performer)</span></div>
+</div><div class="quiz-feedback" id="fb10"></div></div>
 </section>
 
 <nav class="page-nav"><a href="rnn-lstm.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.7 RNN/LSTM" data-en="Ch.7 RNN/LSTM">Ch.7 RNN/LSTM</span></a><a href="autoencoder-vae.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.9 Autoencoder / VAE" data-en="Ch.9 AE / VAE">Ch.9 AE / VAE</span></a></nav>
@@ -134,15 +882,175 @@ encoder = tf.keras.<span class="func">Model</span>(inputs, out)</pre></div></div
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// Attention visualizer
+function softmax(x){const m=Math.max(...x),e=x.map(v=>Math.exp(v-m)),s=e.reduce((a,b)=>a+b,0);return e.map(v=>v/s);}
+function entropy(p){return -p.reduce((a,v)=>a+(v>1e-12?v*Math.log(v):0),0);}
+
+/* ===== Interactive 1: attention weight visualizer ===== */
 const tokens=['The','dog','chased','the','cat','in','the','garden'];
 document.getElementById('seqDisp').innerHTML=tokens.map((t,i)=>'<span style="padding:2px 6px;margin:0 2px;background:#eee;border-radius:4px">['+i+'] '+t+'</span>').join('');
-function softmax(x){const m=Math.max(...x),e=x.map(v=>Math.exp(v-m)),s=e.reduce((a,b)=>a+b,0);return e.map(v=>v/s);}
-const seed=tokens.map((t,i)=>Array.from({length:tokens.length},(_,j)=>{const d=Math.abs(i-j);return -d*0.4+(t===tokens[j]?1:0)+(i===j?2:0)+0.3*Math.sin(i*j*0.7);}));
-const attChart=new Chart(document.getElementById('attChart'),{type:'bar',data:{labels:tokens.map((t,i)=>'['+i+']'+t),datasets:[{label:'attention weight',data:[],backgroundColor:'rgba(26,107,90,0.7)'}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{y:{min:0,max:1,title:{display:true,text:'softmax weight'}}}}});
-function upAtt(){const q=+document.getElementById('sliderQ').value,dk=+document.getElementById('sliderDk').value;document.getElementById('valQ').textContent=q;document.getElementById('valDk').textContent=dk;const raw=seed[q].map(s=>s*Math.sqrt(64/dk)*2);const w=softmax(raw.map(v=>v/Math.sqrt(dk)));attChart.data.datasets[0].data=w;attChart.data.datasets[0].backgroundColor=w.map(v=>'rgba(26,107,90,'+(0.3+0.7*v)+')');attChart.update('none');const lang=I18n.get();document.getElementById('attDesc').innerHTML=(lang==='zh'?'Query=「'+tokens[q]+'」（pos '+q+'）；最大注意力 token：':'Query = "'+tokens[q]+'" (pos '+q+'); top-attended: ')+'<strong>'+tokens[w.indexOf(Math.max(...w))]+'</strong>'+(dk>64?(lang==='zh'?' · 注意 d_k 大時分佈會更尖':' · large d_k → peakier'):'');}
-['sliderQ','sliderDk'].forEach(id=>document.getElementById(id).addEventListener('input',upAtt));document.addEventListener('langchange',upAtt);upAtt();
+/* 8 head bias patterns */
+function headLogits(headIdx,q,i){
+  const L=tokens.length;
+  if(headIdx===0){ return -Math.abs(q-i)*0.6; }                              /* neighbor */
+  if(headIdx===1){ return tokens[q].toLowerCase()===tokens[i].toLowerCase()?1.8:-0.2; } /* identical */
+  if(headIdx===2){ return (i===0||i===L-1)?1.5:-0.3; }                       /* BOS/EOS */
+  if(headIdx===3){ const sem={'dog':'cat','cat':'dog','chased':'cat','garden':'dog'}; return sem[tokens[q]]===tokens[i]?1.5:-0.2; } /* semantic */
+  if(headIdx===4){ return Math.sin(q*i*0.7)*0.7; }
+  if(headIdx===5){ return Math.cos(q+i*0.5)*0.6; }
+  if(headIdx===6){ return (i===q)?-0.5:0.2+0.3*Math.sin(i*1.3+q); }
+  return 0.4*Math.cos(q*1.7-i*0.9);
+}
+const attChart=new Chart(document.getElementById('attChart'),{type:'bar',data:{labels:tokens.map((t,i)=>'['+i+']'+t),datasets:[{label:'attention weight',data:[],backgroundColor:'rgba(26,107,90,0.7)'}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'P='+c.parsed.y.toFixed(3)}}},scales:{y:{min:0,max:1,title:{display:true,text:'softmax weight'}}}}});
+function upAtt(){
+  const q=+document.getElementById('sliderQ').value;
+  const dk=+document.getElementById('sliderDk').value;
+  const head=+document.getElementById('sliderHead').value;
+  document.getElementById('valQ').textContent=q;
+  document.getElementById('valDk').textContent=dk;
+  document.getElementById('valHead').textContent=head;
+  const raw=tokens.map((_,i)=>headLogits(head,q,i)*Math.sqrt(64/dk));
+  const w=softmax(raw.map(v=>v/Math.sqrt(dk/8)));
+  attChart.data.datasets[0].data=w;
+  attChart.data.datasets[0].backgroundColor=w.map(v=>'rgba(26,107,90,'+(0.3+0.7*v)+')');
+  attChart.update('none');
+  const lang=(window.I18n&&I18n.get&&I18n.get())||'zh';
+  const top=tokens[w.indexOf(Math.max(...w))];
+  const desc={zh:'Query=「'+tokens[q]+'」（pos '+q+'），head '+head+'；最大 attention：',en:'Query="'+tokens[q]+'" (pos '+q+'), head '+head+'; top-attended: '};
+  document.getElementById('attDesc').innerHTML=desc[lang]+'<strong>'+top+'</strong>'+(dk>64?(lang==='zh'?' · d_k 大 → 分佈更尖':' · large d_k → peakier'):'');
+}
+['sliderQ','sliderDk','sliderHead'].forEach(id=>document.getElementById(id).addEventListener('input',upAtt));
+document.addEventListener('langchange',upAtt);
+upAtt();
 
-window._QF={zh:{q1_y:'正確！d_k 大時 Q·K 方差大，softmax 飽和會殺梯度。',q1_n:'答案是 B。√d_k 縮放控制方差，避免飽和。',q2_y:'正確！沒有位置資訊，「貓追狗」與「狗追貓」會被視為相同。',q2_n:'答案是 C。Self-attention 是 permutation-equivariant，位置須額外編碼。'},en:{q1_y:'Correct — large d_k inflates Q·K variance; softmax saturates.',q1_n:'Answer: B. √d_k scaling controls variance and avoids saturation.',q2_y:'Correct — without position, "cat chases dog" = "dog chases cat".',q2_n:'Answer: C. Self-attention is permutation-equivariant; need explicit position.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+/* ===== Interactive 2: √d_k scaling effect ===== */
+/* fix random logits drawn from N(0,1) of length 32, then show what unscaled vs scaled softmax look like for various d_k */
+const N2=32;
+const baseLogits=Array.from({length:N2},(_,i)=>Math.sin(i*1.7)+Math.cos(i*0.9)*0.7+(i===10?1.5:0)+(i===20?-1.2:0));
+const scaleChart=new Chart(document.getElementById('scaleChart'),{type:'line',data:{labels:Array.from({length:N2},(_,i)=>i),datasets:[
+  {label:'unscaled softmax',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.15)',fill:true,tension:0.2,pointRadius:0},
+  {label:'÷ √d_k softmax',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',fill:true,tension:0.2,pointRadius:0}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{position:'top'}},scales:{y:{min:0,max:1,title:{display:true,text:'softmax(P)'}}}}});
+function upScale(){
+  const dk=+document.getElementById('sliderDkScale').value;
+  document.getElementById('valDkScale').textContent=dk;
+  /* simulate Q·K with variance ~ dk: scale base logits by sqrt(dk) */
+  const raw=baseLogits.map(v=>v*Math.sqrt(dk));
+  const pUns=softmax(raw);
+  const pSc=softmax(raw.map(v=>v/Math.sqrt(dk)));
+  scaleChart.data.datasets[0].data=pUns;
+  scaleChart.data.datasets[1].data=pSc;
+  scaleChart.update('none');
+  document.getElementById('kEntUns').textContent=entropy(pUns).toFixed(2);
+  document.getElementById('kEntSc').textContent=entropy(pSc).toFixed(2);
+  document.getElementById('kMaxUns').textContent=Math.max(...pUns).toFixed(3);
+  document.getElementById('kMaxSc').textContent=Math.max(...pSc).toFixed(3);
+}
+document.getElementById('sliderDkScale').addEventListener('input',upScale);
+upScale();
+
+/* ===== Interactive 3: positional encoding heatmap & RoPE rotation ===== */
+function drawSinPE(){
+  const L=+document.getElementById('sliderPeL').value;
+  document.getElementById('valPeL').textContent=L;
+  const pSlider=document.getElementById('sliderPeP');
+  pSlider.max=L-1;
+  let p=Math.min(+pSlider.value,L-1);
+  pSlider.value=p;
+  document.getElementById('valPeP').textContent=p;
+  const cv=document.getElementById('peSinCanvas');
+  const ctx=cv.getContext('2d');
+  const W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const D=32;
+  const cellW=W/L;
+  const cellH=H/D;
+  for(let pos=0;pos<L;pos++){
+    for(let d=0;d<D;d++){
+      const i=Math.floor(d/2);
+      const freq=Math.pow(10000,-(2*i)/D);
+      const v=(d%2===0)?Math.sin(pos*freq):Math.cos(pos*freq);
+      const c=Math.floor((v+1)/2*255);
+      ctx.fillStyle='rgb('+c+','+(80+(255-c)/2)+','+(255-c)+')';
+      ctx.fillRect(pos*cellW,d*cellH,cellW+0.5,cellH+0.5);
+    }
+  }
+  /* highlight current pos */
+  ctx.strokeStyle='#d4a03c';ctx.lineWidth=2;
+  ctx.strokeRect(p*cellW,0,cellW,H);
+  ctx.fillStyle='#222';ctx.font='10px monospace';ctx.fillText('pos →',2,H-2);
+  ctx.fillText('channel ↓',W-58,10);
+
+  /* RoPE canvas: show rotation of one (2i,2i+1) pair for all positions; highlight current pos */
+  const cv2=document.getElementById('peRopeCanvas');
+  const ctx2=cv2.getContext('2d');
+  const W2=cv2.width,H2=cv2.height;
+  ctx2.clearRect(0,0,W2,H2);
+  /* axes */
+  ctx2.strokeStyle='#ccc';ctx2.beginPath();ctx2.moveTo(W2/2,10);ctx2.lineTo(W2/2,H2-10);ctx2.moveTo(10,H2/2);ctx2.lineTo(W2-10,H2/2);ctx2.stroke();
+  /* draw all positions as rotated unit vectors */
+  const cx=W2/2,cy=H2/2,r=Math.min(W2,H2)/2-12;
+  const theta=Math.pow(10000,-2*0/32);
+  for(let pos=0;pos<L;pos++){
+    const ang=pos*theta;
+    const x=cx+r*Math.cos(ang),y=cy+r*Math.sin(ang);
+    ctx2.fillStyle='rgba(26,107,90,'+(0.25+0.75*pos/L)+')';
+    ctx2.beginPath();ctx2.arc(x,y,3,0,Math.PI*2);ctx2.fill();
+  }
+  /* highlight current pos */
+  const ang=p*theta;
+  const x=cx+r*Math.cos(ang),y=cy+r*Math.sin(ang);
+  ctx2.strokeStyle='#d4a03c';ctx2.lineWidth=2;
+  ctx2.beginPath();ctx2.moveTo(cx,cy);ctx2.lineTo(x,y);ctx2.stroke();
+  ctx2.fillStyle='#d4a03c';ctx2.beginPath();ctx2.arc(x,y,5,0,Math.PI*2);ctx2.fill();
+  ctx2.fillStyle='#222';ctx2.font='11px monospace';ctx2.fillText('pos='+p,8,16);
+}
+['sliderPeL','sliderPeP'].forEach(id=>document.getElementById(id).addEventListener('input',drawSinPE));
+drawSinPE();
+
+/* ===== FAQ accordion ===== */
+document.querySelectorAll('.faq-q').forEach(q=>{
+  q.addEventListener('click',()=>{q.classList.toggle('open');q.nextElementSibling.classList.toggle('open');});
+});
+
+/* ===== Quiz feedback ===== */
+window._QF={zh:{
+ q1_y:'正確！d_k 大時 Q·K 方差大，softmax 飽和會殺梯度。',q1_n:'答案是 B。√d_k 縮放控制方差，避免 softmax 變成 one-hot。',
+ q2_y:'正確！沒有位置資訊，「貓追狗」與「狗追貓」會被視為相同。',q2_n:'答案是 C。Self-attention 是 permutation-equivariant，位置須額外編碼。',
+ q3_y:'正確！causal mask 是 decoder 的核心：禁止 token i 看到 token j (j>i)。',q3_n:'答案是 C。BERT 雙向，GPT 必須加 causal mask 才能做自回歸。',
+ q4_y:'正確！FlashAttention 用 tile + online softmax + recomputation，不在 HBM 存 N×N。',q4_n:'答案是 B。FlashAttention 是 exact（非近似），透過 IO 設計加速。',
+ q5_y:'正確！RoPE 透過旋轉作用於 Q/K，內積後相對位置自然湧現。',q5_n:'答案是 D。RoPE 不是加法、不是學習表；是旋轉變換。',
+ q6_y:'正確！Pre-LN 是當代 LLM（LLaMA/GPT-3+）的標準。',q6_n:'答案是 A。Pre-LN 殘差路徑乾淨，深層訓練穩定；Post-LN 必須 warmup。',
+ q7_y:'正確！KV cache 是自回歸推理效能的關鍵。',q7_n:'答案是 C。KV cache 把每步推理從 O(L²) 降到 O(L)，記憶體成本是代價。',
+ q8_y:'正確！Evoformer 同時維護 MSA 和 pair 表示。',q8_n:'答案是 B。AF2 用客製 row/column/triangle attention 對 MSA 和 pair 表示交替更新。',
+ q9_y:'正確！忘了 causal mask，模型偷看未來等於把答案塞進輸入。',q9_n:'答案是 C。「loss 異常低」幾乎一定是 information leak，最常見就是 causal mask 忘了。',
+ q10_y:'正確！Adam 是 optimizer，與 attention 複雜度無關。',q10_n:'答案是 A。Sliding window、Mamba、Performer 都是降低 O(L²) 的方案；Adam 是優化器。'
+},en:{
+ q1_y:'Correct — large d_k inflates Q·K variance; softmax saturates and kills gradients.',q1_n:'Answer: B. √d_k scaling controls variance and avoids one-hot softmax.',
+ q2_y:'Correct — without position, "cat chases dog" = "dog chases cat".',q2_n:'Answer: C. Self-attention is permutation-equivariant; position must be encoded.',
+ q3_y:'Correct — causal mask is the core of decoders: token i cannot see token j (j>i).',q3_n:'Answer: C. BERT is bidirectional; GPT must add a causal mask for autoregression.',
+ q4_y:'Correct — FlashAttention tiles + online softmax + recomputes; no N×N in HBM.',q4_n:'Answer: B. FlashAttention is exact (not approximate); accelerates via IO-aware design.',
+ q5_y:'Correct — RoPE rotates Q/K; relative position emerges from the dot product.',q5_n:'Answer: D. RoPE is multiplicative rotation, not additive or learned-lookup.',
+ q6_y:'Correct — Pre-LN is the standard in modern LLMs (LLaMA/GPT-3+).',q6_n:'Answer: A. Pre-LN keeps the residual path clean; deep training is stable. Post-LN needs warmup.',
+ q7_y:'Correct — KV cache is critical for autoregressive inference performance.',q7_n:'Answer: C. KV cache reduces per-step inference from O(L²) to O(L); memory is the cost.',
+ q8_y:'Correct — Evoformer maintains both MSA and pair representations.',q8_n:'Answer: B. AF2 uses custom row/column/triangle attention to alternate updates between MSA and pair reps.',
+ q9_y:'Correct — forgetting the causal mask leaks future info into the input.',q9_n:'Answer: C. Suspiciously low loss almost always means information leak; missing causal mask is the most common cause.',
+ q10_y:'Correct — Adam is an optimizer, unrelated to attention complexity.',q10_n:'Answer: A. Sliding window, Mamba, Performer all reduce O(L²); Adam is an optimizer.'
+}};
+const QF=window._QF||{};
+document.querySelectorAll(".quiz-q").forEach((q,qi)=>{
+  const ans=+q.dataset.answer;
+  q.querySelectorAll(".quiz-opt").forEach(o=>{
+    o.addEventListener("click",()=>{
+      if(q.classList.contains("answered"))return;
+      q.classList.add("answered");
+      const fb=document.getElementById("fb"+(qi+1));
+      const ok=+o.dataset.idx===ans;
+      o.classList.add(ok?"correct":"wrong");
+      if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");
+      const L=(window.I18n&&I18n.get&&I18n.get())||'zh';
+      fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");
+      fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");
+    });
+  });
+});
 </script></body></html>

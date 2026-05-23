@@ -1,92 +1,988 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Regularization — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
-<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html" class=active>Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html" class="active">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 5 / 14</div><h1 data-zh="正則化與訓練技巧" data-en="Regularization & Training Tricks">正則化與訓練技巧</h1><p class="subtitle" data-lang="zh">控制過擬合：權重懲罰、Dropout、BatchNorm、Early Stopping、Data Augmentation。</p><p class="subtitle" data-lang="en">Tame overfitting: weight penalties, Dropout, BatchNorm, early stopping, augmentation.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 5 / 14</div><h1 data-zh="正則化與訓練技巧" data-en="Regularization &amp; Training Tricks">正則化與訓練技巧</h1><p class="subtitle" data-lang="zh">控制過擬合、提升泛化：權重懲罰、Dropout、BatchNorm、LayerNorm、Early Stopping、Data Augmentation、Label Smoothing、SAM。讓模型「不只記住訓練集」，而是「學到真正的規律」。</p><p class="subtitle" data-lang="en">Tame overfitting and boost generalization: weight penalties, Dropout, BatchNorm, LayerNorm, early stopping, augmentation, label smoothing, SAM. Make the model "learn the rule, not memorize the data".</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="核心" data-en="CORE">核心</div><h2 data-zh="什麼是過擬合？" data-en="What is overfitting?">什麼是過擬合？</h2>
-<div data-lang="zh"><p>模型在訓練集表現好但在測試集表現差，稱為過擬合（overfitting）。深度模型過參數化，極容易記住訓練雜訊。<strong>正則化</strong> = 任何降低有效容量、改善泛化的手段。</p></div>
-<div data-lang="en"><p>Overfitting = good on train, bad on test. Deep nets are over-parameterized and easily memorize noise. <strong>Regularization</strong> = any method that reduces effective capacity and improves generalization.</p></div>
+
+<div class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="概覽：過擬合的代價" data-en="Overview: cost of overfitting">概覽：過擬合的代價</a></li>
+<li><a href="#timeline" data-zh="歷史脈絡（1970 → 今）" data-en="Historical timeline">歷史脈絡</a></li>
+<li><a href="#overunderfit" data-zh="過擬合 vs 欠擬合視覺解析" data-en="Overfit vs underfit visual">過擬合 vs 欠擬合</a></li>
+<li><a href="#sim1" data-zh="互動 1：容量 × 資料量 × λ" data-en="Interactive 1: capacity × data × λ">互動 1：λ 滑桿</a></li>
+<li><a href="#sim2" data-zh="互動 2：Dropout 行為" data-en="Interactive 2: Dropout dynamics">互動 2：Dropout</a></li>
+<li><a href="#sim3" data-zh="互動 3：BatchNorm 統計" data-en="Interactive 3: BatchNorm stats">互動 3：BN</a></li>
+<li><a href="#l1l2" data-zh="L₁ vs L₂ 數學深入" data-en="L₁ vs L₂ deep dive">L₁ vs L₂</a></li>
+<li><a href="#bayes" data-zh="貝氏視角" data-en="Bayesian view">貝氏視角</a></li>
+<li><a href="#five" data-zh="5 大正則化技巧詳解" data-en="Five techniques in depth">5 大技巧詳解</a></li>
+<li><a href="#augment" data-zh="資料增強詳解" data-en="Data augmentation">資料增強</a></li>
+<li><a href="#sam" data-zh="進階：SAM 與平坦最小" data-en="SAM &amp; flat minima">SAM</a></li>
+<li><a href="#bio" data-zh="正則化在 bio 上下文" data-en="Bio context">Bio 應用</a></li>
+<li><a href="#glossary" data-zh="專有名詞表" data-en="Glossary">名詞表</a></li>
+<li><a href="#pitfalls" data-zh="常見陷阱" data-en="Common pitfalls">常見陷阱</a></li>
+<li><a href="#tree" data-zh="何時用什麼：決策樹" data-en="When to use what">決策樹</a></li>
+<li><a href="#cases" data-zh="案例研究" data-en="Case studies">案例研究</a></li>
+<li><a href="#discussion" data-zh="討論點" data-en="Discussion">討論點</a></li>
+<li><a href="#code" data-zh="程式碼" data-en="Code">程式碼</a></li>
+<li><a href="#faq" data-zh="FAQ" data-en="FAQ">FAQ</a></li>
+<li><a href="#further" data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</a></li>
+<li><a href="#quiz" data-zh="自我檢測" data-en="Self-check">自我檢測</a></li>
+</ol>
+</div>
+
+<section class="section" id="overview"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="概覽：過擬合的代價" data-en="Overview: the cost of overfitting">概覽：過擬合的代價</span></h2>
+
+<div data-lang="zh"><p>深度學習模型常常擁有「<strong>比訓練樣本多得多的參數</strong>」。例如 ResNet-50 有 2,500 萬參數，但在 CIFAR-10 上僅 5 萬張訓練圖；ViT-L 有 3 億參數，ImageNet-1k 也只有 128 萬筆。沒有任何約束的話，模型完全可以「<em>背誦</em>」訓練集——訓練 loss 趨近於 0，但在新樣本上表現災難性。這就是<strong>過擬合 (overfitting)</strong>。</p>
+<p>在生物醫學領域，過擬合的代價特別慘痛。<strong>Begley &amp; Ellis (2012, Nature)</strong> 與 <strong>Baker (2016, Nature)</strong> 的可重現性危機調查指出：學術界發表的「AI for biology」結果常常無法獨立復現，主因之一就是<strong>訓練集與測試集存在資料外洩 (data leakage)</strong>，等同於變相過擬合。歷史上有多篇高 impact 期刊的醫學影像 AI 論文因過擬合而被質疑或撤回（例：Roberts 2021 <em>Nat Mach Intell</em> 評論 2020 COVID-19 影像 AI 的 232 篇研究，<strong>無一達到臨床部署門檻</strong>）。</p>
+<p><strong>正則化 (regularization)</strong> = 任何降低「有效模型容量」、把訓練先驗 (prior) 加進去、或防止模型記憶雜訊的手段。它不是單一技巧而是一整類工具：權重懲罰 (L₁/L₂)、Dropout、BatchNorm、LayerNorm、Early Stopping、Data Augmentation、Label Smoothing、SAM、Mixup、CutMix、Stochastic Depth、Weight Decay、Gradient Clipping……都屬於正則化。</p></div>
+<div data-lang="en"><p>Deep nets routinely have <strong>far more parameters than training samples</strong>. ResNet-50 has 25 M params but CIFAR-10 has only 50 k training images; ViT-L has 300 M, and ImageNet-1k has 1.28 M images. Without constraints, models can <em>memorize</em> the training set — train loss → 0, but generalization is catastrophic. This is <strong>overfitting</strong>.</p>
+<p>The cost is severe in biomedicine. The reproducibility crisis (Begley &amp; Ellis 2012 <em>Nature</em>; Baker 2016 <em>Nature</em>) found that AI-for-biology results often fail to replicate, largely due to <strong>train-test leakage</strong>, a hidden form of overfitting. Roberts et al. (2021 <em>Nat Mach Intell</em>) reviewed 232 COVID-19 imaging-AI studies and found <strong>none were deployable</strong> in clinic.</p>
+<p><strong>Regularization</strong> = any tool that reduces effective capacity, injects a prior, or blocks noise memorization: L₁/L₂, Dropout, BatchNorm, LayerNorm, Early Stopping, Data Augmentation, Label Smoothing, SAM, Mixup, CutMix, Stochastic Depth, Weight Decay, Gradient Clipping… an entire toolkit.</p></div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">25 M / 50 k</span><span class="kpi-label" data-zh="ResNet-50 參數 / CIFAR-10 樣本" data-en="ResNet-50 params / CIFAR-10 imgs">參數 / 樣本</span></div>
+<div class="kpi-card warn"><span class="kpi-val">232 → 0</span><span class="kpi-label" data-zh="COVID AI 研究 / 達臨床門檻 (Roberts 2021)" data-en="COVID-AI papers / clinic-ready">COVID AI / 臨床</span></div>
+<div class="kpi-card"><span class="kpi-val">+2-5 %</span><span class="kpi-label" data-zh="ResNet 加 Mixup 之 ImageNet 提升" data-en="ResNet+Mixup ImageNet gain">Mixup 提升</span></div>
+<div class="kpi-card"><span class="kpi-val">0.1</span><span class="kpi-label" data-zh="AlphaFold 2 / BERT / ESM-2 dropout" data-en="AlphaFold/BERT/ESM-2 dropout">標準 dropout</span></div>
+</div>
+
+<div class="analogy-box">
+<h4>🎩 「禮儀規範」類比 / The etiquette analogy</h4>
+<p data-lang="zh">想像你雇了一個聰明過頭的家教來教小孩——他記性絕佳，會把考古題逐字背下來、連批改老師的字跡特徵都模仿一致。但小孩到了真實考試遇到沒看過的題目就全錯。<strong>正則化就像給家教加上「禮儀規範」：別只記住特殊習性，要學到「為什麼這題用這個方法」的通則</strong>。L₂ 是「教完一題就忘掉細節」、Dropout 是「隨機請假讓不同家教輪流教」、Data Augmentation 是「給小孩看更多變體題目」、Early Stopping 是「考前一週就停止刷題避免疲勞」。</p>
+<p data-lang="en">Picture an over-clever tutor who memorizes every past exam word-for-word, even mimicking the grader's handwriting. When your kid faces a fresh problem, they fail. <strong>Regularization is the etiquette code that forces the tutor to learn the rule, not the trivia.</strong> L₂ = "forget details after each problem"; Dropout = "rotate random tutors"; Data Augmentation = "show varied versions of each problem"; Early Stopping = "stop drilling a week before the exam to avoid burnout".</p>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">本章重點：(1) 過擬合 vs 欠擬合的 <strong>bias-variance 折衷</strong>；(2) <strong>L₁/L₂ 數學與貝氏對應</strong>；(3) <strong>Dropout、BatchNorm、LayerNorm</strong> 的內部運作；(4) <strong>資料增強</strong>（影像/序列/蛋白質）；(5) <strong>進階：SAM、double descent、benign overfit</strong>。</div><div data-lang="en">Chapter goals: (1) <strong>bias-variance trade-off</strong>; (2) <strong>L₁/L₂ math &amp; Bayesian interpretation</strong>; (3) inner workings of <strong>Dropout / BatchNorm / LayerNorm</strong>; (4) <strong>data augmentation</strong> across images / sequences / proteins; (5) <strong>advanced: SAM, double descent, benign overfit</strong>.</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2 data-zh="L₁ / L₂ 權重懲罰" data-en="L₁ / L₂ Weight Penalties">L₁ / L₂ 權重懲罰</h2>
+<section class="section" id="timeline"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="歷史脈絡（1970 → 今）" data-en="Historical timeline (1970 → today)">歷史脈絡</span></h2>
+
+<div class="timeline">
+<div class="tl-event"><span class="tl-year">1943</span><h4 data-zh="Tikhonov 正則化" data-en="Tikhonov regularization">Tikhonov 正則化</h4><p data-lang="zh">蘇聯數學家 Andrey Tikhonov 為解不適定 (ill-posed) 反問題提出「在 loss 上加 λ‖x‖² 的懲罰項」，這就是今天 L₂ / ridge / weight decay 的祖先（在統計學裡 1970 由 Hoerl &amp; Kennard 重新發明為 ridge regression）。</p><p data-lang="en">Soviet mathematician Andrey Tikhonov added a λ‖x‖² penalty to stabilize ill-posed inverse problems — the ancestor of today's L₂ / ridge / weight decay. (Rediscovered in statistics by Hoerl &amp; Kennard 1970 as ridge regression.)</p></div>
+<div class="tl-event"><span class="tl-year">1995</span><h4 data-zh="Bishop：NN 加雜訊 ≡ Tikhonov" data-en="Bishop: noise injection ≡ Tikhonov">Bishop 證明等價</h4><p data-lang="zh">Christopher Bishop 證明「<strong>在訓練資料加高斯雜訊</strong>」等價於「對 weight 加 Tikhonov 正則化項」（NIPS 1995, <em>Neural Computation</em>）。這個結果至今仍是 augmentation 與 weight decay 之間最深的數學連結。</p><p data-lang="en">Bishop showed that <strong>injecting Gaussian noise into inputs</strong> is mathematically equivalent to adding a Tikhonov term to the weights (NIPS 1995, <em>Neural Computation</em>) — still the deepest link between augmentation and weight decay.</p></div>
+<div class="tl-event"><span class="tl-year">1996</span><h4 data-zh="Tibshirani: Lasso (L₁)" data-en="Tibshirani: Lasso (L₁)">Lasso 誕生</h4><p data-lang="zh">Robert Tibshirani 在 JRSSB 提出 Lasso (L₁) 回歸——以絕對值取代平方懲罰，產生<strong>稀疏解</strong>，至今是統計與基因組學特徵選擇的標配。</p><p data-lang="en">Tibshirani's JRSSB paper introduced Lasso (L₁): the absolute-value penalty drives <strong>sparse solutions</strong>, now standard in statistics &amp; genomics feature selection.</p></div>
+<div class="tl-event"><span class="tl-year">1997</span><h4 data-zh="Hochreiter &amp; Schmidhuber: LSTM 權重正則" data-en="Hochreiter &amp; Schmidhuber: LSTM weight reg">LSTM 權重正則</h4><p data-lang="zh">LSTM 原始論文已在 recurrent weights 上加上 L₂；後續 Gal &amp; Ghahramani (2016) 把 dropout 推廣到 recurrent 連結，是 RNN 正則化的關鍵一步。</p><p data-lang="en">The original LSTM paper applied L₂ to recurrent weights; Gal &amp; Ghahramani (2016) later extended dropout to recurrent connections — a key step for RNN regularization.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2014</span><h4 data-zh="Srivastava 等：Dropout (JMLR)" data-en="Srivastava et al.: Dropout (JMLR)">Dropout 發表</h4><p data-lang="zh">Hinton 實驗室 Nitish Srivastava 等 <em>JMLR</em> 14 頁論文，把 dropout 系統化提出。AlexNet 已使用，但這篇論文奠定了「為什麼有效」的理論（隨機集成 + 抗共適應）。立刻成為 CNN 與 MLP 的標配。</p><p data-lang="en">Srivastava et al.'s 14-page <em>JMLR</em> paper from Hinton's lab gave Dropout its theoretical home (implicit ensembling + breaking co-adaptation). Already used in AlexNet, now the default for CNN/MLP.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2015</span><h4 data-zh="Ioffe &amp; Szegedy: BatchNorm" data-en="Ioffe &amp; Szegedy: BatchNorm">BatchNorm</h4><p data-lang="zh">Sergey Ioffe &amp; Christian Szegedy（Google）發表 BatchNorm（ICML），讓 ResNet 等深網訓練變得可行。原始解釋「降低 internal covariate shift」後來被 Santurkar et al. (2018, NeurIPS) 反駁——真正效果是<strong>讓 loss landscape 變平滑</strong>。</p><p data-lang="en">Ioffe &amp; Szegedy's BatchNorm (ICML) made very deep nets (ResNet) trainable. The "internal covariate shift" explanation was challenged by Santurkar et al. (2018, NeurIPS) who showed the real win is <strong>smoothing the loss landscape</strong>.</p></div>
+<div class="tl-event"><span class="tl-year">2016</span><h4 data-zh="LayerNorm / Cutout / Mixup 萌芽" data-en="LayerNorm / Cutout / Mixup begin">LayerNorm 萌芽</h4><p data-lang="zh">Ba/Kiros/Hinton (2016, arXiv) 提出 LayerNorm，解決 RNN 與小 batch 場景。同年 Stochastic Depth (Huang et al.)、Cutout (DeVries &amp; Taylor) 與 Mixup (Zhang et al. arXiv 2017)、Label Smoothing (Szegedy 2016) 等一連串新正則化湧現。</p><p data-lang="en">LayerNorm (Ba, Kiros, Hinton 2016, arXiv) fixed RNN &amp; small-batch cases. The same era brought Stochastic Depth (Huang 2016), Cutout (DeVries &amp; Taylor 2017), Mixup (Zhang 2017), and Label Smoothing (Szegedy 2016).</p></div>
+<div class="tl-event"><span class="tl-year">2017</span><h4 data-zh="AdamW：Decoupled Weight Decay" data-en="AdamW: decoupled weight decay">AdamW</h4><p data-lang="zh">Loshchilov &amp; Hutter（ICLR 2019, arXiv 2017）發現 Adam 的「L₂ 等於 weight decay」之等價性<strong>在自適應優化器下被打破</strong>，提出 AdamW 解耦。今日大型 Transformer 訓練幾乎全用 AdamW。</p><p data-lang="en">Loshchilov &amp; Hutter (ICLR 2019, arXiv 2017) showed Adam's L₂↔weight-decay equivalence <strong>breaks under adaptive optimizers</strong>, proposing AdamW. All major Transformer training now uses AdamW.</p></div>
+<div class="tl-event"><span class="tl-year">2018</span><h4 data-zh="GroupNorm / InstanceNorm" data-en="GroupNorm / InstanceNorm">GroupNorm</h4><p data-lang="zh">He &amp; Wu (FAIR, ECCV 2018) 提出 GroupNorm，覆蓋 BatchNorm 在 batch=1（醫學影像 3D segmentation 常見）的失靈。Ulyanov 2016 InstanceNorm 則為風格遷移服務。同年 Santurkar 駁斥「covariate shift」假說。</p><p data-lang="en">He &amp; Wu (FAIR, ECCV 2018) introduced GroupNorm, covering BatchNorm's batch=1 failure (common in 3D medical imaging). Ulyanov 2016's InstanceNorm served style transfer. Santurkar et al. (2018) refuted the "covariate shift" story.</p></div>
+<div class="tl-event"><span class="tl-year">2019</span><h4 data-zh="RandAugment / AutoAugment" data-en="RandAugment / AutoAugment">RandAugment</h4><p data-lang="zh">Cubuk et al.（Google Brain）的 AutoAugment (CVPR 2019) 用 RL 自動搜尋影像增強策略；RandAugment (NeurIPS 2020) 把它簡化為 2 個超參。Mixup-derivatives（CutMix Yun et al. 2019）大量被採用。</p><p data-lang="en">Cubuk et al.'s AutoAugment (CVPR 2019) used RL to search augmentation policies; RandAugment (NeurIPS 2020) simplified to 2 hyper-parameters. Mixup variants (CutMix, Yun et al. 2019) became widespread.</p></div>
+<div class="tl-event"><span class="tl-year">2020</span><h4 data-zh="Foret 等：SAM" data-en="Foret et al.: SAM">SAM</h4><p data-lang="zh">Foret 等的 Sharpness-Aware Minimization (ICLR 2021, arXiv 2020) 顯式尋找 loss landscape 的<strong>平坦最小</strong>——把 worst-case 鄰域 loss 最小化。在 ImageNet 上 ResNet 加 SAM 提升 1.3%，是近年最重要的隱式正則化進展之一。</p><p data-lang="en">Foret et al.'s Sharpness-Aware Minimization (ICLR 2021, arXiv 2020) explicitly seeks <strong>flat minima</strong> by minimizing worst-case neighbourhood loss. ResNet-ImageNet gains +1.3% with SAM — a landmark in implicit regularization.</p></div>
+<div class="tl-event"><span class="tl-year">2021</span><h4 data-zh="Belkin: Double Descent 主流化" data-en="Belkin: double descent goes mainstream">Double Descent</h4><p data-lang="zh">Belkin et al. (PNAS 2019, ICLR 2020) 與 Nakkiran (2021) 系統化「<strong>double descent</strong>」現象：模型容量越過插值門檻後，test error 會<strong>再次下降</strong>。這對「過擬合是壞事」的古典直覺帶來顛覆——over-parameterized 並非總是 overfit。</p><p data-lang="en">Belkin et al. (PNAS 2019, ICLR 2020) and Nakkiran (2021) popularized <strong>double descent</strong>: past the interpolation threshold, test error <em>decreases again</em>. Over-parameterization isn't always overfitting.</p></div>
+<div class="tl-event"><span class="tl-year">2022</span><h4 data-zh="Hu 等：LoRA / Adapter 作隱式正則" data-en="Hu et al.: LoRA / adapters as implicit reg">LoRA</h4><p data-lang="zh">LoRA (Hu et al., ICLR 2022) 把 ΔW 限制為低秩，本身就是一種強正則化——只更新少量參數，避免微調時災難性遺忘。AlphaFold 微調、ESM 蛋白質模型微調 普遍採用。</p><p data-lang="en">LoRA (Hu et al., ICLR 2022) constrains ΔW to be low-rank — a strong implicit regularizer that updates few params and avoids catastrophic forgetting. Now standard for AlphaFold / ESM fine-tuning.</p></div>
+<div class="tl-event"><span class="tl-year">2023</span><h4 data-zh="Power of Scale：BatchNorm 退潮、LayerNorm 一統" data-en="Scale era: LayerNorm dominates">LayerNorm 一統</h4><p data-lang="zh">大模型 (GPT-4, LLaMA-2, PaLM-2) 幾乎全用 LayerNorm 或 RMSNorm（Zhang &amp; Sennrich 2019）。BatchNorm 因「序列長度可變 + 分散式同步昂貴 + 推論需移動平均」而被 Transformer 棄用。</p><p data-lang="en">Large models (GPT-4, LLaMA-2, PaLM-2) almost exclusively use LayerNorm or RMSNorm (Zhang &amp; Sennrich 2019). BatchNorm fades in Transformer-era due to variable seq lengths, distributed sync cost, and inference-time moving-average bookkeeping.</p></div>
+<div class="tl-event"><span class="tl-year">2024-25</span><h4 data-zh="LayerNorm-Free 與隱式正則化研究" data-en="LayerNorm-free &amp; implicit reg research">LN-Free Transformers</h4><p data-lang="zh">2024–2025 出現多篇「<strong>無 LayerNorm 的 Transformer</strong>」研究（如 Zhai et al. NormFormer-free, 「Dynamic Tanh」He et al. 2024），透過精細初始化 + 殘差縮放達到同等穩定性。同時 implicit regularization of SGD 的數學理論 (Smith et al. 2021) 持續深化。</p><p data-lang="en">2024–25 saw a wave of <strong>LayerNorm-free Transformers</strong> (e.g. Zhai et al.; "Dynamic Tanh" He et al. 2024), achieving comparable stability via careful init &amp; residual scaling. Meanwhile the theory of <strong>implicit regularization of SGD</strong> (Smith et al. 2021) deepens.</p></div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">📜</span><div data-lang="zh">歷史教訓：每一波新正則化（dropout → BN → LN → SAM → LoRA）都伴隨一個「以為解的是 X 結果是 Y」的故事。BatchNorm 號稱解 covariate shift 結果是平滑 loss；dropout 號稱是 ensemble 結果跟 weight noise 等價；LoRA 號稱低秩擬合結果發現 task-relevant subspace。<strong>正則化的「為什麼」常常比「怎麼用」更有研究價值</strong>。</div><div data-lang="en">A lesson: every wave of regularization (dropout → BN → LN → SAM → LoRA) comes with a "we thought it solved X but it actually does Y" story. BatchNorm claimed covariate shift but smoothed loss; dropout claimed ensemble but is equivalent to weight noise; LoRA claimed low-rank fit but revealed a task-relevant subspace. <strong>The "why" of regularization is often more research-worthy than the "how"</strong>.</div></div>
+</section>
+
+<section class="section" id="overunderfit"><div class="section-label" data-zh="視覺解析" data-en="VISUAL">視覺解析</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="過擬合 vs 欠擬合視覺解析" data-en="Overfit vs Underfit: a visual explainer">過擬合 vs 欠擬合視覺解析</span></h2>
+
+<div data-lang="zh"><p>三種狀態的辨識方法：看 train / val loss 曲線的「<strong>差距 (gap)</strong>」與「<strong>絕對水位</strong>」。</p></div>
+<div data-lang="en"><p>Three regimes, distinguished by train/val loss <strong>gap</strong> and <strong>absolute level</strong>.</p></div>
+
+<div class="compare-twoside">
+<div class="cmp-pane bad"><h5 data-zh="🚨 過擬合 (Overfit)" data-en="🚨 Overfit">🚨 過擬合 (Overfit)</h5>
+<ul>
+<li data-lang="zh"><strong>症狀</strong>：train loss 很低，val loss 一開始下降但後期反升或停滯，gap 大（&gt; 30%）。</li>
+<li data-lang="en"><strong>Symptoms</strong>: low train loss, val loss rises or plateaus late, gap &gt; 30%.</li>
+<li data-lang="zh"><strong>本質</strong>：variance 高，模型記憶了訓練雜訊。</li>
+<li data-lang="en"><strong>Essence</strong>: high variance, model memorized noise.</li>
+<li data-lang="zh"><strong>例</strong>：CIFAR-10 上沒加正則的 ResNet-50：train acc 100%、test acc 88%。</li>
+<li data-lang="en"><strong>Example</strong>: unregularized ResNet-50 on CIFAR-10: train acc 100%, test acc 88%.</li>
+<li data-lang="zh"><strong>解</strong>：加正則化 / 增強資料 / 縮小模型 / Early Stopping。</li>
+<li data-lang="en"><strong>Cures</strong>: regularize / augment / shrink / early-stop.</li>
+</ul></div>
+<div class="cmp-pane bad"><h5 data-zh="⚠️ 欠擬合 (Underfit)" data-en="⚠️ Underfit">⚠️ 欠擬合 (Underfit)</h5>
+<ul>
+<li data-lang="zh"><strong>症狀</strong>：train loss 與 val loss 都高，且 gap 很小。</li>
+<li data-lang="en"><strong>Symptoms</strong>: both train &amp; val loss high, small gap.</li>
+<li data-lang="zh"><strong>本質</strong>：bias 高，模型容量或表達力不足。</li>
+<li data-lang="en"><strong>Essence</strong>: high bias, insufficient capacity.</li>
+<li data-lang="zh"><strong>例</strong>：用 logistic regression 擬合 CIFAR-10：train acc 35%、test acc 33%。</li>
+<li data-lang="en"><strong>Example</strong>: logistic regression on CIFAR-10: train 35%, test 33%.</li>
+<li data-lang="zh"><strong>解</strong>：加深/加寬模型 / 訓練更久 / 減弱正則化 / 換更強的特徵。</li>
+<li data-lang="en"><strong>Cures</strong>: deeper/wider model / train longer / weaken reg / better features.</li>
+</ul></div>
+<div class="cmp-pane good"><h5 data-zh="✅ 良好擬合 (Good fit)" data-en="✅ Good fit">✅ 良好擬合</h5>
+<ul>
+<li data-lang="zh"><strong>症狀</strong>：train 與 val loss 都低，gap 約 5–15%（依任務難度）。</li>
+<li data-lang="en"><strong>Symptoms</strong>: both low, gap ~5–15% (task-dependent).</li>
+<li data-lang="zh"><strong>本質</strong>：bias 與 variance 取得平衡。</li>
+<li data-lang="en"><strong>Essence</strong>: bias-variance balanced.</li>
+<li data-lang="zh"><strong>例</strong>：ResNet-50 + Mixup + L₂(1e-4) 在 ImageNet：train 78%、val 76%。</li>
+<li data-lang="en"><strong>Example</strong>: ResNet-50 + Mixup + L₂(1e-4) on ImageNet: train 78%, val 76%.</li>
+<li data-lang="zh"><strong>策略</strong>：保持，但可探索更平坦最小（SAM）或 ensembling 再榨幾個百分點。</li>
+<li data-lang="en"><strong>Strategy</strong>: stay; explore flat minima (SAM) or ensembling for marginal gain.</li>
+</ul></div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 5.0 · Bias-Variance 分解</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">
+𝔼[(ŷ − y)²] = (𝔼[ŷ] − y)² &nbsp;+&nbsp; Var(ŷ) &nbsp;+&nbsp; σ²<sub>noise</sub>
+<br><span style="font-size:.9rem;color:var(--c-ink-light)">&nbsp;&nbsp;&nbsp;&nbsp;= Bias² &nbsp;+&nbsp; Variance &nbsp;+&nbsp; irreducible noise</span>
+</div>
+<div class="math-note" data-lang="zh">經典分解：期望平方誤差 = 平均預測的偏差² + 預測方差 + 雜訊。<strong>正則化 = 用一點點 bias 換大量 variance 減少</strong>，總體 MSE 因此下降。</div>
+<div class="math-note" data-lang="en">The classic decomposition: expected squared error = bias² + variance + noise. <strong>Regularization trades a little bias for a big variance reduction</strong>, lowering total MSE.</div>
+</div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">&lt; 5 %</span><span class="kpi-label" data-zh="正常 gap (易任務)" data-en="Healthy gap (easy task)">正常 gap</span></div>
+<div class="kpi-card"><span class="kpi-val">5-15 %</span><span class="kpi-label" data-zh="可接受 gap" data-en="Acceptable gap">可接受 gap</span></div>
+<div class="kpi-card warn"><span class="kpi-val">15-30 %</span><span class="kpi-label" data-zh="輕度過擬合" data-en="Mild overfit">輕度過擬合</span></div>
+<div class="kpi-card warn"><span class="kpi-val">&gt; 30 %</span><span class="kpi-label" data-zh="嚴重過擬合" data-en="Severe overfit">嚴重過擬合</span></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">📊</span><div data-lang="zh">小提醒：train-val gap 也會出現「<strong>negative gap</strong>」即 val 比 train 還低，這通常是 (a) dropout / BN 讓 train 模式比 eval 模式更難；(b) augmentation 讓 train 樣本「更難」；(c) 你只看了一個 epoch 的曲線。不要慌張。</div><div data-lang="en">Note: <strong>negative gap</strong> (val below train) can be legit — caused by (a) dropout/BN making train mode harder than eval; (b) augmentation making train samples "harder"; (c) you only watched one epoch. Don't panic.</div></div>
+</section>
+
+<section class="section" id="sim1"><div class="section-label" data-zh="互動 1" data-en="INTERACTIVE 1">互動 1</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="互動 1：模型容量 × 資料量 × λ" data-en="Interactive 1: capacity × data × λ">互動 1：容量、資料量與 λ</span></h2>
+
+<div data-lang="zh"><p>拖動 λ 觀察 train/val loss 變化；切換「資料量」與「模型容量」看 bias-variance 平衡如何改變。<strong>小資料 + 大模型</strong>需要更強的正則化；<strong>大資料 + 小模型</strong>反而怕正則化過頭而欠擬合。</p></div>
+<div data-lang="en"><p>Drag λ; toggle data size and model capacity to see how the bias-variance balance shifts. <strong>Small data + big model</strong> needs strong regularization; <strong>big data + small model</strong> can underfit if you regularize too hard.</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label>log₁₀(λ) <span id="valL">-3</span></label><input type="range" id="sliderL" min="-6" max="0" value="-3" step="0.2"></div>
+<div class="toggle-row">
+<button class="toggle-btn active" data-mode="balanced" onclick="setMode(this,'balanced')" data-zh="平衡：100k 樣本 + 10M 參數" data-en="Balanced: 100k / 10M">平衡</button>
+<button class="toggle-btn" data-mode="small" onclick="setMode(this,'small')" data-zh="小資料：1k 樣本 + 10M 參數" data-en="Small data: 1k / 10M">小資料</button>
+<button class="toggle-btn" data-mode="big" onclick="setMode(this,'big')" data-zh="大資料：1M 樣本 + 100k 參數" data-en="Big data: 1M / 100k">大資料</button>
+</div>
+<div id="regDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:300px;"><canvas id="regChart"></canvas></div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 試試看 Try it" data-en="🧪 Try it">🧪 試試看 Try it</h4>
+<p data-lang="zh">切到「小資料」模式：λ=10⁻⁶ 立刻看到嚴重過擬合（val loss 暴漲）；λ=10⁻¹ 又變成欠擬合（train 與 val 都高）；中間有個 sweet spot λ≈10⁻³。再切回「大資料」模式：同樣的 λ 範圍幾乎沒差別——資料量大本身就是最強的正則化！</p>
+<p data-lang="en">In small-data mode, λ=10⁻⁶ overfits sharply (val loss explodes); λ=10⁻¹ underfits (both high); the sweet spot is around λ≈10⁻³. Switch to big-data: the same λ range barely matters — <strong>more data is itself the strongest regularizer</strong>.</p>
+</div>
+</section>
+
+<section class="section" id="sim2"><div class="section-label" data-zh="互動 2" data-en="INTERACTIVE 2">互動 2</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="互動 2：Dropout 行為動畫" data-en="Interactive 2: Dropout dynamics">互動 2：Dropout 行為</span></h2>
+
+<div data-lang="zh"><p>一個 12 顆神經元的 MLP 隱藏層。拖動 dropout rate <code>p</code>，看每個 forward 哪些神經元被關閉（紅色 × 表示 dropped）。每按 "resample" 就抽一次新 mask；連續按可體會 dropout 訓練的「<strong>每次 forward 都是不同子網路</strong>」精神。</p>
+<p>右側 KPI 顯示：(1) 當前 active 神經元數；(2) 有效集成大小估計（2ⁿ 上界，n=未 dropout 數）；(3) 期望輸出縮放因子 1/(1−p)。</p></div>
+<div data-lang="en"><p>An MLP hidden layer with 12 neurons. Slide dropout rate <code>p</code> and see which neurons are dropped (red × = dropped). Hit "resample" for a fresh mask; rapid clicks reveal dropout's spirit — <strong>every forward is a different subnetwork</strong>.</p>
+<p>KPIs: active count, effective ensemble size (2ⁿ upper bound, n = kept), expected scaling factor 1/(1−p).</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label>Dropout rate p <span id="valP">0.30</span></label><input type="range" id="sliderP" min="0" max="0.9" step="0.05" value="0.3"></div>
+<div class="toggle-row">
+<button class="toggle-btn active" id="dpResample" data-zh="🎲 重新抽 mask" data-en="🎲 Resample mask">🎲 Resample</button>
+<button class="toggle-btn" id="dpInference" data-zh="🔒 推論模式（全開）" data-en="🔒 Inference (all on)">🔒 Inference</button>
+<button class="toggle-btn" id="dpAnimate" data-zh="▶ 連續播放" data-en="▶ Animate">▶ Animate</button>
+</div>
+<svg id="dpSvg" viewBox="0 0 520 220" style="width:100%;height:220px;background:var(--c-bg-soft, #f6f7fb);border-radius:8px;margin:8px 0;"></svg>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="dpActive">12</span><span class="kpi-label" data-zh="active 神經元" data-en="active neurons">active</span></div>
+<div class="kpi-card"><span class="kpi-val" id="dpEnsemble">4096</span><span class="kpi-label" data-zh="子網路上界 (2ⁿ)" data-en="subnet upper bound (2ⁿ)">子網路</span></div>
+<div class="kpi-card"><span class="kpi-val" id="dpScale">1.00</span><span class="kpi-label" data-zh="輸出縮放 1/(1-p)" data-en="output scale 1/(1-p)">縮放</span></div>
+<div class="kpi-card"><span class="kpi-val" id="dpStatus">train</span><span class="kpi-label" data-zh="模式" data-en="mode">模式</span></div>
+</div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 試試看 Try it" data-en="🧪 Try it">🧪 試試看 Try it</h4>
+<p data-lang="zh">把 p 拉到 0.5（Hinton 原論文推薦值），按連續播放：你會看到 2¹² ≈ 4,000 個子網路中的數個被連續訓練——這就是 dropout 的「隱式 bagging」精神。再按 "推論模式"：所有神經元打開，輸出乘以 1（不用再縮放，因為訓練時已乘 1/(1−p)，即 inverted dropout）。</p>
+<p data-lang="en">Set p=0.5 (Hinton's original recommendation), hit Animate: you're training several of the 2¹² ≈ 4,000 sub-networks back-to-back — dropout's implicit bagging. Switch to Inference: all neurons on, scale = 1 (training already multiplied by 1/(1−p), i.e. inverted dropout).</p>
+</div>
+</section>
+
+<section class="section" id="sim3"><div class="section-label" data-zh="互動 3" data-en="INTERACTIVE 3">互動 3</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="互動 3：BatchNorm 統計動態" data-en="Interactive 3: BatchNorm statistics">互動 3：BatchNorm 統計</span></h2>
+
+<div data-lang="zh"><p>拖動 batch size B 與 channel 的「真實」均值/方差。每個 batch 模擬 30 次 forward 取「批次均值/方差」（小 B 抖動劇烈），同時更新 BN 的「<strong>exponential moving average (EMA)</strong>」即推論時要用的統計。</p>
+<p>觀察點：(1) B=1 時批次方差「<strong>恒為 0</strong>」（單樣本的方差未定義），BN 直接失靈；(2) B=32 是平衡點；(3) EMA momentum=0.9 時，需要約 20 個 batch 才能收斂到真實值。</p></div>
+<div data-lang="en"><p>Slide batch size B and the channel's "true" mean/var. Each batch simulates 30 forwards drawing batch statistics (small B = wild jitter), while BN maintains its <strong>exponential moving average (EMA)</strong> used at inference.</p>
+<p>Watch: (1) at B=1 batch variance is <strong>identically 0</strong> (single-sample variance is undefined), BN crashes; (2) B=32 is the sweet spot; (3) with EMA momentum=0.9, ~20 batches are needed to converge.</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label>Batch size B <span id="valB">32</span></label><input type="range" id="sliderB" min="1" max="128" step="1" value="32"></div>
+<div class="slider-group"><label data-zh="真實 μ" data-en="true μ">真實 μ <span id="valMu">0.0</span></label><input type="range" id="sliderMu" min="-2" max="2" step="0.1" value="0"></div>
+<div class="slider-group"><label data-zh="真實 σ" data-en="true σ">真實 σ <span id="valSig">1.0</span></label><input type="range" id="sliderSig" min="0.5" max="3" step="0.1" value="1"></div>
+<div id="bnDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:280px;"><canvas id="bnChart"></canvas></div>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="bnBatchVar">—</span><span class="kpi-label" data-zh="batch σ̂² (最後)" data-en="batch σ̂² (last)">σ̂²</span></div>
+<div class="kpi-card"><span class="kpi-val" id="bnEmaMu">—</span><span class="kpi-label" data-zh="EMA μ" data-en="EMA μ">EMA μ</span></div>
+<div class="kpi-card"><span class="kpi-val" id="bnEmaSig">—</span><span class="kpi-label" data-zh="EMA σ" data-en="EMA σ">EMA σ</span></div>
+<div class="kpi-card" id="bnWarnCard"><span class="kpi-val" id="bnWarn">OK</span><span class="kpi-label" data-zh="狀態" data-en="status">狀態</span></div>
+</div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 試試看 Try it" data-en="🧪 Try it">🧪 試試看 Try it</h4>
+<p data-lang="zh">把 B 設成 1，立刻看到 σ̂² = 0（單樣本變異數定義為 0 或 NaN），BN 標準化會除以 √(0+ε)≈√ε 變成放大噪聲。再把 B 拉到 4：仍然有顯著抖動，這就是為什麼 detection / 3D 醫學影像 (小 B) 普遍改用 GroupNorm 或 LayerNorm。</p>
+<p data-lang="en">Set B=1: σ̂² = 0 (single-sample variance), BN's normalization divides by √(0+ε)≈√ε, amplifying noise. Set B=4: still wild jitter — why detection &amp; 3D medical imaging (small B) prefer GroupNorm/LayerNorm.</p>
+</div>
+</section>
+
+<section class="section" id="l1l2"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="L₁ vs L₂ 數學深入" data-en="L₁ vs L₂ deep dive">L₁ vs L₂ 數學深入</span></h2>
+
+<div data-lang="zh"><p>L₁ 與 L₂ 都是把懲罰項加到 loss，但<strong>梯度行為完全不同</strong>，造成解的拓樸結構不同。</p></div>
+<div data-lang="en"><p>L₁ and L₂ both add penalties to the loss, but their <strong>gradient behaviour differs profoundly</strong>, yielding solutions with different topology.</p></div>
 
 <div class="math-block"><span class="math-label">EQ 5.1 · Augmented loss</span>
 <div style="font-size:1.05rem;text-align:center;padding:6px 0;">
-L̃ = L<sub>data</sub> + λ · R(<strong>W</strong>) &nbsp;&nbsp; , &nbsp;&nbsp; R<sub>L2</sub> = Σ wᵢ² &nbsp;,&nbsp; R<sub>L1</sub> = Σ |wᵢ|
+L̃ = L<sub>data</sub> + λ · R(<strong>W</strong>) &nbsp;&nbsp;,&nbsp;&nbsp; R<sub>L2</sub> = ½ Σ wᵢ² &nbsp;,&nbsp; R<sub>L1</sub> = Σ |wᵢ|
 </div>
-<div class="math-note" data-lang="zh"><strong>L₂（weight decay）</strong>：傾向把所有權重壓小，等價於在 SGD 加上 θ ← θ(1−ηλ) 衰減。<br><strong>L₁（lasso）</strong>：產生稀疏權重（許多 0），對特徵選擇有用。</div>
-<div class="math-note" data-lang="en"><strong>L₂ (weight decay):</strong> shrinks all weights equivalently to θ ← θ(1−ηλ) per SGD step.<br><strong>L₁ (lasso):</strong> produces sparse weights (many zeros); useful for feature selection.</div>
+<div class="math-note" data-lang="zh">λ 是「資料 fit」與「權重小」之間的權衡係數，典型 1e-5 ~ 1e-2。</div>
+<div class="math-note" data-lang="en">λ trades data-fit against weight-shrinkage; typical 1e-5 ~ 1e-2.</div>
 </div>
 
-<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>貝氏觀點：</strong> L₂ = 高斯先驗 N(0,σ²) 對權重的 MAP 估計；L₁ = Laplace 先驗的 MAP。</div><div data-lang="en"><strong>Bayesian view:</strong> L₂ = MAP under Gaussian prior N(0,σ²); L₁ = MAP under Laplace prior.</div></div>
+<div class="math-block"><span class="math-label">EQ 5.2 · Gradient view</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">
+∂R<sub>L2</sub>/∂w = w &nbsp;&nbsp;→&nbsp;&nbsp; SGD step: w ← (1 − ηλ) · w − η · ∂L<sub>data</sub>/∂w
+<br>∂R<sub>L1</sub>/∂w = sign(w) &nbsp;&nbsp;→&nbsp;&nbsp; SGD step: w ← w − ηλ · sign(w) − η · ∂L<sub>data</sub>/∂w
+</div>
+<div class="math-note" data-lang="zh">L₂ 對權重做<strong>乘法衰減</strong> (1−ηλ) — 所有權重每步等比例縮小，永遠不會精準歸零；L₁ 對權重做<strong>加法衰減</strong> ηλ·sign(w) — 跨過 0 後會「停在 0 上」，產生稀疏解。</div>
+<div class="math-note" data-lang="en">L₂ does <strong>multiplicative shrinkage</strong> (1−ηλ) — every weight scales down equally, never exactly hitting 0; L₁ does <strong>additive shrinkage</strong> ηλ·sign(w) — when crossing 0, the update "sticks at 0", yielding sparsity.</div>
+</div>
+
+<div class="compare-twoside">
+<div class="cmp-pane"><h5>L₂ / Ridge / Weight Decay</h5>
+<ul>
+<li data-lang="zh"><strong>幾何</strong>：等高線是「橢圓 + 圓」的相切點——切點通常不在座標軸上 → 解非稀疏。</li>
+<li data-lang="en"><strong>Geometry</strong>: tangent of ellipse (data) &amp; circle (penalty) — usually off-axis → non-sparse.</li>
+<li data-lang="zh"><strong>梯度連續</strong>：在 w=0 處可微，數值穩定。</li>
+<li data-lang="en"><strong>Smooth</strong>: differentiable at w=0, numerically stable.</li>
+<li data-lang="zh"><strong>解析解</strong>（線性回歸）：(XᵀX + λI)⁻¹ Xᵀy，矩陣可逆且良態。</li>
+<li data-lang="en"><strong>Closed form</strong> (linreg): (XᵀX + λI)⁻¹ Xᵀy, well-conditioned.</li>
+<li data-lang="zh"><strong>DL 用法</strong>：與 SGD 等價；與 AdamW 配對為「decoupled weight decay」；λ 典型 1e-4 ~ 1e-2。</li>
+<li data-lang="en"><strong>DL usage</strong>: equivalent to SGD-weight-decay; pairs with AdamW (decoupled); λ 1e-4 ~ 1e-2.</li>
+</ul></div>
+<div class="cmp-pane"><h5>L₁ / Lasso</h5>
+<ul>
+<li data-lang="zh"><strong>幾何</strong>：等高線與「菱形 (rotated square)」相切——菱形的尖角在座標軸上，切點常落在軸上 → 稀疏解。</li>
+<li data-lang="en"><strong>Geometry</strong>: tangent of ellipse &amp; diamond (rotated square) — diamond's corners sit on axes → sparse solutions.</li>
+<li data-lang="zh"><strong>梯度不連續</strong>：在 w=0 處 sign(w) 跳變；用 sub-gradient 或 proximal operator (soft-thresholding)。</li>
+<li data-lang="en"><strong>Non-smooth</strong>: sign(w) discontinuous at 0; use subgradient or proximal operator (soft-thresholding).</li>
+<li data-lang="zh"><strong>無解析解</strong>：要用 coordinate descent / FISTA 等迭代算法。</li>
+<li data-lang="en"><strong>No closed form</strong>: iterate with coordinate descent / FISTA.</li>
+<li data-lang="zh"><strong>DL 用法</strong>：直接用較少（梯度不穩 + 自適應 opt 不好處理）；改用 group-lasso 做 channel pruning，或在最後 fine-tune 加 L₁ 做 sparsification。</li>
+<li data-lang="en"><strong>DL usage</strong>: rare directly (gradient instability + adaptive opt issues); use group-lasso for channel pruning or final-stage L₁ for sparsification.</li>
+</ul></div>
+</div>
+
+<div class="matrix-vis">L₂ contour view (ellipse + circle)        L₁ contour view (ellipse + diamond)
+
+      w₂                                       w₂
+       │                                        │
+       │     ⊙ ← data ellipse                   │       ⊙
+       │   ⌒ ╲                                  │     ╱   ╲
+   ────┼──○───────── w₁                     ────┼──◇──○──── w₁
+       │   ╲ ⌒                                  │     ╲  ╱
+       │     ⊙ unconstrained                    │       ⊙
+       │     optimum                            │
+
+   tangent off-axis                        tangent at corner (w₁ = 0)
+   → both w₁, w₂ shrunk                    → w₂ ≠ 0, w₁ = 0 exactly  (sparse!)</div>
+
+<div class="callout tip"><span class="callout-icon">📐</span><div data-lang="zh">記憶口訣：<strong>L₁ 的角是稀疏的源頭</strong>。菱形（L₁ ball）在 ℝⁿ 高維有 2ⁿ 個角全在座標軸上；橢圓（L₂ ball）在每維都是平滑的，切點隨機分佈。這是「為什麼 Lasso 自動特徵選擇」的最深層幾何理由。</div><div data-lang="en">Mnemonic: <strong>L₁'s corners are the source of sparsity</strong>. The L₁ ball in ℝⁿ has 2ⁿ corners all on the axes; the L₂ ball is smooth everywhere. This is the deepest geometric reason why Lasso "automatically selects features".</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="技巧" data-en="TECHNIQUES">技巧</div><h2 data-zh="五大正則化技巧" data-en="Five Regularization Techniques">五大技巧</h2>
+<section class="section" id="bayes"><div class="section-label" data-zh="貝氏視角" data-en="BAYESIAN">貝氏視角</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="貝氏視角：正則化 = 先驗 (prior)" data-en="Bayesian view: regularization = prior">貝氏視角</span></h2>
 
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">1. Dropout（Srivastava et al. 2014）</button>
-<div class="accordion-body"><p data-lang="zh">訓練時每個神經元以機率 p 被「關閉」，輸出乘 1/(1−p) 保持期望值；推論時不關閉。等價於訓練 2ⁿ 個共享權重的子網路再做集成（ensemble）。常用 p=0.2–0.5。</p><p data-lang="en">Each neuron is dropped with prob p during training (output scaled by 1/(1−p)); kept at inference. Equivalent to training 2ⁿ subnetworks with shared weights then ensembling. Typical p=0.2–0.5.</p></div></div>
+<div data-lang="zh"><p>從貝氏角度，最小化「<code>L<sub>data</sub> + λ R(W)</code>」等價於最大化「<code>log p(data|W) + log p(W)</code>」——也就是<strong>最大化後驗 (MAP) 估計</strong>。其中 <code>log p(data|W)</code> 是 likelihood (對 MSE 對應高斯雜訊、對 cross-entropy 對應 categorical)，<code>log p(W)</code> 是<strong>權重的先驗</strong>。不同正則化 ↔ 不同先驗：</p></div>
+<div data-lang="en"><p>Bayesian-wise, minimizing "<code>L<sub>data</sub> + λ R(W)</code>" is equivalent to maximizing "<code>log p(data|W) + log p(W)</code>" — i.e. <strong>Maximum A Posteriori (MAP) estimation</strong>. <code>log p(data|W)</code> is the likelihood (Gaussian for MSE, categorical for cross-entropy), and <code>log p(W)</code> is the <strong>prior on weights</strong>. Different regularizers ↔ different priors:</p></div>
 
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">2. Batch Normalization（Ioffe & Szegedy 2015）</button>
-<div class="accordion-body"><p data-lang="zh">把每層輸入沿 batch 維度標準化：x̂ = (x − μ_B) / √(σ²_B + ε)，再 γ x̂ + β。穩定訓練、允許更大學習率，但 small-batch 訓練（如 RNN/Transformer）時表現不穩，改用 LayerNorm。</p><p data-lang="en">Normalize each layer's input along the batch dim: x̂ = (x − μ_B) / √(σ²_B + ε), then γ x̂ + β. Stabilizes training, allows larger lr; for small batches (RNN/Transformer) use LayerNorm instead.</p></div></div>
+<div class="math-block"><span class="math-label">EQ 5.3 · MAP ↔ Loss + Prior</span>
+<div style="font-size:1.0rem;text-align:center;padding:6px 0;">
+arg max<sub>W</sub> [ log p(D|W) + log p(W) ]  ⇔  arg min<sub>W</sub> [ −log p(D|W) − log p(W) ]
+<br>L₂: &nbsp; p(W) = 𝒩(0, σ²I) &nbsp;⇒&nbsp; −log p(W) = (1/2σ²) Σwᵢ² + const  &nbsp;⇒&nbsp; λ = 1/(2σ²)
+<br>L₁: &nbsp; p(W) = Laplace(0, b) &nbsp;⇒&nbsp; −log p(W) = (1/b) Σ|wᵢ| + const  &nbsp;⇒&nbsp; λ = 1/b
+</div>
+<div class="math-note" data-lang="zh">L₂ ↔ 高斯先驗（鐘形、處處平滑）；L₁ ↔ Laplace 先驗（雙指數、頂端尖銳，鼓勵 w=0）。λ 越大 ↔ 先驗的尺度越窄 ↔ 我們越「相信權重接近 0」。</div>
+<div class="math-note" data-lang="en">L₂ ↔ Gaussian prior (bell-shaped, smooth); L₁ ↔ Laplace prior (double-exponential, peaked at 0). Larger λ ↔ narrower prior ↔ stronger belief that weights are near zero.</div>
+</div>
 
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">3. Early Stopping</button>
-<div class="accordion-body"><p data-lang="zh">監測驗證 loss，當連續 N 個 epoch 不再下降即停止訓練。隱式地把訓練步數當作模型複雜度——簡單但極有效。</p><p data-lang="en">Watch val-loss; stop when it fails to improve for N consecutive epochs. Implicitly treats training steps as a complexity knob — simple and very effective.</p></div></div>
-
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">4. Data Augmentation</button>
-<div class="accordion-body"><p data-lang="zh">影像：翻轉、裁切、Mixup、CutMix。序列（DNA）：反向互補、隨機翻譯框架。蛋白質：random crop、ESM 預訓練的 mask token。</p><p data-lang="en">Images: flip, crop, Mixup, CutMix. DNA: reverse complement, random translation frame. Proteins: random crops, masked tokens (as in ESM pretraining).</p></div></div>
-
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">5. Label Smoothing</button>
-<div class="accordion-body"><p data-lang="zh">把 one-hot 標籤 (1,0,…,0) 改成 (1−ε, ε/(K−1), …)。讓模型不要對訓練標籤太自信，提高校準度與泛化。</p><p data-lang="en">Replace one-hot labels (1,0,…,0) with (1−ε, ε/(K−1),…). Prevents over-confidence on training labels; improves calibration and generalization.</p></div></div>
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>實用啟示</strong>：(1) 加 L₂ 等同於「我預設權重應該小」——適合資料少時注入歸納偏好；(2) 早期的 <strong>Bayesian Neural Networks</strong> (MacKay 1992, Neal 1996) 顯式做 posterior over weights，因為計算困難而被 MAP/dropout 替代；(3) <strong>Dropout 也可詮釋為 Bayesian approximation</strong>（Gal &amp; Ghahramani 2016 ICML）——每個 forward 對應 posterior 的一次 sample，這是現代「uncertainty quantification」的基礎。</div><div data-lang="en"><strong>Practical takeaways</strong>: (1) adding L₂ = "I believe weights are small a priori" — useful prior when data is scarce; (2) early <strong>Bayesian Neural Networks</strong> (MacKay 1992, Neal 1996) did full posterior over weights but were replaced by MAP/dropout for tractability; (3) <strong>Dropout itself is a Bayesian approximation</strong> (Gal &amp; Ghahramani 2016 ICML) — every forward samples the posterior, foundational to modern uncertainty quantification.</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="正則化強度 × 過/欠擬合" data-en="Regularization vs. Over/Under-fitting">正則化強度</h2>
-<div data-lang="zh"><p>拖動 λ 觀察訓練/驗證 loss 變化，並判斷模型狀態。</p></div>
-<div data-lang="en"><p>Drag λ to watch train/val loss change and inspect model state.</p></div>
-<div class="interactive-panel">
-<div class="slider-group"><label>log₁₀(λ) <span id="valL">-3</span></label><input type="range" id="sliderL" min="-6" max="0" value="-3" step="0.2"></div>
-<div id="regDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
-<div class="chart-container" style="height:300px;"><canvas id="regChart"></canvas></div>
-</div></section>
+<section class="section" id="five"><div class="section-label" data-zh="技巧詳解" data-en="TECHNIQUES">技巧詳解</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="5 大正則化技巧詳解" data-en="Five Regularization Techniques in Depth">5 大正則化技巧詳解</span></h2>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
-<div class="code-tab-content active" id="pt1"><pre>net = nn.<span class="func">Sequential</span>(
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">1. Dropout (Srivastava et al. 2014, JMLR)</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>核心想法</strong>：訓練時每個神經元以機率 p 被「關閉」（輸出歸 0），推論時全部開啟。直覺：強迫每個神經元獨自完成任務，破壞「<strong>co-adaptation</strong>」（神經元互相依賴一起補償）。</p>
+<p><strong>數學形式 (inverted dropout, 標準實作)</strong>：訓練時 <code>y = (x ⊙ m) / (1−p)</code>，其中 m ~ Bernoulli(1−p)；推論時 <code>y = x</code>（不縮放，因為訓練已乘 1/(1−p) 補償）。</p>
+<p><strong>等價於 ensemble</strong>：n 顆神經元共有 2ⁿ 個子網路，dropout 訓練近似於對所有子網路做幾何平均（Baldi &amp; Sadowski 2013）。</p>
+<p><strong>常見變體</strong>：(a) <strong>DropConnect</strong> (Wan et al. 2013)：隨機刪邊不刪節點；(b) <strong>DropPath / Stochastic Depth</strong> (Huang et al. 2016)：隨機跳過整個 residual block；(c) <strong>Variational Dropout</strong> (Gal &amp; Ghahramani 2016)：同一個 mask 用於整個序列，是 RNN 的標配；(d) <strong>Concrete Dropout</strong> (Gal et al. 2017)：自動學習 p。</p>
+<p><strong>典型 p 值</strong>：MLP 隱層 0.5、CNN feature map 0.1–0.3、Transformer attention 0.1、ResNet 末端 fully-connected 0.5。</p>
+<p><strong>何時不用</strong>：(1) BatchNorm 後面 (Li 2019 指出兩者並用會 disharmony)；(2) 模型已經很小（dropout 等同進一步縮小容量，會欠擬合）；(3) 對 calibration 敏感的任務（dropout 會讓 confidence 偏小）。</p>
+</div>
+<div data-lang="en">
+<p><strong>Idea</strong>: drop each neuron with prob p during training; keep all at inference. Forces each neuron to stand alone, breaking <strong>co-adaptation</strong>.</p>
+<p><strong>Inverted dropout (standard)</strong>: train <code>y = (x ⊙ m) / (1−p)</code> with m ~ Bernoulli(1−p); test <code>y = x</code> (no rescaling, training pre-compensated).</p>
+<p><strong>Ensemble equivalence</strong>: n neurons → 2ⁿ subnets; dropout approximates a geometric mean (Baldi &amp; Sadowski 2013).</p>
+<p><strong>Variants</strong>: (a) <strong>DropConnect</strong> (Wan 2013) drops weights not neurons; (b) <strong>DropPath / Stochastic Depth</strong> (Huang 2016) skips entire residual blocks; (c) <strong>Variational Dropout</strong> (Gal &amp; Ghahramani 2016) shares one mask across a sequence — RNN standard; (d) <strong>Concrete Dropout</strong> (Gal 2017) learns p.</p>
+<p><strong>Typical p</strong>: MLP hidden 0.5, CNN feature map 0.1–0.3, Transformer attention 0.1, ResNet final FC 0.5.</p>
+<p><strong>When not to use</strong>: (1) immediately after BatchNorm (Li 2019 shows disharmony); (2) small models (dropout further shrinks capacity → underfit); (3) calibration-sensitive tasks (dropout under-confidences).</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">2. Batch Normalization (Ioffe &amp; Szegedy 2015, ICML)</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>核心想法</strong>：把每層輸入沿 batch 維度標準化，然後做可學的 affine 變換。</p>
+<p><strong>數學形式</strong>：對 mini-batch 內 B 個樣本，channel c 的特徵 x：</p>
+<ul style="margin-left:24px">
+<li>μ_B = (1/B) Σ x_i, σ²_B = (1/B) Σ (x_i − μ_B)²</li>
+<li>x̂_i = (x_i − μ_B) / √(σ²_B + ε)</li>
+<li>y_i = γ · x̂_i + β &nbsp;&nbsp;(γ, β 是可學參數)</li>
+</ul>
+<p><strong>訓練 / 推論不同</strong>：訓練用 batch 統計；推論用<strong>移動平均 (EMA)</strong>：<code>μ_running ← 0.9 · μ_running + 0.1 · μ_B</code>。一定要 <code>model.eval()</code> 切換！</p>
+<p><strong>「Covariate Shift」之爭</strong>：原論文聲稱 BN 解決「internal covariate shift」（每層輸入分佈不穩）。但 <strong>Santurkar et al. (2018, NeurIPS)</strong> 用故意注入 covariate shift 的對照實驗反駁——BN 真正的好處是<strong>讓 loss landscape 變平滑、容許大學習率</strong>。這場爭論仍持續。</p>
+<p><strong>失靈場景</strong>：(1) batch size = 1 → σ²_B = 0，BN 直接爆炸；(2) 序列長度可變的 RNN/Transformer → 跨樣本對齊困難；(3) 對抗訓練 (adversarial training) → 對抗樣本與乾淨樣本的統計不同，被 mix 進 BN 會崩潰（Xie et al. 2020 提出 AdvBN/auxBN）。</p>
+<p><strong>變體</strong>：LayerNorm (B=1 也能用)、GroupNorm (channel 分組)、InstanceNorm (B=1, 單樣本內 spatial)、SyncBN (跨 GPU 同步)。</p>
+</div>
+<div data-lang="en">
+<p><strong>Idea</strong>: normalize each layer's input along the batch axis, then apply a learnable affine.</p>
+<p><strong>Math</strong>: for B samples, channel c:</p>
+<ul style="margin-left:24px">
+<li>μ_B = (1/B) Σ x_i, σ²_B = (1/B) Σ (x_i − μ_B)²</li>
+<li>x̂_i = (x_i − μ_B) / √(σ²_B + ε)</li>
+<li>y_i = γ · x̂_i + β &nbsp;&nbsp;(γ, β learnable)</li>
+</ul>
+<p><strong>Train vs eval</strong>: train uses batch stats; eval uses an EMA <code>μ_running ← 0.9·μ_running + 0.1·μ_B</code>. Must call <code>model.eval()</code>!</p>
+<p><strong>The "covariate shift" debate</strong>: the original paper said BN fixes "internal covariate shift". <strong>Santurkar et al. (2018, NeurIPS)</strong> refuted this with deliberate-shift controls — BN's real win is <strong>smoothing the loss landscape</strong>, enabling large learning rates. Debate ongoing.</p>
+<p><strong>Failure modes</strong>: (1) B=1 → σ²_B=0, BN explodes; (2) variable seq length (RNN/Transformer) → cross-sample alignment hard; (3) adversarial training → mixed stats crash BN (Xie 2020 → AuxBN).</p>
+<p><strong>Variants</strong>: LayerNorm (B=1 OK), GroupNorm (channel groups), InstanceNorm (single-sample spatial), SyncBN (cross-GPU sync).</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">3. LayerNorm (Ba et al. 2016)</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>核心想法</strong>：把標準化方向從「跨樣本」改為「<strong>同樣本內跨 feature</strong>」。每個樣本的 hidden vector 自己做正規化，與 batch 大小無關。</p>
+<p><strong>數學形式</strong>（給定樣本 x ∈ ℝᴴ）：</p>
+<ul style="margin-left:24px">
+<li>μ = (1/H) Σ x_h, σ² = (1/H) Σ (x_h − μ)²</li>
+<li>x̂ = (x − μ) / √(σ² + ε)</li>
+<li>y = γ ⊙ x̂ + β &nbsp;&nbsp;(γ, β ∈ ℝᴴ)</li>
+</ul>
+<p><strong>為什麼 RNN / Transformer 偏愛 LN</strong>：(1) <strong>batch size 與序列長度無關</strong>；(2) 推論不需 EMA 簿記；(3) 對分散式訓練友好（不需跨 GPU 同步）。</p>
+<p><strong>RMSNorm</strong>（Zhang &amp; Sennrich 2019）：省去減均值，只除 RMS，計算更快——LLaMA-1/2/3、Mistral、Gemma 都採用。</p>
+<p><strong>Pre-LN vs Post-LN</strong>：原版 Transformer (Vaswani 2017) 用 Post-LN（殘差後 normalize），訓練不穩需 warmup；現代大模型多用 Pre-LN（殘差前 normalize），不需 warmup 但表達力略弱。GPT-3 / LLaMA 採 Pre-LN。</p>
+</div>
+<div data-lang="en">
+<p><strong>Idea</strong>: normalize <strong>across features within one sample</strong>, not across the batch — batch-size-independent.</p>
+<p><strong>Math</strong> (sample x ∈ ℝᴴ):</p>
+<ul style="margin-left:24px">
+<li>μ = (1/H) Σ x_h, σ² = (1/H) Σ (x_h − μ)²</li>
+<li>x̂ = (x − μ) / √(σ² + ε)</li>
+<li>y = γ ⊙ x̂ + β &nbsp;&nbsp;(γ, β ∈ ℝᴴ)</li>
+</ul>
+<p><strong>Why RNN/Transformer prefer LN</strong>: (1) batch &amp; seq independent; (2) no EMA bookkeeping at inference; (3) distributed-training-friendly (no cross-GPU sync).</p>
+<p><strong>RMSNorm</strong> (Zhang &amp; Sennrich 2019) drops the mean subtraction (only divides by RMS), faster — adopted by LLaMA-1/2/3, Mistral, Gemma.</p>
+<p><strong>Pre-LN vs Post-LN</strong>: original Transformer (Vaswani 2017) used Post-LN (normalize after residual), unstable without warmup; modern LLMs use Pre-LN (before residual), warmup-free but slightly less expressive. GPT-3 / LLaMA = Pre-LN.</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">4. Early Stopping</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>核心想法</strong>：把「<strong>訓練步數</strong>」當作模型複雜度的隱式控制器。Val loss 一旦連續 N 個 epoch 沒改善，就停止並回復 best 權重。</p>
+<p><strong>必備參數</strong>：(1) <code>patience</code>（耐心 epoch 數，典型 5–15）；(2) <code>min_delta</code>（視為改善的最小幅度，典型 1e-4）；(3) <code>restore_best_weights</code>（回復到最佳那 epoch 的權重，<strong>必開</strong>，否則停下的是最後而非最佳）。</p>
+<p><strong>理論連結</strong>：對線性回歸 + GD 而言，early stopping 與 L₂ 正則化是<strong>近似等價</strong>的（Yao et al. 2007, <em>Constructive Approximation</em>）——停步數 t 越早，等價於 λ 越大。</p>
+<p><strong>實務陷阱</strong>：(1) val 抖動劇烈時（小 val set）容易誤觸；(2) 設 patience=2 等於沒設；(3) 與 cosine LR schedule 並用要注意——cosine 後期 LR 趨 0 時 val 自然慢慢降，可能無限延後停止。</p>
+</div>
+<div data-lang="en">
+<p><strong>Idea</strong>: use <strong>training steps</strong> as an implicit complexity knob. Stop when val loss hasn't improved for N epochs; restore the best checkpoint.</p>
+<p><strong>Knobs</strong>: (1) <code>patience</code> (typ. 5–15); (2) <code>min_delta</code> (typ. 1e-4); (3) <code>restore_best_weights</code> — <strong>always on</strong>, else you keep the last epoch, not the best.</p>
+<p><strong>Theory</strong>: for linreg + GD, early stopping is <strong>approximately equivalent</strong> to L₂ (Yao et al. 2007 <em>Constr Approx</em>) — earlier stop ↔ larger λ.</p>
+<p><strong>Pitfalls</strong>: (1) noisy val (small set) false-triggers; (2) patience=2 is essentially nothing; (3) combined with cosine LR — late-stage near-zero LR keeps val slowly dropping, deferring the stop indefinitely.</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">5. Label Smoothing (Szegedy et al. 2016, Inception-v3)</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>核心想法</strong>：把 one-hot 標籤 (1, 0, …, 0) 替換為 ((1−ε), ε/(K−1), …, ε/(K−1))。讓模型不要對 ground truth 過度自信。</p>
+<p><strong>標準 ε = 0.1</strong>（Inception-v3、Transformer、ResNet-v2 都用此值）。</p>
+<p><strong>為什麼有效</strong>：(1) 減少過度自信 → <strong>improved calibration</strong>（Müller et al. 2019, NeurIPS）；(2) 防止 cross-entropy 推 logits 到 ±∞ → 降低梯度爆炸；(3) 視為一種「靠近均勻分佈的先驗」。</p>
+<p><strong>與 BCE 的差異</strong>：對 multi-class softmax 用得最多；二元任務通常改用「<strong>focal loss</strong>」+「class weight」解 imbalance。</p>
+<p><strong>反例</strong>：自蒸餾 (self-distillation) 與 label smoothing 並用會降低 student 模型性能（Müller 2019），因為 LS 「擠壓」了 inter-class logits 結構。</p>
+</div>
+<div data-lang="en">
+<p><strong>Idea</strong>: replace one-hot (1, 0,…) with ((1−ε), ε/(K−1),…). Prevent over-confidence on the ground truth.</p>
+<p><strong>Standard ε = 0.1</strong> (Inception-v3, Transformer, ResNet-v2).</p>
+<p><strong>Why it works</strong>: (1) less over-confidence → <strong>better calibration</strong> (Müller et al. 2019, NeurIPS); (2) prevents CE from pushing logits → ±∞ → smaller gradient blow-up; (3) acts like a prior toward uniform.</p>
+<p><strong>vs BCE</strong>: most used with multi-class softmax; binary tasks use <strong>focal loss</strong> + class weights instead.</p>
+<p><strong>Counter-example</strong>: combining LS with self-distillation hurts the student (Müller 2019) — LS compresses inter-class logit structure.</p>
+</div>
+</div></div>
+</section>
+
+<section class="section" id="augment"><div class="section-label" data-zh="資料增強" data-en="AUGMENTATION">資料增強</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="資料增強 (Data Augmentation) 詳解" data-en="Data Augmentation in depth">資料增強詳解</span></h2>
+
+<div data-lang="zh"><p>資料增強是「隱式」正則化：用不變性 (invariance) 知識合成新樣本，等同於把「<strong>哪些變換對 label 無關</strong>」這條歸納偏好注入模型。Bishop 1995 已證明加雜訊≡Tikhonov；對複雜變換（仿射、Mixup、CutMix）則沒有閉式對應但實證上極有效。</p></div>
+<div data-lang="en"><p>Augmentation = implicit regularization: synthesize new samples using invariance knowledge, injecting "which transformations leave the label invariant" as inductive bias. Bishop 1995 proved noise ≡ Tikhonov; complex transforms (affine, Mixup, CutMix) have no closed form but work brilliantly in practice.</p></div>
+
+<h3 data-zh="影像 (Images)" data-en="Images">影像 (Images)</h3>
+<div class="comp-table"><table>
+<thead><tr><th data-zh="技巧" data-en="Method">技巧</th><th data-zh="操作" data-en="Operation">操作</th><th data-zh="保留 label 的條件" data-en="Label-preserving when">條件</th><th data-zh="典型場景" data-en="Typical use">場景</th></tr></thead>
+<tbody>
+<tr><td>Random Crop</td><td data-lang="zh">隨機裁切 224×224 from 256×256</td><td data-lang="en">random crop 224 from 256</td><td data-lang="zh">物件不被切掉</td><td data-lang="en">object retained</td><td>ImageNet 標配</td></tr>
+<tr><td>H-Flip</td><td data-lang="zh">水平翻轉 (50%)</td><td data-lang="en">horizontal flip (50%)</td><td data-lang="zh">非手寫數字、非方向性</td><td data-lang="en">not digits, non-directional</td><td>natural images</td></tr>
+<tr><td>Color Jitter</td><td data-lang="zh">亮度/對比/飽和度/色相隨機抖動</td><td data-lang="en">brightness/contrast/sat/hue jitter</td><td data-lang="zh">顏色非診斷特徵時</td><td data-lang="en">color not diagnostic</td><td>natural images</td></tr>
+<tr><td>Cutout</td><td data-lang="zh">隨機遮罩 16×16 區塊 (DeVries 2017)</td><td data-lang="en">random 16×16 occlusion mask</td><td data-lang="zh">遮罩面積 &lt; 物件</td><td data-lang="en">mask &lt; object</td><td>CIFAR / ImageNet</td></tr>
+<tr><td>Mixup</td><td data-lang="zh">x' = λx_i + (1−λ)x_j, y' = λy_i + (1−λ)y_j (Zhang 2018)</td><td data-lang="en">convex combine two samples &amp; labels</td><td data-lang="zh">λ ~ Beta(0.2, 0.2)</td><td data-lang="en">λ ~ Beta(0.2, 0.2)</td><td>ImageNet +1-2%</td></tr>
+<tr><td>CutMix</td><td data-lang="zh">隨機 patch 從 x_j 貼到 x_i, label 按面積比 (Yun 2019)</td><td data-lang="en">paste patch from x_j into x_i; label by area</td><td data-lang="zh">patch 比例隨機</td><td data-lang="en">random patch ratio</td><td>ImageNet +1%</td></tr>
+<tr><td>RandAugment</td><td data-lang="zh">從 14 種變換隨機選 N 個，magnitude=M (Cubuk 2020)</td><td data-lang="en">N random ops with magnitude M</td><td data-lang="zh">N=2, M=9 對 ImageNet</td><td data-lang="en">N=2, M=9 for ImageNet</td><td>state-of-the-art</td></tr>
+</tbody></table></div>
+
+<h3 data-zh="音訊 (Audio)" data-en="Audio">音訊 (Audio)</h3>
+<div data-lang="zh"><p><strong>SpecAugment</strong> (Park et al. 2019, Interspeech)：在 mel-spectrogram 上隨機 mask 時間軸與頻率軸區段，外加 time warping。是 ASR (Conformer / wav2vec) 的標配。</p></div>
+<div data-lang="en"><p><strong>SpecAugment</strong> (Park et al. 2019, Interspeech): mask random time bands &amp; frequency bands on mel-spectrograms + time warping. Standard for ASR (Conformer / wav2vec).</p></div>
+
+<h3 data-zh="文字 (Text)" data-en="Text">文字 (Text)</h3>
+<div data-lang="zh"><ul style="margin-left:24px">
+<li><strong>Token masking</strong>：BERT 的 15% mask (Devlin 2019) 既是預訓練目標也是正則化。</li>
+<li><strong>Back-translation</strong>：EN → FR → EN，得到 paraphrased 訓練樣本（Sennrich 2016）。</li>
+<li><strong>EDA</strong> (Easy Data Augmentation, Wei &amp; Zou 2019)：synonym replacement, random insertion/swap/deletion。對短文本分類效果顯著。</li>
+<li><strong>MixUp for NLP</strong>：在 embedding 層 mix 而非 token 層。</li>
+</ul></div>
+<div data-lang="en"><ul style="margin-left:24px">
+<li><strong>Token masking</strong>: BERT's 15% mask (Devlin 2019) is both pre-training objective and regularizer.</li>
+<li><strong>Back-translation</strong>: EN → FR → EN paraphrases (Sennrich 2016).</li>
+<li><strong>EDA</strong> (Wei &amp; Zou 2019): synonym replace, random insert/swap/delete — big gains on short-text classification.</li>
+<li><strong>Mixup for NLP</strong>: mix in embedding space, not token space.</li>
+</ul></div>
+
+<h3 data-zh="生物序列 (DNA / RNA / Protein)" data-en="Biological sequences (DNA / RNA / Protein)">生物序列</h3>
+<div data-lang="zh"><ul style="margin-left:24px">
+<li><strong>DNA: reverse-complement</strong>——DNA 雙股本質對稱，反向互補序列代表同一段 DNA 的另一條鏈。許多 genomic CNN（DeepSEA, Basenji, Enformer）會把 forward 與 RC strand 都送入網路再取平均 → ×2 訓練資料、強烈的不變性先驗。</li>
+<li><strong>DNA: random shifts</strong>——對 enhancer prediction 等任務，把 sequence 左右隨機平移 ±100 bp（如 Basenji 採用），避免模型過度依賴絕對位置。</li>
+<li><strong>RNA: dropout secondary structure tokens</strong>——對 RNA folding 模型，隨機 mask base-pair token 強迫模型重學結構。</li>
+<li><strong>Protein: masked language modelling</strong>——ESM-2 (Lin et al. 2023, Science)、ProtTrans、ProGen 預訓練的 15% token mask，與 BERT 同源。fine-tune 時通常維持較低 mask 比例 (5–10%)。</li>
+<li><strong>Protein: random crops</strong>——蛋白質序列長度可達 2000+，訓練時隨機切 256–512 殘基 sub-segment。AlphaFold-Multimer 採此策略。</li>
+<li><strong>Protein: MSA subsampling</strong>——AlphaFold 2 對輸入 MSA 隨機抽 128–512 條 sequences 作為 augmentation，是 AF2 訓練穩定的關鍵之一。</li>
+<li><strong>單細胞 RNA: random gene dropout</strong>——對 scRNA-seq counts 隨機 mask 部分基因，模擬技術 dropout 雜訊，scVI、scGen 等模型內部使用。</li>
+</ul></div>
+<div data-lang="en"><ul style="margin-left:24px">
+<li><strong>DNA: reverse-complement</strong> — DNA double-helix is intrinsically symmetric; RC of a sequence represents the other strand. Genomic CNNs (DeepSEA, Basenji, Enformer) feed both forward &amp; RC strand and average → 2× data and a strong invariance prior.</li>
+<li><strong>DNA: random shifts</strong> — for enhancer prediction etc., shift sequence ±100 bp randomly (Basenji) to avoid absolute-position overfitting.</li>
+<li><strong>RNA: secondary-structure token dropout</strong> — random-mask base-pair tokens for RNA folding models, forcing structural relearning.</li>
+<li><strong>Protein: masked language modelling</strong> — ESM-2 (Lin et al. 2023 <em>Science</em>), ProtTrans, ProGen — 15% mask, BERT-style. Fine-tuning often drops to 5–10%.</li>
+<li><strong>Protein: random crops</strong> — proteins can be 2000+ residues; train on random 256–512 sub-segments. AlphaFold-Multimer does this.</li>
+<li><strong>Protein: MSA subsampling</strong> — AlphaFold 2 randomly samples 128–512 MSA sequences per step — key to AF2 training stability.</li>
+<li><strong>scRNA-seq: random gene dropout</strong> — mask random genes to simulate technical dropout; used internally by scVI / scGen.</li>
+</ul></div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>陷阱：augmentation 不能破壞 label！</strong> 例如：手寫數字 6/9 不能 H-flip；醫學影像左右肺解剖位置不對稱，flip 後 label 仍對是要看具體任務；蛋白質序列<strong>不可以反向</strong>（reverse 不等於 reverse-complement，會改變 N→C 端意義）。Augmentation 之前先問「<strong>這個變換真的保持我的 label 嗎？</strong>」</div><div data-lang="en"><strong>Pitfall: augmentation must preserve labels!</strong> Handwritten 6/9 — no H-flip; medical images — left/right lung asymmetry breaks; protein sequences <strong>cannot be reversed</strong> (≠ reverse-complement, alters N→C semantics). Always ask: <strong>does this transform truly preserve my label?</strong></div></div>
+</section>
+
+<section class="section" id="sam"><div class="section-label" data-zh="進階" data-en="ADVANCED">進階</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="進階：SAM (Sharpness-Aware Minimization) 與平坦最小" data-en="Advanced: SAM &amp; flat minima">SAM 與平坦最小</span></h2>
+
+<div data-lang="zh"><p>近年最重要的隱式正則化進展之一是 <strong>SAM</strong>（Foret et al., ICLR 2021）。直覺：兩個 loss 同樣低的權重，若一個位於「<strong>平坦</strong>」的盆地（小擾動 loss 幾乎不變），另一個位於「<strong>尖銳</strong>」的山頂（小擾動 loss 暴增），則平坦那個泛化更好——這個觀察可追溯至 Hochreiter &amp; Schmidhuber 1997。</p>
+<p><strong>SAM 的數學</strong>：把優化目標改為「鄰域最壞 loss」<br><code>min<sub>W</sub> max<sub>‖ε‖&lt;ρ</sub> L(W + ε)</code><br>用一階近似 ε* ≈ ρ · ∇L / ‖∇L‖，得到雙步算法：</p>
+<ul style="margin-left:24px">
+<li>Step 1: 計算 ∇L(W)，得 ε* = ρ · ∇L / ‖∇L‖</li>
+<li>Step 2: 在 W + ε* 處算梯度 ∇L(W + ε*)，用此梯度更新 W ← W − η · ∇L(W + ε*)</li>
+</ul>
+<p>代價：<strong>每步要算兩次梯度</strong>（2× 計算），但 ResNet-ImageNet 提升 ~1.3%、ViT-B 提升 ~2%（Chen et al. 2022 ICLR）。</p>
+<p><strong>變體</strong>：(a) <strong>ASAM</strong>（Kwon 2021）做尺度不變的鄰域；(b) <strong>GSAM</strong>（Zhuang 2022）多目標 surrogate；(c) <strong>ESAM / LookSAM</strong>（Du 2022）減半計算成本。</p>
+<p><strong>SAM 為何屬於正則化</strong>：它沒有改 loss 形式、沒加懲罰項、沒減神經元——它修改的是「<strong>優化路徑</strong>」，把參數空間中的銳利區域避開。屬於「<strong>隱式正則化</strong>」(implicit regularization) 範疇，與 SGD 本身的隱式偏好（向 flatter minimum）一脈相承。</p></div>
+<div data-lang="en"><p>One of the most important recent implicit regularizers: <strong>SAM</strong> (Foret et al., ICLR 2021). Intuition: of two weight sets with equal loss, the one in a <strong>flat</strong> basin (perturbations barely raise loss) generalizes better than the one on a <strong>sharp</strong> peak — traceable to Hochreiter &amp; Schmidhuber 1997.</p>
+<p><strong>SAM math</strong>: optimize the worst-case neighbourhood loss<br><code>min<sub>W</sub> max<sub>‖ε‖&lt;ρ</sub> L(W + ε)</code><br>First-order ε* ≈ ρ · ∇L / ‖∇L‖, giving a two-step algorithm:</p>
+<ul style="margin-left:24px">
+<li>Step 1: compute ∇L(W); set ε* = ρ · ∇L / ‖∇L‖</li>
+<li>Step 2: evaluate ∇L(W + ε*); update W ← W − η · ∇L(W + ε*)</li>
+</ul>
+<p>Cost: <strong>two gradients per step</strong> (2×), but ResNet-ImageNet gains ~1.3%, ViT-B gains ~2% (Chen et al. 2022 ICLR).</p>
+<p><strong>Variants</strong>: (a) <strong>ASAM</strong> (Kwon 2021) scale-invariant neighbourhood; (b) <strong>GSAM</strong> (Zhuang 2022) multi-objective surrogate; (c) <strong>ESAM / LookSAM</strong> (Du 2022) halve compute.</p>
+<p><strong>Why SAM = regularization</strong>: it doesn't change the loss form, add a penalty, or drop neurons — it modifies the <strong>optimization path</strong>, steering away from sharp regions. This is <strong>implicit regularization</strong>, in the same family as SGD's intrinsic bias toward flatter minima.</p></div>
+
+<div class="callout tip"><span class="callout-icon">🔬</span><div data-lang="zh"><strong>研究熱點：</strong> "Sharpness ↔ Generalization" 並非無爭議。<strong>Dinh et al. (2017, ICML)</strong> 指出 sharpness 不是 reparam-invariant，可以人工把同一函數變得任意「銳利」而不影響泛化。<strong>Kaur et al. (2023)</strong> 與 <strong>Andriushchenko et al. (2023)</strong> 進一步質疑 SAM 的成功是否真的來自 flat-minima 假說。<strong>但實證上 SAM 仍持續贏</strong>，這是當前 DL 理論最 open 的議題之一。</div><div data-lang="en"><strong>Open research</strong>: "sharpness ↔ generalization" is not uncontroversial. <strong>Dinh et al. (2017, ICML)</strong> showed sharpness isn't reparam-invariant — you can re-parameterize to make the same function arbitrarily "sharp" without changing generalization. <strong>Kaur (2023)</strong> &amp; <strong>Andriushchenko (2023)</strong> further question SAM's flat-minima rationale. <strong>Empirically SAM still wins</strong>, making this one of DL theory's most open questions.</div></div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物應用" data-en="BIO CONTEXT">生物應用</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="正則化在生物資訊上下文" data-en="Regularization in bioinformatics context">正則化在 bio 上下文</span></h2>
+
+<div class="case-study">
+<h4 data-zh="案例：scVI（Lopez et al. 2018, Nat Methods）" data-en="Case: scVI (Lopez et al. 2018, Nat Methods)">案例：scVI（單細胞 VAE）</h4>
+<p data-lang="zh"><strong>挑戰</strong>：單細胞 RNA-seq counts 稀疏、過分散 (over-dispersed)、有大量 dropout zeros (技術雜訊)。模型容易「記住」technical batch effect 而忽略 biological signal。</p>
+<p data-lang="zh"><strong>正則化策略</strong>：(1) <strong>likelihood-based regularization</strong>：用 ZINB (Zero-Inflated Negative Binomial) likelihood 顯式建模 dropout，本身就是 robust 的；(2) <strong>VAE 的 KL 項</strong>是 latent 上的正則化（朝 N(0, I) 拉），抑制 latent space 過度個體化；(3) <strong>不在 hidden layer 加 dropout</strong>——因為 ZINB likelihood 已處理隨機性，加 dropout 反而破壞 reconstruction；(4) <strong>batch covariate</strong> 作為 conditional input 而非直接 normalization，避免過度 batch correct 抹平 biology。</p>
+<p data-lang="en"><strong>Challenge</strong>: scRNA-seq counts are sparse, over-dispersed, with many technical dropout zeros. Models easily memorize batch effects, drowning biological signal.</p>
+<p data-lang="en"><strong>Regularization</strong>: (1) <strong>likelihood-based</strong>: ZINB (Zero-Inflated Negative Binomial) likelihood explicitly models dropout — robust by design; (2) <strong>VAE KL term</strong> regularizes the latent toward N(0,I), preventing per-cell over-personalization; (3) <strong>no dropout in hidden layers</strong> — ZINB already handles stochasticity; adding dropout breaks reconstruction; (4) <strong>batch as conditional input</strong>, not pre-normalization, avoiding over-correction.</p>
+</div>
+
+<div class="case-study">
+<h4 data-zh="案例：AlphaFold 2（Jumper et al. 2021, Nature）" data-en="Case: AlphaFold 2 (Jumper et al. 2021, Nature)">案例：AlphaFold 2</h4>
+<p data-lang="zh"><strong>挑戰</strong>：PDB 訓練集約 17 萬條結構，相對於 93M 參數仍嫌少。Evoformer + Structure module 容易過擬合 protein family。</p>
+<p data-lang="zh"><strong>正則化策略</strong>：(1) <strong>Dropout 0.1</strong> 在 Evoformer / Structure module 多處使用；(2) <strong>MSA subsampling</strong>：每步隨機抽 128–512 條 sequences，data augmentation；(3) <strong>Recycling</strong>：把上一輪預測重新輸入 ≤ 4 次，本質是 implicit ensemble + curriculum；(4) <strong>Self-distillation</strong>：用 v1 模型對 UniRef 350M 序列做預測，過濾後加入訓練集（從 17 萬 → 1700 萬）；(5) <strong>FAPE loss</strong> 的 clamping 限制極值梯度（gradient clipping 的變體）。</p>
+<p data-lang="en"><strong>Challenge</strong>: PDB has ~170 k structures, small for 93 M params. Evoformer + structure module easily over-fit protein families.</p>
+<p data-lang="en"><strong>Regularization</strong>: (1) <strong>Dropout 0.1</strong> throughout Evoformer / structure module; (2) <strong>MSA subsampling</strong>: random 128–512 sequences per step (augmentation); (3) <strong>Recycling</strong>: re-feed previous prediction up to 4 times — implicit ensemble + curriculum; (4) <strong>Self-distillation</strong>: v1 model predicts 350 M UniRef sequences, filter, retrain (170 k → 17 M); (5) <strong>FAPE clamping</strong> limits extreme gradients (a gradient-clipping variant).</p>
+</div>
+
+<div class="case-study">
+<h4 data-zh="案例：ESM-2（Lin et al. 2023, Science）" data-en="Case: ESM-2 (Lin et al. 2023, Science)">案例：ESM-2 蛋白質語言模型</h4>
+<p data-lang="zh"><strong>挑戰</strong>：15B 參數 Transformer，訓練 UniRef50 65M 序列，極易 over-confident memorize。</p>
+<p data-lang="zh"><strong>正則化策略</strong>：(1) <strong>15% masked language modelling</strong>（BERT-style）；(2) <strong>LayerNorm</strong> 而非 BatchNorm（變長序列 + 大批次分散式）；(3) <strong>Dropout 0.1</strong>；(4) <strong>AdamW</strong> with weight_decay=0.01；(5) <strong>Pre-LN</strong> 殘差 + Xavier 初始化保持訓練穩定；(6) <strong>梯度裁剪</strong> max_norm=1.0。</p>
+<p data-lang="en"><strong>Challenge</strong>: 15 B-param Transformer over UniRef50 65 M seqs — prone to over-confident memorization.</p>
+<p data-lang="en"><strong>Regularization</strong>: (1) <strong>15% MLM</strong> (BERT-style); (2) <strong>LayerNorm</strong> (variable seq + distributed); (3) <strong>Dropout 0.1</strong>; (4) <strong>AdamW</strong> weight_decay=0.01; (5) <strong>Pre-LN</strong> + Xavier init for stability; (6) <strong>Gradient clipping</strong> max_norm=1.0.</p>
+</div>
+
+<div class="callout tip"><span class="callout-icon">🧬</span><div data-lang="zh">通則：生醫模型「樣本數遠小於工業模型」（PDB 17 萬 vs ImageNet 128 萬 vs LAION 5B），所以<strong>正則化更重要</strong>。但又必須小心：(a) 樣本相關性（蛋白質 family 共演化、單細胞 batch effect）——不是 i.i.d.；(b) 標籤雜訊（cancer mutation classification 的 ground truth 充滿主觀性）；(c) 分布外泛化（訓練時的 species 與 deployment 時不同）。「<strong>biological priors as regularization</strong>」是新興方向——把蛋白質 symmetry、基因 ontology 等結構性知識內建到模型架構。</div><div data-lang="en">Rule of thumb: biomedical models have far fewer samples than industrial ones (PDB 170 k vs ImageNet 1.28 M vs LAION 5 B), so <strong>regularization matters more</strong>. But also: (a) samples are not i.i.d. (protein-family co-evolution, scRNA batch effects); (b) label noise (cancer mutation labels are subjective); (c) OOD species shifts. <strong>Biological priors as regularization</strong> is an emerging direction — embedding protein symmetry, gene ontology, etc. as architectural inductive bias.</div></div>
+</section>
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞表" data-en="GLOSSARY">名詞表</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見專有名詞表 (18 條)" data-en="Glossary (18 terms)">常見專有名詞</span></h2>
+
+<div class="term-glossary">
+<div class="term-item"><strong>Overfitting (過擬合)</strong> — <span data-lang="zh">模型在訓練集表現遠優於 val/test 集，gap &gt; 15-30%。</span><span data-lang="en">model far better on train than val/test, gap &gt; 15-30%.</span></div>
+<div class="term-item"><strong>Underfitting (欠擬合)</strong> — <span data-lang="zh">train 與 val loss 都高，gap 小，模型容量不足。</span><span data-lang="en">both train &amp; val loss high with small gap; insufficient capacity.</span></div>
+<div class="term-item"><strong>Bias-Variance Trade-off</strong> — <span data-lang="zh">期望 MSE = Bias² + Variance + Noise；增強模型容量降 bias 升 variance。</span><span data-lang="en">𝔼[MSE] = Bias² + Variance + Noise; more capacity → less bias, more variance.</span></div>
+<div class="term-item"><strong>Capacity (模型容量)</strong> — <span data-lang="zh">模型能擬合不同函數的數量，VC dim / Rademacher complexity 是其形式化。</span><span data-lang="en">how many functions a model can fit; formalized as VC dim / Rademacher complexity.</span></div>
+<div class="term-item"><strong>Regularization (正則化)</strong> — <span data-lang="zh">降低有效容量、注入先驗、防止記憶雜訊的一切手段。</span><span data-lang="en">any method that reduces effective capacity, injects priors, or prevents noise memorization.</span></div>
+<div class="term-item"><strong>Weight Decay</strong> — <span data-lang="zh">SGD 中等價於 L₂：θ ← (1−ηλ)θ − η∇L；AdamW 中與 L₂ 解耦。</span><span data-lang="en">in SGD ≡ L₂: θ ← (1−ηλ)θ − η∇L; in AdamW it is decoupled from L₂.</span></div>
+<div class="term-item"><strong>L₁ / Lasso</strong> — <span data-lang="zh">‖W‖₁ 懲罰，產生稀疏解；幾何上「菱形 ball 角落在軸上」。</span><span data-lang="en">‖W‖₁ penalty, yields sparse solutions; the L₁ ball's corners sit on the axes.</span></div>
+<div class="term-item"><strong>L₂ / Ridge</strong> — <span data-lang="zh">½‖W‖₂² 懲罰，等比例縮小，永不歸零。</span><span data-lang="en">½‖W‖₂² penalty, equiproportional shrinkage, never exactly zero.</span></div>
+<div class="term-item"><strong>Dropout</strong> — <span data-lang="zh">訓練時隨機關閉神經元 (p)，推論時開啟並補償；隱式 ensemble 2ⁿ 子網路。</span><span data-lang="en">randomly drop neurons (p) at train, keep all at test; implicit ensemble of 2ⁿ subnets.</span></div>
+<div class="term-item"><strong>BatchNorm</strong> — <span data-lang="zh">沿 batch 軸標準化 (μ_B, σ_B) + 可學 affine；train/eval 模式不同。</span><span data-lang="en">normalize along batch axis (μ_B, σ_B) + learnable affine; train/eval modes differ.</span></div>
+<div class="term-item"><strong>LayerNorm</strong> — <span data-lang="zh">沿 feature 軸標準化 (μ_H, σ_H)，與 batch 大小無關，RNN/Transformer 標配。</span><span data-lang="en">normalize along feature axis, batch-independent; RNN/Transformer standard.</span></div>
+<div class="term-item"><strong>GroupNorm</strong> — <span data-lang="zh">把 channels 分成 G 組做 LN（He &amp; Wu 2018），小 batch 場景優於 BN。</span><span data-lang="en">split channels into G groups and apply LN (He &amp; Wu 2018); beats BN at small batch.</span></div>
+<div class="term-item"><strong>InstanceNorm</strong> — <span data-lang="zh">B=1 的 BN，僅在 spatial 維度標準化；風格遷移用。</span><span data-lang="en">BN with B=1, normalizes only over spatial dims; used in style transfer.</span></div>
+<div class="term-item"><strong>Generalization Gap</strong> — <span data-lang="zh">train loss 與 val/test loss 之差，過擬合的直接指標。</span><span data-lang="en">train − val/test loss; the direct overfitting indicator.</span></div>
+<div class="term-item"><strong>Train / Val / Test Split</strong> — <span data-lang="zh">典型 70/15/15 或 80/10/10；超參調在 val 上，最終評估僅看 test。</span><span data-lang="en">typically 70/15/15 or 80/10/10; tune hyperparams on val, evaluate only once on test.</span></div>
+<div class="term-item"><strong>k-fold CV</strong> — <span data-lang="zh">把資料切 k 份輪流當 val，得 k 個模型平均評估——資料少時必備。</span><span data-lang="en">split into k folds, rotate as val; average k models — essential for small data.</span></div>
+<div class="term-item"><strong>MAP Estimation</strong> — <span data-lang="zh">arg max p(W|D) = arg max [log p(D|W) + log p(W)]；L₂/L₁ 都是 MAP 特例。</span><span data-lang="en">arg max p(W|D); L₂/L₁ are MAP special cases.</span></div>
+<div class="term-item"><strong>SAM (Sharpness-Aware Min.)</strong> — <span data-lang="zh">優化 W + ε 的最壞 loss，鼓勵 flat minima；2× 梯度成本。</span><span data-lang="en">minimize worst-case loss in ε-neighbourhood, favours flat minima; 2× gradient cost.</span></div>
+</div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="常見陷阱 (8 條)" data-en="Common pitfalls (8)">常見陷阱</span></h2>
+
+<div class="pitfall-card">
+<h4 data-zh="🚧 1. BatchNorm with batch_size = 1" data-en="🚧 1. BatchNorm with batch_size = 1">🚧 1. BN with batch_size = 1</h4>
+<p data-lang="zh">B=1 時 σ²_B ≡ 0，BN 標準化爆炸（除以 √ε）。3D 醫學影像、目標檢測常出現。</p>
+<p data-lang="en">At B=1, σ²_B ≡ 0; BN normalization explodes (divide by √ε). Common in 3D medical imaging &amp; detection.</p>
+<div class="fix" data-lang="zh"><strong>修：</strong>改用 GroupNorm / LayerNorm / InstanceNorm；或累積多步梯度模擬大 batch。</div>
+<div class="fix" data-lang="en"><strong>Fix:</strong> switch to GroupNorm / LayerNorm / InstanceNorm; or use gradient accumulation to mimic large batch.</div>
+</div>
+
+<div class="pitfall-card">
+<h4 data-zh="🚧 2. 推論時忘了關 Dropout / 切 eval()" data-en="🚧 2. Forgetting model.eval()">🚧 2. 忘記 model.eval()</h4>
+<p data-lang="zh">Dropout 與 BN 在 train/eval 模式行為不同。推論時忘 <code>model.eval()</code> 會：(a) Dropout 仍隨機關閉神經元 → 輸出抖動；(b) BN 仍用 batch 統計而非 EMA → 與訓練分佈不一致。</p>
+<p data-lang="en">Dropout &amp; BN behave differently in train/eval. Skipping <code>model.eval()</code> means: (a) dropout still randomly drops → jittery output; (b) BN uses batch stats not EMA → distribution shift.</p>
+<div class="fix" data-lang="zh"><strong>修：</strong>推論前必呼叫 <code>model.eval()</code> 並用 <code>with torch.no_grad():</code> context；TF 用 <code>training=False</code>。</div>
+<div class="fix" data-lang="en"><strong>Fix:</strong> always <code>model.eval()</code> +  <code>torch.no_grad()</code> before inference; in TF pass <code>training=False</code>.</div>
+</div>
+
+<div class="pitfall-card">
+<h4 data-zh="🚧 3. Adam 中用 L₂ 而非 AdamW" data-en="🚧 3. L₂ inside Adam (use AdamW)">🚧 3. Adam + L₂ ≠ Adam + WD</h4>
+<p data-lang="zh">Adam 的 adaptive learning rate 會把 L₂ gradient 也除以 √v̂，造成「<strong>大梯度方向 weight decay 變小</strong>」，原本想壓的權重沒被壓。Loshchilov &amp; Hutter 2019 提出 AdamW 把 weight decay 從 gradient 中解耦。</p>
+<p data-lang="en">Adam's adaptive scaling also divides the L₂ gradient by √v̂, so <strong>large-gradient directions get less effective decay</strong> — the weights you wanted to shrink stay large. AdamW (Loshchilov &amp; Hutter 2019) decouples weight decay from the gradient.</p>
+<div class="fix" data-lang="zh"><strong>修：</strong>Transformer / CNN 都用 <code>torch.optim.AdamW(..., weight_decay=1e-2)</code>，不要在 loss 裡手動加 L₂。</div>
+<div class="fix" data-lang="en"><strong>Fix:</strong> use <code>torch.optim.AdamW(..., weight_decay=1e-2)</code>; don't add L₂ manually in the loss.</div>
+</div>
+
+<div class="pitfall-card">
+<h4 data-zh="🚧 4. 高 dropout + 小模型 → 欠擬合" data-en="🚧 4. High dropout + small model → underfit">🚧 4. 高 dropout + 小模型</h4>
+<p data-lang="zh">在已經很小的模型（如 2 層 MLP, 64 hidden）上加 dropout=0.5，等於每次只剩 32 個神經元，容量不足 → 欠擬合。</p>
+<p data-lang="en">A 2-layer MLP with 64 hidden + dropout=0.5 leaves only 32 active per forward — capacity drops below the task complexity.</p>
+<div class="fix" data-lang="zh"><strong>修：</strong>小模型用 p ≤ 0.2；模型參數量 &lt; 100k 通常不需 dropout，依靠 L₂ + early stopping。</div>
+<div class="fix" data-lang="en"><strong>Fix:</strong> small models: p ≤ 0.2; for &lt; 100k params, skip dropout, rely on L₂ + early stopping.</div>
+</div>
+
+<div class="pitfall-card">
+<h4 data-zh="🚧 5. Augmentation 破壞 label" data-en="🚧 5. Label-breaking augmentation">🚧 5. Augmentation 破壞 label</h4>
+<p data-lang="zh">經典反例：手寫數字 H-flip（6 ↔ 9）、醫學影像左右翻轉（左右肺解剖不同）、蛋白質序列「反向」(N→C 變 C→N，語義改變)。</p>
+<p data-lang="en">Classics: H-flipping digits (6 ↔ 9); flipping medical images (left/right asymmetry); reversing protein sequences (N→C ≠ C→N).</p>
+<div class="fix" data-lang="zh"><strong>修：</strong>每個 augmentation 之前自問「<strong>變換後 label 還對嗎？</strong>」DNA 用 reverse-complement 不用 reverse；蛋白質只能 random crop 不能 reverse。</div>
+<div class="fix" data-lang="en"><strong>Fix:</strong> ask "<strong>does my label still hold?</strong>" DNA → reverse-complement (not reverse); protein → random crop (not reverse).</div>
+</div>
+
+<div class="pitfall-card">
+<h4 data-zh="🚧 6. Train 與 Val 資料 leak" data-en="🚧 6. Train/val leakage">🚧 6. Train / Val 資料外洩</h4>
+<p data-lang="zh">Bio 領域最致命陷阱：(a) 同一病人的多張 CT 切到 train 與 val；(b) 同源蛋白質家族同時出現於兩邊；(c) 用 patient ID 而非 sample ID 切分時 cross-batch leakage。Roberts 2021 評論 COVID-AI 232 篇研究主因。</p>
+<p data-lang="en">The deadliest bio pitfall: (a) one patient's CT slices in both train &amp; val; (b) homologous proteins on both sides; (c) splitting by sample-ID instead of patient-ID. Roberts 2021's COVID-AI critique pinned this.</p>
+<div class="fix" data-lang="zh"><strong>修：</strong>用 group-wise split（patient / protein-family / gene-cluster），用 MMseqs2 / CD-HIT 把 train/val 相似度限制 &lt; 30%。</div>
+<div class="fix" data-lang="en"><strong>Fix:</strong> use group-wise splits (patient / protein family / gene cluster); cap train-val similarity &lt; 30% with MMseqs2 / CD-HIT.</div>
+</div>
+
+<div class="pitfall-card">
+<h4 data-zh="🚧 7. 過度依賴 val loss 調超參" data-en="🚧 7. Over-tuning on val">🚧 7. 過度依賴 val 調超參</h4>
+<p data-lang="zh">把同一 val set 用了 100 次選 lr/λ/dropout，val 就<strong>變成第二個 train set</strong>——你的超參已經對 val 過擬合，test 不可信。</p>
+<p data-lang="en">If you tuned lr / λ / dropout 100 times against the same val set, val effectively <strong>becomes a second train set</strong> — your hyperparams over-fit val and test is no longer trustworthy.</p>
+<div class="fix" data-lang="zh"><strong>修：</strong>用 nested k-fold CV、或預先留一個「最終 test set」絕不動；超參搜尋次數 &lt; 50 次。</div>
+<div class="fix" data-lang="en"><strong>Fix:</strong> nested k-fold CV; reserve an untouched final test set; limit hyperparam trials &lt; 50.</div>
+</div>
+
+<div class="pitfall-card">
+<h4 data-zh="🚧 8. Dropout 後接 BatchNorm" data-en="🚧 8. Dropout → BatchNorm">🚧 8. Dropout 後接 BN「不和諧」</h4>
+<p data-lang="zh">Li et al. (2019, CVPR) 指出：Dropout 後緊接 BN 會造成 "variance shift" — dropout 隨機改變每 batch 的方差，BN 統計被擾動，train/eval 一致性破壞。</p>
+<p data-lang="en">Li et al. (2019, CVPR) showed dropout-then-BN causes "variance shift" — dropout randomly alters per-batch variance, perturbing BN's stats and breaking train/eval consistency.</p>
+<div class="fix" data-lang="zh"><strong>修：</strong>順序改為 「Linear → BN → ReLU → Dropout」；或在 BN 後不要再用 Dropout，改用 stochastic depth。</div>
+<div class="fix" data-lang="en"><strong>Fix:</strong> reorder to "Linear → BN → ReLU → Dropout"; or drop Dropout after BN and use stochastic depth instead.</div>
+</div>
+</section>
+
+<section class="section" id="tree"><div class="section-label" data-zh="決策樹" data-en="DECISION TREE">決策樹</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="何時用什麼正則化？決策樹" data-en="When to use what? Decision tree">何時用什麼？</span></h2>
+
+<div class="decision-tree">
+<div class="dt-node root"><strong data-zh="❓ 我的任務需要什麼正則化？" data-en="❓ Which regularization do I need?">❓ 我的任務需要什麼正則化？</strong></div>
+
+<div class="dt-branch"><span class="dt-q" data-zh="① 你的資料量 vs 模型參數量？" data-en="① Data size vs model params?">① 資料量 vs 參數量？</span>
+<ul>
+<li><strong data-zh="樣本 ≪ 參數 (data scarce, 10×)" data-en="samples ≪ params (10×)">樣本 ≪ 參數</strong>：<span data-lang="zh">L₂ 加強 + Dropout 0.5 + 強 augmentation + Early Stopping + k-fold CV</span><span data-lang="en">strong L₂ + Dropout 0.5 + heavy augmentation + Early Stopping + k-fold CV</span></li>
+<li><strong data-zh="樣本 ~ 參數" data-en="samples ~ params">樣本 ~ 參數</strong>：<span data-lang="zh">L₂ (1e-4) + Dropout 0.2 + 標準 augmentation</span><span data-lang="en">L₂ (1e-4) + Dropout 0.2 + standard augmentation</span></li>
+<li><strong data-zh="樣本 ≫ 參數 (big data)" data-en="samples ≫ params (big data)">樣本 ≫ 參數</strong>：<span data-lang="zh">弱 L₂ (1e-5) 或無；Dropout 視需要；augmentation 仍有助</span><span data-lang="en">weak L₂ (1e-5) or none; dropout optional; augmentation still helps</span></li>
+</ul>
+</div>
+
+<div class="dt-branch"><span class="dt-q" data-zh="② 你的架構類型？" data-en="② Your architecture?">② 你的架構？</span>
+<ul>
+<li><strong>CNN</strong>：<span data-lang="zh">BatchNorm + Dropout 0.1-0.3 + Mixup/CutMix/RandAugment + L₂ (1e-4)</span><span data-lang="en">BatchNorm + Dropout 0.1-0.3 + Mixup/CutMix/RandAugment + L₂ (1e-4)</span></li>
+<li><strong>RNN / LSTM</strong>：<span data-lang="zh">LayerNorm + variational Dropout（per-sequence 共享 mask）</span><span data-lang="en">LayerNorm + variational Dropout (per-sequence shared mask)</span></li>
+<li><strong>Transformer</strong>：<span data-lang="zh">Pre-LN + Dropout 0.1 + AdamW (weight_decay=0.01) + label smoothing 0.1</span><span data-lang="en">Pre-LN + Dropout 0.1 + AdamW (weight_decay=0.01) + label smoothing 0.1</span></li>
+<li><strong>3D Med Imaging / Detection (small B)</strong>：<span data-lang="zh">GroupNorm 或 LayerNorm，<strong>不</strong>用 BatchNorm</span><span data-lang="en">GroupNorm or LayerNorm — <strong>not</strong> BatchNorm</span></li>
+<li><strong>VAE</strong>：<span data-lang="zh">KL 項本身就是正則化；hidden layer 通常無 dropout</span><span data-lang="en">KL term itself regularizes; no dropout in hidden layers</span></li>
+</ul>
+</div>
+
+<div class="dt-branch"><span class="dt-q" data-zh="③ 你的優化器？" data-en="③ Optimizer?">③ 優化器？</span>
+<ul>
+<li><strong>SGD + Momentum</strong>：<span data-lang="zh">L₂ 直接加在 loss 即可（等價 weight decay）</span><span data-lang="en">L₂ in loss directly = weight decay</span></li>
+<li><strong>Adam</strong>：<span data-lang="zh"><strong>務必</strong>改用 AdamW（decoupled weight decay）</span><span data-lang="en"><strong>Always</strong> switch to AdamW (decoupled WD)</span></li>
+<li><strong data-zh="想衝最後 1-2% 準確率" data-en="Want last 1-2% accuracy">最後 1-2%</strong>：<span data-lang="zh">SAM (2× gradient cost) 或 EMA of weights / SWA</span><span data-lang="en">SAM (2× grad cost) or weight EMA / SWA</span></li>
+</ul>
+</div>
+
+<div class="dt-branch"><span class="dt-q" data-zh="④ 你的資料模態？" data-en="④ Data modality?">④ 資料模態？</span>
+<ul>
+<li><strong>影像</strong>：<span data-lang="zh">Random Crop + H-Flip + Color Jitter + RandAugment + Mixup</span><span data-lang="en">Random Crop + H-Flip + Color Jitter + RandAugment + Mixup</span></li>
+<li><strong>DNA</strong>：<span data-lang="zh">Reverse-complement + random shift；<strong>不要</strong> reverse</span><span data-lang="en">Reverse-complement + random shift; <strong>not</strong> reverse</span></li>
+<li><strong>Protein</strong>：<span data-lang="zh">MSA subsampling + random crops + MLM mask；<strong>不要</strong> reverse</span><span data-lang="en">MSA subsampling + random crops + MLM mask; <strong>not</strong> reverse</span></li>
+<li><strong>scRNA-seq</strong>：<span data-lang="zh">random gene dropout + ZINB likelihood</span><span data-lang="en">random gene dropout + ZINB likelihood</span></li>
+<li><strong>文字</strong>：<span data-lang="zh">token mask (15%) + back-translation + EDA</span><span data-lang="en">token mask (15%) + back-translation + EDA</span></li>
+</ul>
+</div>
+
+<div class="dt-branch"><span class="dt-q" data-zh="⑤ 訓練 unstable / 不收斂？" data-en="⑤ Training unstable / divergent?">⑤ 不穩定？</span>
+<ul>
+<li><strong data-zh="loss 突然 NaN" data-en="loss suddenly NaN">loss 突然 NaN</strong>：<span data-lang="zh">梯度爆炸 → gradient clipping (max_norm=1.0) + 縮小 lr</span><span data-lang="en">gradient explosion → gradient clipping (max_norm=1.0) + smaller lr</span></li>
+<li><strong data-zh="loss 早期震盪" data-en="early loss oscillation">loss 早期震盪</strong>：<span data-lang="zh">加 warmup (linear 1000 steps)；Post-LN → Pre-LN</span><span data-lang="en">add warmup (linear 1000 steps); Post-LN → Pre-LN</span></li>
+<li><strong data-zh="dead ReLU 太多" data-en="too many dead ReLU">dead ReLU 多</strong>：<span data-lang="zh">換 LeakyReLU/GELU；初始化用 He init</span><span data-lang="en">switch to LeakyReLU/GELU; use He init</span></li>
+</ul>
+</div>
+</div>
+</section>
+
+<section class="section" id="cases"><div class="section-label" data-zh="案例研究" data-en="CASE STUDIES">案例研究</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="案例研究：三大里程碑模型的正則化配方" data-en="Case studies: regularization recipes of three landmark models">案例研究</span></h2>
+
+<div class="case-study">
+<h4 data-zh="① ResNet-50 在 ImageNet (He et al. 2016)" data-en="① ResNet-50 on ImageNet (He et al. 2016)">① ResNet-50 / ImageNet</h4>
+<p data-lang="zh"><strong>架構</strong>：50 層 + skip connection，25M 參數。<strong>正則化配方</strong>：</p>
+<ul style="margin-left:24px" data-lang="zh">
+<li>每個 conv 後 <strong>BatchNorm</strong>（核心，使深層可訓）；</li>
+<li><strong>L₂ weight decay 1e-4</strong>（與 SGD-momentum 結合）；</li>
+<li><strong>Standard augmentation</strong>：random crop 224 from 256 + horizontal flip + color jitter；</li>
+<li>2018+ 後加入 <strong>Mixup α=0.2</strong>（提升 +1%）、<strong>Label Smoothing 0.1</strong>、<strong>Cosine LR + warmup</strong>。</li>
+</ul>
+<p data-lang="zh"><strong>結果</strong>：top-1 acc 76.1% (原版) → 78.5% (加 Mixup) → 80%+ (加 SAM, Foret 2021)。</p>
+<p data-lang="en"><strong>Architecture</strong>: 50 layers + skip connections, 25 M params. <strong>Recipe</strong>:</p>
+<ul style="margin-left:24px" data-lang="en">
+<li><strong>BatchNorm</strong> after every conv (essential for deep training);</li>
+<li><strong>L₂ weight decay 1e-4</strong> with SGD-momentum;</li>
+<li><strong>Standard aug</strong>: random crop 224 from 256 + H-flip + color jitter;</li>
+<li>Post-2018 added <strong>Mixup α=0.2</strong> (+1%), <strong>Label Smoothing 0.1</strong>, <strong>Cosine LR + warmup</strong>.</li>
+</ul>
+<p data-lang="en"><strong>Result</strong>: top-1 76.1% (orig) → 78.5% (Mixup) → 80%+ (SAM, Foret 2021).</p>
+</div>
+
+<div class="case-study">
+<h4 data-zh="② BERT 預訓練 (Devlin et al. 2019)" data-en="② BERT pre-training (Devlin et al. 2019)">② BERT</h4>
+<p data-lang="zh"><strong>架構</strong>：12-24 層 Transformer，110M-340M 參數。<strong>正則化配方</strong>：</p>
+<ul style="margin-left:24px" data-lang="zh">
+<li><strong>15% token masking</strong>（pre-training objective + 隱式 augmentation）；</li>
+<li>每個 sub-layer 後 <strong>LayerNorm + Dropout 0.1</strong>；</li>
+<li><strong>AdamW weight_decay = 0.01</strong>；</li>
+<li><strong>10k warmup steps</strong>（Post-LN 的必要措施）；</li>
+<li>對 long-tail tokens 隱式平滑（softmax 本身 + LS）。</li>
+</ul>
+<p data-lang="zh"><strong>關鍵教訓</strong>：BERT 的 dropout 設 0.1 而非 0.5——大模型 + 巨資料下，<strong>過強的正則化反而傷害性能</strong>。</p>
+<p data-lang="en"><strong>Architecture</strong>: 12-24 Transformer layers, 110-340 M params. <strong>Recipe</strong>:</p>
+<ul style="margin-left:24px" data-lang="en">
+<li><strong>15% token masking</strong> (pre-train objective + implicit augmentation);</li>
+<li><strong>LayerNorm + Dropout 0.1</strong> after each sub-layer;</li>
+<li><strong>AdamW weight_decay = 0.01</strong>;</li>
+<li><strong>10k warmup steps</strong> (required for Post-LN);</li>
+<li>implicit smoothing of long-tail tokens (softmax + LS).</li>
+</ul>
+<p data-lang="en"><strong>Lesson</strong>: BERT uses dropout 0.1 not 0.5 — <strong>over-regularizing large models on big data hurts</strong>.</p>
+</div>
+
+<div class="case-study">
+<h4 data-zh="③ AlphaFold 2 訓練 (Jumper et al. 2021)" data-en="③ AlphaFold 2 training (Jumper et al. 2021)">③ AlphaFold 2</h4>
+<p data-lang="zh"><strong>架構</strong>：Evoformer + Structure module，93M 參數，PDB 17 萬條結構訓練。<strong>正則化配方</strong>：</p>
+<ul style="margin-left:24px" data-lang="zh">
+<li><strong>Recycling 4 次</strong>（implicit ensemble + curriculum）；</li>
+<li><strong>MSA subsampling 128-512 條</strong>（強 augmentation）；</li>
+<li><strong>Self-distillation</strong>：v1 預測 UniRef 350M → 過濾後 17M 加入訓練（資料量 ×100）；</li>
+<li><strong>Dropout 0.1</strong> 在 Evoformer 多處；</li>
+<li><strong>FAPE loss clamping</strong>（梯度極值控制）；</li>
+<li><strong>Stochastic ema</strong> (Polyak averaging) 對權重做 EMA 提升泛化。</li>
+</ul>
+<p data-lang="zh"><strong>關鍵教訓</strong>：AF2 的勝出不是因為更複雜的單一正則化，而是<strong>多種弱正則化的乘積效應</strong>——每個各提升 0.5-1 GDT，疊加成數十 GDT 領先。</p>
+<p data-lang="en"><strong>Architecture</strong>: Evoformer + structure module, 93 M params, trained on PDB 170 k structures. <strong>Recipe</strong>:</p>
+<ul style="margin-left:24px" data-lang="en">
+<li><strong>Recycling × 4</strong> (implicit ensemble + curriculum);</li>
+<li><strong>MSA subsampling 128-512</strong> (heavy augmentation);</li>
+<li><strong>Self-distillation</strong>: v1 predicts UniRef 350 M → filter → 17 M train data (×100);</li>
+<li><strong>Dropout 0.1</strong> throughout Evoformer;</li>
+<li><strong>FAPE clamping</strong> (gradient extremum control);</li>
+<li><strong>Weight EMA</strong> (Polyak averaging) for inference.</li>
+</ul>
+<p data-lang="en"><strong>Lesson</strong>: AF2's win isn't a single fancy regularizer but the <strong>product of many weak ones</strong> — each contributing 0.5-1 GDT, stacking to tens of GDT lead.</p>
+</div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論點" data-en="DISCUSSION">討論點</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="討論點 (5 個 open questions)" data-en="Discussion (5 open questions)">討論點</span></h2>
+
+<div class="discussion-box">
+<h4 data-zh="🔬 ① BatchNorm 真的解的是 covariate shift 嗎？" data-en="🔬 ① Does BN really solve covariate shift?">🔬 ① BatchNorm 之爭</h4>
+<p data-lang="zh">Ioffe &amp; Szegedy (2015) 聲稱 BN 解決「internal covariate shift」——但 <strong>Santurkar et al. (2018, NeurIPS)</strong> 用刻意注入 covariate shift 的對照組顯示：注入 shift 對性能影響微小，而 BN 真正的好處是<strong>讓 loss surface 變平滑</strong>。Bjorck et al. (2018) 進一步證明 BN 允許更大 learning rate。<br><strong>Open</strong>：BN 的多重效應（穩定化、smoothing、reparameterization）究竟誰是主因？</p>
+<p data-lang="en">Ioffe &amp; Szegedy (2015) claimed BN solves "internal covariate shift", but <strong>Santurkar et al. (2018, NeurIPS)</strong> showed injected shift barely matters — BN's win is <strong>smoothing the loss surface</strong>. Bjorck et al. (2018) added that BN enables larger learning rates. <br><strong>Open</strong>: among BN's multiple effects (stabilization, smoothing, reparameterization), which is the real driver?</p>
+</div>
+
+<div class="discussion-box">
+<h4 data-zh="🔬 ② Dropout + BatchNorm 並用的 disharmony" data-en="🔬 ② Dropout + BN disharmony">🔬 ② Dropout × BN 不和諧</h4>
+<p data-lang="zh"><strong>Li et al. (2019, CVPR) 「Understanding the Disharmony」</strong>：dropout 在 BN 之前會造成 variance shift——dropout 隨機改變每 batch 方差，BN 統計被持續擾動，train/eval 不一致。實證上 ResNet 加 dropout 通常無效甚至負面。<br><strong>Open</strong>：兩者要嘛分離（dropout 只在 FC 末端，BN 在 conv 部分），要嘛改用 stochastic depth 替代 dropout。哪個更優？</p>
+<p data-lang="en"><strong>Li et al. (2019, CVPR) "Understanding the Disharmony"</strong>: dropout-before-BN causes a variance shift — dropout randomly alters per-batch variance, perturbing BN's stats and breaking train/eval consistency. Empirically ResNet+dropout is null-to-negative. <br><strong>Open</strong>: either separate them (dropout only in final FC, BN in conv part) or replace dropout with stochastic depth. Which is preferred?</p>
+</div>
+
+<div class="discussion-box">
+<h4 data-zh="🔬 ③ Double Descent / Benign Overfitting" data-en="🔬 ③ Double Descent / Benign Overfitting">🔬 ③ 過擬合不一定壞？</h4>
+<p data-lang="zh"><strong>Belkin et al. (PNAS 2019, ICLR 2020)</strong> 與 <strong>Nakkiran et al. (2021, JSTAT)</strong> 系統化「double descent」：模型容量增至插值門檻（train loss = 0）後，test error 會<strong>再次下降</strong>。<strong>Bartlett et al. (PNAS 2020)</strong> 提出「benign overfitting」理論——高維線性回歸下，模型可以完美擬合雜訊但仍泛化良好。這顛覆古典「越過擬合越糟」直覺。<br><strong>Open</strong>：bio 資料維度 + 雜訊與雙下降必要條件吻合嗎？實證上 single-cell foundation models 已開始觀察 benign overfitting。</p>
+<p data-lang="en"><strong>Belkin et al. (PNAS 2019, ICLR 2020)</strong> &amp; <strong>Nakkiran et al. (2021, JSTAT)</strong> systematized "double descent": past the interpolation threshold (train loss = 0), test error <em>drops again</em>. <strong>Bartlett et al. (PNAS 2020)</strong>'s "benign overfitting" shows high-dim linreg can fit noise perfectly yet generalize. <br><strong>Open</strong>: do bio data dimensions + noise satisfy the conditions? Single-cell foundation models are starting to show benign overfitting.</p>
+</div>
+
+<div class="discussion-box">
+<h4 data-zh="🔬 ④ SGD 的隱式正則化" data-en="🔬 ④ SGD's implicit regularization">🔬 ④ SGD 隱式正則化</h4>
+<p data-lang="zh"><strong>Smith et al. (ICLR 2021) "On the Origin of Implicit Regularization in Stochastic Gradient Descent"</strong> 證明 SGD 比 GD 更偏好<strong>平坦最小</strong>，部分透過梯度 noise 與 large step 的相互作用。<strong>Barrett &amp; Dherin (2021)</strong> 推導 SGD 的「backward error analysis」，發現 SGD 等價於 GD 加上一個 ½η‖∇L‖² 隱式懲罰項。<br><strong>Open</strong>：這解釋了「為什麼大 lr 通常泛化更好」、「為什麼 batch size 太大反而傷害泛化 (LeCun 2018)」，但完整 theory 仍未定論。</p>
+<p data-lang="en"><strong>Smith et al. (ICLR 2021) "On the Origin of Implicit Regularization in SGD"</strong> proved SGD prefers <strong>flat minima</strong> over GD, via the interaction between gradient noise &amp; large step. <strong>Barrett &amp; Dherin (2021)</strong>'s backward error analysis showed SGD ≡ GD + an implicit ½η‖∇L‖² penalty. <br><strong>Open</strong>: this explains "large-lr generalizes better" and "huge batch sizes hurt" (LeCun 2018) — but a full theory is unsettled.</p>
+</div>
+
+<div class="discussion-box">
+<h4 data-zh="🔬 ⑤ Biological priors as regularization" data-en="🔬 ⑤ Biological priors as regularization">🔬 ⑤ 生物先驗作正則化</h4>
+<p data-lang="zh">把生物學知識直接編碼進架構/loss，是另一種強正則化：(a) <strong>SE(3)-equivariant networks</strong>（AlphaFold 2 的 IPA、RoseTTAFold）對蛋白質的剛體不變性內建；(b) <strong>Graph priors</strong> 把 gene-gene interaction network 當作 GNN 連接；(c) <strong>scVI</strong> 的 ZINB likelihood 把計數資料的 over-dispersion 內建；(d) <strong>Pathway-aware Neural Network</strong>（KEGG pathway 作架構約束）。<br><strong>Open</strong>：「<strong>更深的先驗</strong>能否取代「<strong>更多資料</strong>」？尤其在罕見病、藥物作用機制等資料稀缺領域。</p>
+<p data-lang="en">Encoding biological knowledge directly into architecture/loss is another strong regularizer: (a) <strong>SE(3)-equivariant networks</strong> (AlphaFold 2's IPA, RoseTTAFold) bake protein rigid-body invariance in; (b) <strong>graph priors</strong> use gene-gene networks as GNN connectivity; (c) <strong>scVI</strong>'s ZINB likelihood encodes over-dispersion; (d) <strong>Pathway-aware NNs</strong> use KEGG pathways as architectural constraints. <br><strong>Open</strong>: can <strong>deeper priors</strong> substitute for <strong>more data</strong> — especially in rare-disease or mechanism-of-action settings?</p>
+</div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="實作範例：PyTorch + TensorFlow" data-en="Code: PyTorch + TensorFlow">實作範例</span></h2>
+
+<div class="code-tabs"><div class="code-tab-btns">
+<button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (full)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (Mixup+SAM)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button>
+</div>
+<div class="code-tab-content active" id="pt1"><pre><span class="kw">import</span> torch, torch.nn <span class="kw">as</span> nn
+<span class="comment"># Combined recipe: BN + Dropout + L2 (via AdamW) + LabelSmoothing + EarlyStopping</span>
+
+net = nn.<span class="func">Sequential</span>(
     nn.<span class="func">Linear</span>(<span class="num">784</span>, <span class="num">256</span>),
-    nn.<span class="func">BatchNorm1d</span>(<span class="num">256</span>),                    <span class="comment"># BatchNorm</span>
+    nn.<span class="func">BatchNorm1d</span>(<span class="num">256</span>),                  <span class="comment"># BatchNorm BEFORE ReLU</span>
     nn.<span class="func">ReLU</span>(),
-    nn.<span class="func">Dropout</span>(<span class="num">0.3</span>),                         <span class="comment"># Dropout</span>
-    nn.<span class="func">Linear</span>(<span class="num">256</span>, <span class="num">10</span>),
+    nn.<span class="func">Dropout</span>(<span class="num">0.3</span>),                       <span class="comment"># Dropout AFTER ReLU, p=0.3</span>
+    nn.<span class="func">Linear</span>(<span class="num">256</span>, <span class="num">128</span>),
+    nn.<span class="func">LayerNorm</span>(<span class="num">128</span>),                    <span class="comment"># LayerNorm for sequence/small-batch</span>
+    nn.<span class="func">GELU</span>(),
+    nn.<span class="func">Dropout</span>(<span class="num">0.3</span>),
+    nn.<span class="func">Linear</span>(<span class="num">128</span>, <span class="num">10</span>),
 )
-opt = torch.optim.<span class="func">AdamW</span>(net.<span class="func">parameters</span>(), lr=<span class="num">1e-3</span>, weight_decay=<span class="num">1e-2</span>)   <span class="comment"># L2</span>
-criterion = nn.<span class="func">CrossEntropyLoss</span>(label_smoothing=<span class="num">0.1</span>)                <span class="comment"># Label smoothing</span>
 
-<span class="comment"># Early stopping</span>
-best_val, patience, bad = <span class="func">float</span>(<span class="str">'inf'</span>), <span class="num">10</span>, <span class="num">0</span>
+<span class="comment"># AdamW = decoupled weight decay (NOT plain L2 in Adam!)</span>
+opt = torch.optim.<span class="func">AdamW</span>(net.<span class="func">parameters</span>(),
+                        lr=<span class="num">1e-3</span>,
+                        weight_decay=<span class="num">1e-2</span>)
+
+<span class="comment"># Label smoothing reduces over-confidence</span>
+criterion = nn.<span class="func">CrossEntropyLoss</span>(label_smoothing=<span class="num">0.1</span>)
+
+<span class="comment"># Early Stopping with patience + restore_best</span>
+best_val, best_state, patience, bad = <span class="func">float</span>(<span class="str">'inf'</span>), <span class="kw">None</span>, <span class="num">10</span>, <span class="num">0</span>
 <span class="kw">for</span> ep <span class="kw">in</span> <span class="func">range</span>(<span class="num">200</span>):
-    train_one_epoch(...)
-    val_loss = evaluate(...)
-    <span class="kw">if</span> val_loss &lt; best_val: best_val, bad = val_loss, <span class="num">0</span>
+    net.<span class="func">train</span>()                            <span class="comment"># IMPORTANT: train mode</span>
+    train_one_epoch(net, opt, criterion, train_loader)
+    net.<span class="func">eval</span>()                             <span class="comment"># IMPORTANT: eval mode for BN/Dropout</span>
+    <span class="kw">with</span> torch.<span class="func">no_grad</span>():
+        val_loss = evaluate(net, val_loader, criterion)
+    <span class="kw">if</span> val_loss &lt; best_val - <span class="num">1e-4</span>:
+        best_val, bad = val_loss, <span class="num">0</span>
+        best_state = {k: v.<span class="func">clone</span>() <span class="kw">for</span> k, v <span class="kw">in</span> net.<span class="func">state_dict</span>().<span class="func">items</span>()}
     <span class="kw">else</span>:
         bad += <span class="num">1</span>
-        <span class="kw">if</span> bad &gt;= patience: <span class="kw">break</span></pre></div>
-<div class="code-tab-content" id="tf1"><pre>model = tf.keras.<span class="func">Sequential</span>([
-    layers.<span class="func">Dense</span>(<span class="num">256</span>, kernel_regularizer=tf.keras.regularizers.<span class="func">l2</span>(<span class="num">1e-4</span>)),
-    layers.<span class="func">BatchNormalization</span>(),
+        <span class="kw">if</span> bad &gt;= patience:
+            <span class="func">print</span>(<span class="str">f'Early stop at epoch {ep}'</span>)
+            <span class="kw">break</span>
+net.<span class="func">load_state_dict</span>(best_state)            <span class="comment"># restore best weights</span>
+</pre></div>
+
+<div class="code-tab-content" id="pt2"><pre><span class="kw">import</span> torch, numpy <span class="kw">as</span> np
+
+<span class="kw">def</span> <span class="func">mixup_batch</span>(x, y, alpha=<span class="num">0.2</span>):
+    <span class="str">"""Mixup (Zhang et al. 2018) — convex combination of pairs."""</span>
+    B = x.<span class="func">size</span>(<span class="num">0</span>)
+    lam = np.random.<span class="func">beta</span>(alpha, alpha)        <span class="comment"># Beta(0.2, 0.2)</span>
+    idx = torch.<span class="func">randperm</span>(B, device=x.device)
+    x_mix = lam * x + (<span class="num">1</span> - lam) * x[idx]
+    y_a, y_b = y, y[idx]
+    <span class="kw">return</span> x_mix, y_a, y_b, lam
+
+<span class="comment"># Training step with Mixup + gradient clipping</span>
+<span class="kw">def</span> <span class="func">train_step</span>(net, opt, criterion, x, y):
+    x_mix, y_a, y_b, lam = <span class="func">mixup_batch</span>(x, y, alpha=<span class="num">0.2</span>)
+    out = <span class="func">net</span>(x_mix)
+    loss = lam * <span class="func">criterion</span>(out, y_a) + (<span class="num">1</span> - lam) * <span class="func">criterion</span>(out, y_b)
+    opt.<span class="func">zero_grad</span>()
+    loss.<span class="func">backward</span>()
+    torch.nn.utils.<span class="func">clip_grad_norm_</span>(net.<span class="func">parameters</span>(), max_norm=<span class="num">1.0</span>)
+    opt.<span class="func">step</span>()
+    <span class="kw">return</span> loss.<span class="func">item</span>()
+
+<span class="comment"># SAM (Sharpness-Aware Minimization, Foret 2021) — simplified</span>
+<span class="kw">class</span> <span class="func">SAM</span>:
+    <span class="kw">def</span> <span class="func">__init__</span>(self, params, base_optimizer, rho=<span class="num">0.05</span>):
+        self.params = <span class="func">list</span>(params); self.rho = rho
+        self.base = base_optimizer
+        self.state = {<span class="func">id</span>(p): {} <span class="kw">for</span> p <span class="kw">in</span> self.params}
+    <span class="kw">def</span> <span class="func">first_step</span>(self):
+        grad_norm = torch.<span class="func">norm</span>(torch.<span class="func">stack</span>(
+            [p.grad.<span class="func">norm</span>() <span class="kw">for</span> p <span class="kw">in</span> self.params <span class="kw">if</span> p.grad <span class="kw">is</span> <span class="kw">not</span> <span class="kw">None</span>]))
+        <span class="kw">for</span> p <span class="kw">in</span> self.params:
+            <span class="kw">if</span> p.grad <span class="kw">is</span> <span class="kw">None</span>: <span class="kw">continue</span>
+            e_w = self.rho * p.grad / (grad_norm + <span class="num">1e-12</span>)
+            p.add_(e_w)
+            self.state[<span class="func">id</span>(p)][<span class="str">'e'</span>] = e_w
+    <span class="kw">def</span> <span class="func">second_step</span>(self):
+        <span class="kw">for</span> p <span class="kw">in</span> self.params:
+            <span class="kw">if</span> p.grad <span class="kw">is</span> <span class="kw">None</span>: <span class="kw">continue</span>
+            p.sub_(self.state[<span class="func">id</span>(p)][<span class="str">'e'</span>])
+        self.base.<span class="func">step</span>()
+</pre></div>
+
+<div class="code-tab-content" id="tf1"><pre><span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers, regularizers
+
+model = tf.keras.<span class="func">Sequential</span>([
+    layers.<span class="func">Dense</span>(<span class="num">256</span>,
+                 kernel_regularizer=regularizers.<span class="func">l2</span>(<span class="num">1e-4</span>)),  <span class="comment"># L2</span>
+    layers.<span class="func">BatchNormalization</span>(),                          <span class="comment"># BN</span>
     layers.<span class="func">ReLU</span>(),
+    layers.<span class="func">Dropout</span>(<span class="num">0.3</span>),                              <span class="comment"># Dropout</span>
+    layers.<span class="func">Dense</span>(<span class="num">128</span>),
+    layers.<span class="func">LayerNormalization</span>(),                         <span class="comment"># LN</span>
+    layers.<span class="func">Activation</span>(<span class="str">'gelu'</span>),
     layers.<span class="func">Dropout</span>(<span class="num">0.3</span>),
     layers.<span class="func">Dense</span>(<span class="num">10</span>),
 ])
-model.<span class="func">compile</span>(optimizer=<span class="str">'adamw'</span>,
-              loss=tf.keras.losses.<span class="func">SparseCategoricalCrossentropy</span>(from_logits=<span class="kw">True</span>, label_smoothing=<span class="num">0.1</span>))
-es = tf.keras.callbacks.<span class="func">EarlyStopping</span>(patience=<span class="num">10</span>, restore_best_weights=<span class="kw">True</span>)
-model.<span class="func">fit</span>(x, y, epochs=<span class="num">200</span>, validation_split=<span class="num">0.1</span>, callbacks=[es])</pre></div></div>
+
+<span class="comment"># AdamW + label smoothing</span>
+model.<span class="func">compile</span>(
+    optimizer=tf.keras.optimizers.<span class="func">AdamW</span>(learning_rate=<span class="num">1e-3</span>,
+                                          weight_decay=<span class="num">1e-2</span>),
+    loss=tf.keras.losses.<span class="func">CategoricalCrossentropy</span>(
+        from_logits=<span class="kw">True</span>, label_smoothing=<span class="num">0.1</span>),
+    metrics=[<span class="str">'accuracy'</span>])
+
+<span class="comment"># Callbacks: Early Stopping + Cosine LR + ModelCheckpoint</span>
+callbacks = [
+    tf.keras.callbacks.<span class="func">EarlyStopping</span>(patience=<span class="num">10</span>,
+                                       restore_best_weights=<span class="kw">True</span>,
+                                       min_delta=<span class="num">1e-4</span>),
+    tf.keras.callbacks.<span class="func">ReduceLROnPlateau</span>(factor=<span class="num">0.5</span>, patience=<span class="num">5</span>),
+    tf.keras.callbacks.<span class="func">ModelCheckpoint</span>(<span class="str">'best.keras'</span>,
+                                       save_best_only=<span class="kw">True</span>),
+]
+
+model.<span class="func">fit</span>(x, y, epochs=<span class="num">200</span>, validation_split=<span class="num">0.1</span>,
+          callbacks=callbacks, batch_size=<span class="num">128</span>)
+</pre></div>
+</div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="1"><p data-lang="zh">推論（inference）時為什麼要關閉 Dropout？</p><p data-lang="en">Why disable Dropout at inference?</p>
+<section class="section" id="faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見問題 (12 題)" data-en="FAQ (12)">常見問題</span></h2>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q1. Dropout 後輸出要乘什麼？" data-en="Q1. What multiplier after dropout?">Q1. Dropout 後輸出要乘什麼？</div>
+<div class="faq-a" data-lang="zh">標準 inverted dropout：訓練時乘 1/(1−p) 保持期望值不變；推論時不乘（直接前向）。PyTorch 與 TF 的 Dropout 預設都是 inverted。</div>
+<div class="faq-a" data-lang="en">Standard inverted dropout: multiply by 1/(1−p) during training to preserve expectations; no multiply at inference. PyTorch &amp; TF's Dropout default is inverted.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q2. BatchNorm 在 1D 該怎麼用？" data-en="Q2. How to use BatchNorm with 1D inputs?">Q2. BatchNorm 在 1D 該怎麼用？</div>
+<div class="faq-a" data-lang="zh">用 <code>nn.BatchNorm1d(num_features)</code>，input shape (B, C) 或 (B, C, L)。對 MLP 中間層 = (B, C)；對 1D 卷積 = (B, C, L)。常見錯誤：把 1D 序列當 2D 用 BatchNorm2d。</div>
+<div class="faq-a" data-lang="en">Use <code>nn.BatchNorm1d(num_features)</code>; input (B, C) or (B, C, L). MLP intermediate: (B, C); 1D conv: (B, C, L). Common mistake: using BatchNorm2d on 1D data.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q3. LayerNorm vs BatchNorm 何時用哪個？" data-en="Q3. LayerNorm vs BatchNorm — when?">Q3. LN vs BN 何時用哪個？</div>
+<div class="faq-a" data-lang="zh">CNN 影像（大 batch、固定大小）→ BN；RNN / Transformer / 變長序列 / 小 batch → LN；3D 醫學影像、目標檢測 (batch=1-4) → GroupNorm。一個經驗法則：「batch 統計穩定 → BN；不然 → LN/GN」。</div>
+<div class="faq-a" data-lang="en">CNN images (large batch, fixed size) → BN; RNN/Transformer/variable seq/small batch → LN; 3D medical / detection (batch=1-4) → GroupNorm. Rule of thumb: "stable batch stats → BN; else → LN/GN".</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q4. Weight decay 設 0.01 還是 0.001？" data-en="Q4. weight_decay 0.01 or 0.001?">Q4. weight decay 設多少？</div>
+<div class="faq-a" data-lang="zh">經驗值：(a) AdamW + Transformer → 0.01-0.1（BERT 0.01、GPT 0.1）；(b) SGD + CNN → 1e-4（ResNet 經典）；(c) AdamW + CNN → 0.05；(d) 醫學影像或小資料 → 加大 1 個量級。最重要：用 val set 做網格搜尋 1e-5 / 1e-4 / 1e-3 / 1e-2。</div>
+<div class="faq-a" data-lang="en">Empirics: (a) AdamW+Transformer → 0.01-0.1 (BERT 0.01, GPT 0.1); (b) SGD+CNN → 1e-4 (classic ResNet); (c) AdamW+CNN → 0.05; (d) medical/small-data → 10× larger. Most important: grid-search on val 1e-5 / 1e-4 / 1e-3 / 1e-2.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q5. 訓練 loss 上升正常嗎？" data-en="Q5. Is rising training loss normal?">Q5. Training loss 上升正常嗎？</div>
+<div class="faq-a" data-lang="zh">短期波動正常（mini-batch 雜訊），長期上升不正常——可能：(a) 學習率太大導致發散；(b) 數值溢出（梯度爆炸、NaN）；(c) 資料 loader bug；(d) 在 cosine LR 的「warmup」階段。先檢查 lr 與 gradient norm。</div>
+<div class="faq-a" data-lang="en">Short-term jitter is normal (mini-batch noise); sustained rise is not — possible causes: (a) lr too high → divergence; (b) numerical overflow (gradient explosion, NaN); (c) dataloader bug; (d) warmup phase of cosine LR. Check lr and gradient norm first.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q6. Val loss 抖動劇烈怎麼辦？" data-en="Q6. Val loss too noisy — what now?">Q6. Val loss 抖動怎辦？</div>
+<div class="faq-a" data-lang="zh">原因可能：(a) val set 太小（&lt; 500 樣本）；(b) val 中有 class imbalance；(c) augmentation 跑到 val 上；(d) BN 在 batch 過小 val loader 時 stat 不穩。修法：擴大 val set、確認 val 只有 eval-mode、val_batch_size ≥ 64。</div>
+<div class="faq-a" data-lang="en">Causes: (a) val set too small (&lt; 500); (b) class imbalance in val; (c) augmentation leaked to val; (d) BN unstable on tiny val loaders. Fix: enlarge val, eval-mode only on val, val_batch_size ≥ 64.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q7. Train loss 比 val loss 還高 (negative gap) 怎麼回事？" data-en="Q7. Train loss above val loss (negative gap)?">Q7. Negative gap (val 比 train 低)？</div>
+<div class="faq-a" data-lang="zh">合理現象，常見原因：(a) train 用 augmentation（樣本變難）val 沒用；(b) train 開 dropout、val 關（model.eval()）；(c) train 用 cutmix label smoothing → loss 比 hard label 高；(d) train 看的是 mini-batch、val 看整體平均，平均後 noise 小。不用緊張。</div>
+<div class="faq-a" data-lang="en">Legit, common causes: (a) train has augmentation (harder), val doesn't; (b) train uses dropout, val turns off via model.eval(); (c) cutmix/label smoothing makes train loss above hard-label; (d) train is per-batch, val is averaged. No worries.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q8. SAM 的 ρ 該設多少？" data-en="Q8. SAM's ρ — what value?">Q8. SAM 的 ρ 設多少？</div>
+<div class="faq-a" data-lang="zh">原論文 (Foret 2021) ImageNet ρ=0.05；CIFAR ρ=0.1；ViT 偏 0.2。直觀：ρ 越大鄰域越廣、追求越平坦但訓練越慢。建議用 val grid 0.01 / 0.05 / 0.1 / 0.2 / 0.5。<strong>注意</strong>：SAM 把 batch 內 sample 一起算 perturbation 與分開算（m-SAM）結果不同，分開算泛化稍好但慢。</div>
+<div class="faq-a" data-lang="en">Original (Foret 2021) ImageNet ρ=0.05; CIFAR 0.1; ViT prefers 0.2. Larger ρ → flatter but slower. Grid 0.01 / 0.05 / 0.1 / 0.2 / 0.5 on val. <strong>Note</strong>: m-SAM (per-sample perturbation) generalizes a bit better than batch-SAM but is slower.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q9. 我能否同時用 L₁ 和 L₂？" data-en="Q9. Can I combine L₁ and L₂?">Q9. L₁ + L₂ 並用 (ElasticNet)？</div>
+<div class="faq-a" data-lang="zh">可以——叫做 ElasticNet (Zou &amp; Hastie 2005)：<code>R = λ₁ Σ|wᵢ| + λ₂ Σwᵢ²</code>。優點：兼具 L₁ 稀疏性與 L₂ 穩定性（避免 highly correlated features 隨機選一）。DL 直接用較少（adaptive opt 處理麻煩），主要用於統計與基因組學特徵選擇。</div>
+<div class="faq-a" data-lang="en">Yes — ElasticNet (Zou &amp; Hastie 2005): <code>R = λ₁ Σ|wᵢ| + λ₂ Σwᵢ²</code>. Combines L₁ sparsity with L₂ stability (avoids random tie-breaking among correlated features). Rare in DL directly (hard with adaptive opt); common in statistics &amp; genomics.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q10. Dropout 用在 input 層 OK 嗎？" data-en="Q10. Dropout on input layer?">Q10. Dropout 用在 input？</div>
+<div class="faq-a" data-lang="zh">通常 OK 但 p 要小（0.1-0.2）。可以視為「input noise」是 Bishop 1995 的雜訊增強。對影像直接用 RandomErasing 更好；對 tabular 資料 input dropout 是經典 trick。</div>
+<div class="faq-a" data-lang="en">Usually OK but small p (0.1-0.2). Acts as input noise (Bishop 1995's noise injection). For images, RandomErasing is preferred; for tabular data, input-dropout is a classic trick.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q11. 為什麼 fine-tune 預訓練模型常用比較小的 lr 和 weight_decay？" data-en="Q11. Why smaller lr/wd when fine-tuning?">Q11. Fine-tune 為何用小 lr / wd？</div>
+<div class="faq-a" data-lang="zh">預訓練權重已在「好區域」。大 lr 會把它推離；大 weight_decay 會把它拉向 0 偏離預訓練先驗。典型：fine-tune lr = pretrain lr × 0.1，weight_decay 也減半。對 LoRA / adapter 則例外——它們只訓練新增的少量參數，可以維持原 lr。</div>
+<div class="faq-a" data-lang="en">Pretrained weights are already in a good basin. Big lr pushes them out; big weight decay pulls them toward 0 away from the pretrained prior. Typical: fine-tune lr = 0.1× pretrain lr, weight_decay halved. Exception: LoRA/adapters train only added params, can keep original lr.</div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q12. 我該先加哪一個正則化？" data-en="Q12. Which regularizer first?">Q12. 應該先加哪一個？</div>
+<div class="faq-a" data-lang="zh">優先順序：(1) <strong>data augmentation</strong>（投資報酬率最高、不額外計算）；(2) <strong>weight decay / AdamW</strong>（一行設定）；(3) <strong>normalization (BN / LN)</strong>（架構必備）；(4) <strong>Dropout 0.1</strong>（fine-tune 時加，pre-train 時看任務）；(5) <strong>Early Stopping</strong>（防止白訓）；(6) <strong>Label Smoothing</strong>（classification 任務）；(7) <strong>SAM / Mixup</strong>（最後 1-2% 階段）。</div>
+<div class="faq-a" data-lang="en">Priority order: (1) <strong>data augmentation</strong> (best ROI, free); (2) <strong>weight decay via AdamW</strong> (one-line); (3) <strong>normalization (BN/LN)</strong> (architectural standard); (4) <strong>Dropout 0.1</strong>; (5) <strong>Early Stopping</strong>; (6) <strong>Label Smoothing</strong>; (7) <strong>SAM / Mixup</strong> for the final 1-2%.</div></div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸閱讀" data-en="FURTHER">延伸閱讀</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</span></h2>
+
+<div data-lang="zh">
+<ul style="margin-left:24px">
+<li><strong>奠基論文</strong>：Srivastava et al. 2014 <em>JMLR</em> Dropout · Ioffe &amp; Szegedy 2015 <em>ICML</em> BatchNorm · Ba et al. 2016 LayerNorm · Loshchilov &amp; Hutter 2019 <em>ICLR</em> AdamW · Foret et al. 2021 <em>ICLR</em> SAM。</li>
+<li><strong>挑戰原解釋</strong>：Santurkar et al. 2018 <em>NeurIPS</em>「BN 不是 covariate shift 解」 · Li et al. 2019 <em>CVPR</em>「Dropout × BN 不和諧」 · Dinh et al. 2017 <em>ICML</em>「Sharpness 不是 reparam-invariant」。</li>
+<li><strong>新理論</strong>：Belkin et al. 2019 <em>PNAS</em> Double Descent · Bartlett et al. 2020 <em>PNAS</em> Benign Overfitting · Smith et al. 2021 <em>ICLR</em> Implicit Regularization of SGD · Nakkiran et al. 2021 <em>JSTAT</em>。</li>
+<li><strong>資料增強</strong>：Bishop 1995 <em>Neural Comput</em>「noise ≡ Tikhonov」 · Zhang et al. 2018 <em>ICLR</em> Mixup · Yun et al. 2019 <em>ICCV</em> CutMix · Cubuk et al. 2020 <em>NeurIPS</em> RandAugment · Park et al. 2019 <em>Interspeech</em> SpecAugment。</li>
+<li><strong>生物應用</strong>：Jumper et al. 2021 <em>Nature</em> AlphaFold 2 · Lin et al. 2023 <em>Science</em> ESM-2 · Lopez et al. 2018 <em>Nat Methods</em> scVI · Avsec et al. 2021 <em>Nat Methods</em> Enformer · Roberts et al. 2021 <em>Nat Mach Intell</em>「COVID-AI 評論」。</li>
+<li><strong>書</strong>：Goodfellow, Bengio, Courville <em>Deep Learning</em> (MIT 2016) Ch.7 · Bishop <em>PRML</em> (2006) Ch.5 · Murphy <em>Probabilistic ML: Advanced</em> (MIT 2023) Ch.13。</li>
+</ul>
+</div>
+<div data-lang="en">
+<ul style="margin-left:24px">
+<li><strong>Foundational</strong>: Srivastava et al. 2014 <em>JMLR</em> Dropout · Ioffe &amp; Szegedy 2015 <em>ICML</em> BatchNorm · Ba et al. 2016 LayerNorm · Loshchilov &amp; Hutter 2019 <em>ICLR</em> AdamW · Foret et al. 2021 <em>ICLR</em> SAM.</li>
+<li><strong>Challenging the original story</strong>: Santurkar et al. 2018 <em>NeurIPS</em> · Li et al. 2019 <em>CVPR</em> · Dinh et al. 2017 <em>ICML</em>.</li>
+<li><strong>Modern theory</strong>: Belkin 2019 <em>PNAS</em>, Bartlett 2020 <em>PNAS</em>, Smith 2021 <em>ICLR</em>, Nakkiran 2021 <em>JSTAT</em>.</li>
+<li><strong>Augmentation</strong>: Bishop 1995, Zhang 2018 Mixup, Yun 2019 CutMix, Cubuk 2020 RandAugment, Park 2019 SpecAugment.</li>
+<li><strong>Bio applications</strong>: Jumper 2021 AlphaFold 2 · Lin 2023 ESM-2 · Lopez 2018 scVI · Avsec 2021 Enformer · Roberts 2021 COVID-AI critique.</li>
+<li><strong>Books</strong>: Goodfellow-Bengio-Courville <em>Deep Learning</em> Ch.7; Bishop <em>PRML</em> Ch.5; Murphy <em>Probabilistic ML: Advanced</em> Ch.13.</li>
+</ul>
+</div>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測 (8 題)" data-en="Self-Check (8 questions)">自我檢測</span></h3>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">1. 推論（inference）時為什麼要關閉 Dropout？</p><p data-lang="en">1. Why disable Dropout at inference?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 推論不需要梯度</span><span data-lang="en">A. No gradient is needed</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 要使用全部神經元，輸出才不會隨機；訓練時的 1/(1−p) 已補償</span><span data-lang="en">B. Use all neurons for deterministic output; the 1/(1−p) factor already compensated during training</span></div>
@@ -94,13 +990,61 @@ model.<span class="func">fit</span>(x, y, epochs=<span class="num">200</span>, v
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 為了節省計算</span><span data-lang="en">D. To save compute</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="2"><p data-lang="zh">為什麼 RNN/Transformer 多用 LayerNorm 而非 BatchNorm？</p><p data-lang="en">Why do RNN/Transformer prefer LayerNorm over BatchNorm?</p>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">2. 為什麼 RNN/Transformer 多用 LayerNorm 而非 BatchNorm？</p><p data-lang="en">2. Why do RNN/Transformer prefer LayerNorm over BatchNorm?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. LayerNorm 更快</span><span data-lang="en">A. LayerNorm is faster</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. BatchNorm 不能與 ReLU 並用</span><span data-lang="en">B. BatchNorm can't pair with ReLU</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 序列長度與 batch 大小不一，沿 batch 統計不穩</span><span data-lang="en">C. Variable sequence length and small batches make batch stats unstable</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. BatchNorm 沒有可學習參數</span><span data-lang="en">D. BatchNorm has no learnable parameters</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">3. 從貝氏觀點，L₂ 正則化對應於哪一個權重先驗？</p><p data-lang="en">3. From a Bayesian view, L₂ regularization corresponds to which prior on weights?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 均勻分佈</span><span data-lang="en">A. Uniform</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. Laplace 雙指數分佈</span><span data-lang="en">B. Laplace (double exponential)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 高斯 N(0, σ²)</span><span data-lang="en">C. Gaussian N(0, σ²)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Beta(0.5, 0.5)</span><span data-lang="en">D. Beta(0.5, 0.5)</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">4. 在 Adam 優化器中加 L₂ 正則化會發生什麼？</p><p data-lang="en">4. What happens when you add L₂ regularization inside Adam (not AdamW)?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 完全等同於 weight decay，沒差別</span><span data-lang="en">A. Identical to weight decay</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. L₂ 梯度被 √v̂ 除掉，導致大梯度方向上 weight decay 變小</span><span data-lang="en">B. The L₂ gradient gets divided by √v̂, making decay weaker in high-gradient directions</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 訓練會發散</span><span data-lang="en">C. Training will diverge</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 與 BatchNorm 衝突</span><span data-lang="en">D. Conflicts with BatchNorm</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">5. 下列哪一種 augmentation 不適合應用於蛋白質序列？</p><p data-lang="en">5. Which augmentation is INAPPROPRIATE for protein sequences?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 序列反向 (reverse, N→C 變 C→N)</span><span data-lang="en">A. Sequence reverse (N→C ↔ C→N)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 隨機 crop 256-512 殘基</span><span data-lang="en">B. Random crop 256-512 residues</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Masked language modelling (15% token mask)</span><span data-lang="en">C. Masked language modelling (15% mask)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. MSA subsampling</span><span data-lang="en">D. MSA subsampling</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">6. Santurkar et al. (2018, NeurIPS) 對 BatchNorm 的主要貢獻是什麼？</p><p data-lang="en">6. What is Santurkar et al. (2018, NeurIPS)'s main claim about BatchNorm?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 證明 BatchNorm 完全解決 covariate shift</span><span data-lang="en">A. BatchNorm fully solves covariate shift</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 證明 BatchNorm 沒有任何幫助</span><span data-lang="en">B. BatchNorm offers no benefit</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 反駁原解釋——BN 真正的效用是讓 loss landscape 變平滑</span><span data-lang="en">C. Refute the original explanation — BN's real win is smoothing the loss landscape</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 提出 GroupNorm</span><span data-lang="en">D. Introduce GroupNorm</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">7. 觀察到 train loss 0.05、val loss 0.6，最可能的狀況與優先處理是？</p><p data-lang="en">7. Train loss 0.05, val loss 0.6 — most likely situation and first fix?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 欠擬合，加深模型</span><span data-lang="en">A. Underfit — deepen model</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 訓練不夠，多訓練幾倍 epoch</span><span data-lang="en">B. Not enough training — train more</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. learning rate 太小，提高 lr</span><span data-lang="en">C. lr too small — raise lr</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 過擬合 (gap = 0.55 ≫ 0.3)，先加 data augmentation 與 weight decay</span><span data-lang="en">D. Overfit (gap = 0.55 ≫ 0.3) — add augmentation &amp; weight decay first</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">8. SAM (Sharpness-Aware Minimization) 的核心想法是？</p><p data-lang="en">8. What is the core idea of SAM (Sharpness-Aware Minimization)?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 減少 Dropout 機率以平滑訓練</span><span data-lang="en">A. Lower dropout p to smooth training</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 最小化「鄰域最壞 loss」max_‖ε‖&lt;ρ L(W+ε)，鼓勵 flat minima</span><span data-lang="en">B. Minimize worst-case neighborhood loss max_‖ε‖&lt;ρ L(W+ε), favouring flat minima</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 引入額外 L₃ 懲罰項</span><span data-lang="en">C. Add an L₃ penalty</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 把 BN 替換成 LayerNorm</span><span data-lang="en">D. Replace BN with LayerNorm</span></div>
+</div><div class="quiz-feedback" id="fb8"></div></div>
 </section>
 
 <nav class="page-nav"><a href="optimization.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.4 優化器" data-en="Ch.4 Optimization">Ch.4 優化器</span></a><a href="cnn.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.6 CNN" data-en="Ch.6 CNN">Ch.6 CNN</span></a></nav>
@@ -111,13 +1055,171 @@ model.<span class="func">fit</span>(x, y, epochs=<span class="num">200</span>, v
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// Regularization chart
+/* ===== Interactive 1: λ slider + capacity/data modes ===== */
+let curMode='balanced';
+function setMode(b,mode){document.querySelectorAll('.toggle-row .toggle-btn[data-mode]').forEach(x=>x.classList.remove('active'));b.classList.add('active');curMode=mode;upReg();}
 const epochs=Array.from({length:50},(_,i)=>i+1);
-function genCurves(logLam){const lam=Math.pow(10,logLam);const tr=epochs.map(e=>0.7*Math.exp(-e/15)+0.05+lam*1.5);const va=epochs.map(e=>{const base=0.7*Math.exp(-e/12)+0.1;const overfit=Math.max(0,(e-20)*0.012*Math.exp(-lam*200));return base+overfit+lam*1.5;});return[tr,va];}
+function genCurves(logLam,mode){const lam=Math.pow(10,logLam);let dataScale=1, capScale=1;
+  if(mode==='small'){dataScale=4;capScale=2;}
+  else if(mode==='big'){dataScale=0.3;capScale=0.5;}
+  const tr=epochs.map(e=>0.7*Math.exp(-e/15)+0.05+lam*1.5*capScale);
+  const va=epochs.map(e=>{const base=0.7*Math.exp(-e/12)+0.1;const overfit=Math.max(0,(e-20)*0.012*dataScale*Math.exp(-lam*200/capScale));return base+overfit+lam*1.5*capScale;});
+  return[tr,va];}
 const regChart=new Chart(document.getElementById('regChart'),{type:'line',data:{labels:epochs,datasets:[{label:'Train loss',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.2,fill:false,pointRadius:0},{label:'Val loss',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.2,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'Epoch'}},y:{min:0,max:1.5,title:{display:true,text:'loss'}}}}});
-function upReg(){const lg=+document.getElementById('sliderL').value;document.getElementById('valL').textContent=lg.toFixed(1);const [tr,va]=genCurves(lg);regChart.data.datasets[0].data=tr;regChart.data.datasets[1].data=va;regChart.update('none');const gap=va[va.length-1]-tr[tr.length-1];const lang=I18n.get();let status;if(lg<-4.5)status=lang==='zh'?'⚠️ λ 太小 → 過擬合（train 低、val 高）':'⚠️ λ too small → overfitting';else if(lg>-1)status=lang==='zh'?'⚠️ λ 太大 → 欠擬合（train 與 val 都高）':'⚠️ λ too large → underfitting';else status=lang==='zh'?'✓ 平衡良好':'✓ Well balanced';document.getElementById('regDesc').innerHTML='λ=10^'+lg.toFixed(1)+' · train-val gap='+gap.toFixed(3)+' · '+status;}
+function upReg(){const lg=+document.getElementById('sliderL').value;document.getElementById('valL').textContent=lg.toFixed(1);const[tr,va]=genCurves(lg,curMode);regChart.data.datasets[0].data=tr;regChart.data.datasets[1].data=va;regChart.update('none');const gap=va[va.length-1]-tr[tr.length-1];const lang=I18n.get();let status;
+  const overT=lg<-4.5, underT=lg>-1;
+  if(overT)status=lang==='zh'?'⚠️ λ 太小 → 過擬合 (train 低 val 高)':'⚠️ λ too small → overfitting (train low, val high)';
+  else if(underT)status=lang==='zh'?'⚠️ λ 太大 → 欠擬合 (train val 都高)':'⚠️ λ too large → underfitting (both high)';
+  else status=lang==='zh'?'✓ 平衡良好 — bias-variance 折衷 OK':'✓ Well balanced — bias-variance trade-off OK';
+  const modeStr={'balanced':'100k 樣本 / 10M 參數','small':'1k 樣本 / 10M 參數 (高 variance)','big':'1M 樣本 / 100k 參數 (低 variance)'};
+  const modeStrEn={'balanced':'100k / 10M','small':'1k / 10M (high variance)','big':'1M / 100k (low variance)'};
+  document.getElementById('regDesc').innerHTML='λ=10^'+lg.toFixed(1)+' · '+(lang==='zh'?modeStr[curMode]:modeStrEn[curMode])+' · train-val gap='+gap.toFixed(3)+' · '+status;}
 document.getElementById('sliderL').addEventListener('input',upReg);document.addEventListener('langchange',upReg);upReg();
 
-window._QF={zh:{q1_y:'正確！訓練時已乘 1/(1−p) 保持期望值，推論直接前向即可。',q1_n:'答案是 B。inverted dropout 已經在訓練時補償。',q2_y:'正確！LayerNorm 在每個樣本內歸一化，與 batch 大小無關。',q2_n:'答案是 C。RNN/Transformer 的序列特性使 batch 統計不穩。'},en:{q1_y:'Correct — inverted dropout already scales by 1/(1−p) during training.',q1_n:'Answer: B. Inverted dropout compensates at training time.',q2_y:'Correct — LayerNorm normalizes within each sample, independent of batch.',q2_n:'Answer: C. Sequential nature of RNN/Transformer destabilizes batch stats.'}};
+/* ===== Interactive 2: Dropout dynamics ===== */
+const dpSvg=document.getElementById('dpSvg');
+const N_NEURONS=12;
+let dpMask=new Array(N_NEURONS).fill(true);
+let dpMode='train';
+let dpInterval=null;
+function dpDraw(){
+  const layerX=[60,260,460];
+  const cols=[4,N_NEURONS,4];
+  let html='';
+  for(let i=0;i<cols[1];i++){
+    const x1=layerX[1], y1=20+(180/(cols[1]-1))*i;
+    const active=dpMask[i]||dpMode==='inference';
+    const opacity=active?0.4:0.05;
+    const col=active?'#1a6b5a':'#bbb';
+    for(let j=0;j<cols[2];j++){
+      const x2=layerX[2], y2=40+(140/(cols[2]-1))*j;
+      html+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-width="1" opacity="'+opacity+'"/>';
+    }
+    for(let j=0;j<cols[0];j++){
+      const x0=layerX[0], y0=40+(140/(cols[0]-1))*j;
+      html+='<line x1="'+x0+'" y1="'+y0+'" x2="'+x1+'" y2="'+y1+'" stroke="'+col+'" stroke-width="1" opacity="'+opacity+'"/>';
+    }
+  }
+  for(let j=0;j<cols[0];j++){const x=layerX[0],y=40+(140/(cols[0]-1))*j;html+='<circle cx="'+x+'" cy="'+y+'" r="10" fill="#9ec5d8" stroke="#1a6b5a"/>';}
+  for(let i=0;i<cols[1];i++){
+    const x=layerX[1], y=20+(180/(cols[1]-1))*i;
+    const active=dpMask[i]||dpMode==='inference';
+    const col=active?'#fff':'#fbb';
+    const stroke=active?'#1a6b5a':'#c0392b';
+    html+='<circle cx="'+x+'" cy="'+y+'" r="12" fill="'+col+'" stroke="'+stroke+'" stroke-width="'+(active?1.5:2)+'"/>';
+    if(!active){html+='<text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" font-size="14" fill="#c0392b" font-weight="700">×</text>';}
+  }
+  for(let j=0;j<cols[2];j++){const x=layerX[2],y=40+(140/(cols[2]-1))*j;html+='<circle cx="'+x+'" cy="'+y+'" r="10" fill="#d6c4e8" stroke="#6a4f8f"/>';}
+  html+='<text x="60" y="210" font-size="11" text-anchor="middle">Input</text>';
+  html+='<text x="260" y="210" font-size="11" text-anchor="middle">Hidden (dropout)</text>';
+  html+='<text x="460" y="210" font-size="11" text-anchor="middle">Output</text>';
+  dpSvg.innerHTML=html;
+}
+function dpResample(){
+  const p=+document.getElementById('sliderP').value;
+  if(dpMode==='inference'){dpMask=new Array(N_NEURONS).fill(true);}
+  else{dpMask=Array.from({length:N_NEURONS},()=>Math.random()>=p);}
+  const active=dpMask.filter(x=>x).length;
+  document.getElementById('dpActive').textContent=active;
+  document.getElementById('dpEnsemble').textContent=Math.pow(2,active).toLocaleString();
+  document.getElementById('dpScale').textContent=(dpMode==='inference'?'1.00':(1/(1-p)).toFixed(2));
+  document.getElementById('dpStatus').textContent=dpMode;
+  document.getElementById('valP').textContent=p.toFixed(2);
+  dpDraw();
+}
+document.getElementById('sliderP').addEventListener('input',dpResample);
+document.getElementById('dpResample').addEventListener('click',()=>{dpMode='train';document.getElementById('dpInference').classList.remove('active');document.getElementById('dpResample').classList.add('active');dpResample();});
+document.getElementById('dpInference').addEventListener('click',()=>{dpMode='inference';document.getElementById('dpResample').classList.remove('active');document.getElementById('dpInference').classList.add('active');dpResample();});
+document.getElementById('dpAnimate').addEventListener('click',function(){if(dpInterval){clearInterval(dpInterval);dpInterval=null;this.classList.remove('active');}else{dpMode='train';dpInterval=setInterval(dpResample,500);this.classList.add('active');}});
+dpResample();
+
+/* ===== Interactive 3: BatchNorm statistics ===== */
+const bnLabels=Array.from({length:30},(_,i)=>i+1);
+const bnChart=new Chart(document.getElementById('bnChart'),{type:'line',data:{labels:bnLabels,datasets:[
+  {label:'batch μ̂',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.1,fill:false,pointRadius:1},
+  {label:'batch σ̂',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.1,fill:false,pointRadius:1},
+  {label:'EMA μ',data:[],borderColor:'#1a6b5a',borderDash:[5,3],tension:0.1,fill:false,pointRadius:0},
+  {label:'EMA σ',data:[],borderColor:'#c0392b',borderDash:[5,3],tension:0.1,fill:false,pointRadius:0},
+  {label:'true μ',data:[],borderColor:'#888',borderDash:[2,2],tension:0,fill:false,pointRadius:0},
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'batch step'}},y:{title:{display:true,text:'value'}}}}});
+function randn(){let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function upBN(){const B=+document.getElementById('sliderB').value;const muT=+document.getElementById('sliderMu').value;const sigT=+document.getElementById('sliderSig').value;
+  document.getElementById('valB').textContent=B;document.getElementById('valMu').textContent=muT.toFixed(1);document.getElementById('valSig').textContent=sigT.toFixed(1);
+  let emaMu=0, emaSig=1; const momentum=0.9;
+  const batchMu=[], batchSig=[], emaMuArr=[], emaSigArr=[], trueMu=[];
+  for(let t=0;t<30;t++){
+    const sample=Array.from({length:B},()=>muT+sigT*randn());
+    const m=sample.reduce((a,b)=>a+b,0)/B;
+    const v=B===1?0:sample.reduce((a,b)=>a+(b-m)*(b-m),0)/B;
+    const s=Math.sqrt(v);
+    batchMu.push(m); batchSig.push(s);
+    emaMu=momentum*emaMu+(1-momentum)*m;
+    emaSig=momentum*emaSig+(1-momentum)*s;
+    emaMuArr.push(emaMu); emaSigArr.push(emaSig); trueMu.push(muT);
+  }
+  bnChart.data.datasets[0].data=batchMu;
+  bnChart.data.datasets[1].data=batchSig;
+  bnChart.data.datasets[2].data=emaMuArr;
+  bnChart.data.datasets[3].data=emaSigArr;
+  bnChart.data.datasets[4].data=trueMu;
+  bnChart.update('none');
+  document.getElementById('bnBatchVar').textContent=(batchSig[batchSig.length-1]*batchSig[batchSig.length-1]).toFixed(3);
+  document.getElementById('bnEmaMu').textContent=emaMu.toFixed(3);
+  document.getElementById('bnEmaSig').textContent=emaSig.toFixed(3);
+  const lang=I18n.get();
+  let warn='OK', desc='';
+  if(B==1){warn='FAIL'; desc=lang==='zh'?'⚠️ B=1：批次方差恒為 0，BN 標準化爆炸':'⚠️ B=1: batch var ≡ 0, BN normalization explodes';}
+  else if(B<=4){warn='NOISY'; desc=lang==='zh'?'⚠️ 小 batch：統計嚴重抖動，建議改 GroupNorm/LayerNorm':'⚠️ Small batch: heavy jitter — prefer GroupNorm/LayerNorm';}
+  else if(B<=16){warn='OK*'; desc=lang==='zh'?'⚠ 中 batch：可用但 EMA 收斂慢':'⚠ Medium batch: usable, slow EMA convergence';}
+  else{warn='OK'; desc=lang==='zh'?'✓ 批次足夠，BN 穩定':'✓ Sufficient batch, BN stable';}
+  document.getElementById('bnWarn').textContent=warn;
+  document.getElementById('bnDesc').innerHTML=desc;
+  const card=document.getElementById('bnWarnCard');
+  card.className='kpi-card'+(warn==='FAIL'||warn==='NOISY'?' warn':'');
+}
+['sliderB','sliderMu','sliderSig'].forEach(id=>document.getElementById(id).addEventListener('input',upBN));
+document.addEventListener('langchange',upBN);
+upBN();
+
+/* ===== FAQ accordion toggle ===== */
+document.querySelectorAll('.faq-q').forEach(q=>{q.addEventListener('click',()=>{q.parentElement.classList.toggle('open');});});
+
+/* ===== Quiz feedback ===== */
+window._QF={zh:{
+q1_y:'正確！訓練時已乘 1/(1−p) 保持期望值，推論直接前向即可。',
+q1_n:'答案是 B。inverted dropout 已經在訓練時補償，推論應該關閉。',
+q2_y:'正確！LayerNorm 在每個樣本內歸一化，與 batch 大小無關。',
+q2_n:'答案是 C。RNN/Transformer 的序列特性使 batch 統計不穩。',
+q3_y:'正確！L₂ 懲罰 = 高斯先驗 N(0,σ²) 的負 log（負對數）。',
+q3_n:'答案是 C。L₂ ↔ 高斯先驗；L₁ ↔ Laplace。記憶口訣：「平方對應 Gaussian、絕對值對應 Laplace」。',
+q4_y:'正確！這就是 AdamW 出現的原因（Loshchilov-Hutter 2019）——decoupled weight decay 解決此問題。',
+q4_n:'答案是 B。Adam 的 √v̂ 會調整每個梯度方向的步長，連帶把 L₂ 梯度也調整了，造成 weight decay 在大梯度方向變弱。',
+q5_y:'正確！蛋白質序列 N→C 端方向有生物意義，反向破壞 label。MLM mask 與 random crop 都保留方向。',
+q5_n:'答案是 A。蛋白質從 N 端到 C 端有方向性，reverse 改變生物意義；DNA 才用 reverse-complement（雙股對稱），蛋白質不行。',
+q6_y:'正確！Santurkar 2018 用控制實驗反駁 covariate-shift 解釋，並用 Lipschitz constant 量化 BN 對 loss landscape 的平滑效應。',
+q6_n:'答案是 C。Santurkar 沒有否定 BN 有效，而是反駁了「為何有效」的原解釋——真正的作用是平滑 loss landscape。',
+q7_y:'正確！gap = 0.55 ≫ 0.3 屬於嚴重過擬合，依優先順序先補資料增強與 weight decay。',
+q7_n:'答案是 D。gap 0.55 是嚴重過擬合（>30% 警戒線），不應再加深或多訓，反而要降容量/加正則化/增強資料。',
+q8_y:'正確！SAM 把 W 鄰域內最壞 loss 最小化，等同優化「平坦最小」，犧牲 2× 計算換取泛化提升。',
+q8_n:'答案是 B。SAM 的核心是 min-max（最小化鄰域最壞 loss），鼓勵 flat minima。'},
+en:{
+q1_y:'Correct — inverted dropout already scales by 1/(1−p) during training, so disable at inference.',
+q1_n:'Answer: B. Inverted dropout compensates during training; disable at inference.',
+q2_y:'Correct — LayerNorm normalizes within each sample, independent of batch.',
+q2_n:'Answer: C. Variable seq length + small batches destabilize batch stats.',
+q3_y:'Correct — L₂ penalty = neg-log of Gaussian N(0,σ²) prior.',
+q3_n:'Answer: C. L₂ ↔ Gaussian; L₁ ↔ Laplace. Mnemonic: square → Gaussian, abs → Laplace.',
+q4_y:'Correct — this is exactly why AdamW (Loshchilov-Hutter 2019) decouples weight decay.',
+q4_n:"Answer: B. Adam adapts each gradient direction's step, also rescaling the L₂ gradient — decay weakens in high-gradient directions.",
+q5_y:'Correct — protein N→C polarity has biological meaning; reverse breaks the label. MLM mask & random crop preserve it.',
+q5_n:'Answer: A. Proteins have N→C polarity; reversing changes biology. Reverse-complement applies only to DNA (double-strand symmetry).',
+q6_y:"Correct — Santurkar 2018 refuted the covariate-shift story using control experiments and quantified BN's loss-landscape smoothing via Lipschitz constants.",
+q6_n:"Answer: C. Santurkar didn't deny BN works — they refuted the *reason* it works: the real effect is smoothing the loss landscape.",
+q7_y:'Correct — gap 0.55 ≫ 0.3 is severe overfit; per priority, add augmentation & weight decay first.',
+q7_n:"Answer: D. Gap 0.55 is severe overfit (>30% threshold); don't deepen or train more — reduce capacity / regularize / augment.",
+q8_y:'Correct — SAM minimizes the worst-case loss in a ρ-neighbourhood, equivalent to seeking flat minima, at 2× gradient cost.',
+q8_n:"Answer: B. SAM's core is min-max (minimize worst-case neighborhood loss), favouring flat minima."
+}};
+
 const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
 </script></body></html>

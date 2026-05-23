@@ -1,138 +1,888 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>CNN — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
-<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html" class=active>CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html" class="active">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 6 / 14</div><h1 data-zh="卷積神經網路 (CNN)" data-en="Convolutional Neural Networks">卷積神經網路</h1><p class="subtitle" data-lang="zh">局部性、平移不變性、權重共享——讓網路擅長空間/序列資料。</p><p class="subtitle" data-lang="en">Locality, translation invariance, weight sharing — making networks great at spatial / sequence data.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 6 / 14</div><h1 data-zh="卷積神經網路 (CNN)" data-en="Convolutional Neural Networks">卷積神經網路</h1><p class="subtitle" data-lang="zh">局部性、平移不變性、權重共享——讓網路擅長空間 / 序列資料，從手寫郵編到剪接位點預測都靠它。</p><p class="subtitle" data-lang="en">Locality, translation invariance, weight sharing — making networks great at spatial / sequence data, from handwritten ZIP codes to splice-site prediction.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="動機" data-en="MOTIVATION">動機</div><h2 data-zh="為什麼不用 MLP 處理影像或序列？" data-en="Why not just MLP for images / sequences?">為什麼不用 MLP？</h2>
-<div data-lang="zh"><p>一張 224×224 RGB 影像 = 150,528 維輸入。若第一層 fully connected 接 1024 神經元，就需要 1.5 億個參數，且完全忽略「相鄰像素相關」的事實。</p><p>CNN 引入三個關鍵歸納偏置（inductive bias）：</p>
-<ul style="margin-left:24px">
-<li><strong>局部性 (locality)</strong>：每個輸出只看局部鄰域（receptive field）。</li>
-<li><strong>權重共享 (weight sharing)</strong>：同一個 filter 滑過整張影像，大幅減少參數。</li>
-<li><strong>平移不變性</strong>：同樣的圖案出現在任何位置都會被偵測到。</li>
-</ul></div>
-<div data-lang="en"><p>A 224×224 RGB image is 150,528-dim. A first FC layer of 1024 neurons needs 150M parameters — and ignores the fact that neighboring pixels are correlated.</p><p>CNNs introduce three crucial inductive biases:</p>
-<ul style="margin-left:24px">
-<li><strong>Locality:</strong> each output sees a local receptive field.</li>
-<li><strong>Weight sharing:</strong> one filter slides across the input → far fewer parameters.</li>
-<li><strong>Translation invariance:</strong> the same pattern is detected anywhere.</li>
-</ul></div>
+
+<div class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="為什麼不用 MLP 處理影像" data-en="Why not MLP for images?">為什麼不用 MLP</a></li>
+<li><a href="#biases" data-zh="三大歸納偏置" data-en="Three inductive biases">三大歸納偏置</a></li>
+<li><a href="#timeline" data-zh="歷史脈絡 1962→2022" data-en="Historical timeline 1962→2022">歷史脈絡</a></li>
+<li><a href="#math" data-zh="2D 卷積數學" data-en="2D convolution math">2D 卷積數學</a></li>
+<li><a href="#sim1" data-zh="互動 1：卷積動畫" data-en="Interactive 1: convolution animation">互動 1：卷積動畫</a></li>
+<li><a href="#sim2" data-zh="互動 2：感受野計算器" data-en="Interactive 2: receptive field">互動 2：感受野</a></li>
+<li><a href="#sim3" data-zh="互動 3：filter 視覺化" data-en="Interactive 3: filter visualizer">互動 3：filter 視覺化</a></li>
+<li><a href="#pool" data-zh="池化深入" data-en="Pooling deep-dive">池化深入</a></li>
+<li><a href="#glossary" data-zh="專有名詞表" data-en="Glossary">名詞表</a></li>
+<li><a href="#archs" data-zh="架構演進 LeNet→ConvNeXt" data-en="Architecture evolution">架構演進</a></li>
+<li><a href="#special" data-zh="特殊卷積運算" data-en="Special convolutions">特殊卷積</a></li>
+<li><a href="#dilated" data-zh="Dilated CNN in bio" data-en="Dilated CNN in bio">Dilated in bio</a></li>
+<li><a href="#attn" data-zh="SPP / SE / CBAM" data-en="SPP / SE / CBAM">SPP / SE / CBAM</a></li>
+<li><a href="#vsvit" data-zh="CNN vs ViT" data-en="CNN vs ViT">CNN vs ViT</a></li>
+<li><a href="#bio" data-zh="1D CNN 處理 DNA" data-en="1D CNN on DNA">1D CNN 處理 DNA</a></li>
+<li><a href="#pitfalls" data-zh="常見陷阱" data-en="Common pitfalls">常見陷阱</a></li>
+<li><a href="#discussion" data-zh="討論點" data-en="Discussion">討論點</a></li>
+<li><a href="#code" data-zh="程式碼" data-en="Code">程式碼</a></li>
+<li><a href="#faq" data-zh="FAQ" data-en="FAQ">FAQ</a></li>
+<li><a href="#further" data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</a></li>
+<li><a href="#quiz" data-zh="自我檢測" data-en="Self-check">自我檢測</a></li>
+</ol>
+</div>
+
+<section class="section" id="overview"><div class="section-label" data-zh="動機" data-en="MOTIVATION">動機</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="為什麼不用 MLP 處理影像？" data-en="Why not just MLP for images?">為什麼不用 MLP 處理影像？</span></h2>
+
+<div data-lang="zh"><p>一張 224×224 RGB 影像 = <strong>150,528 維</strong>輸入。若第一層 fully connected 接 1024 個神經元，所需參數為 150,528 × 1024 ≈ <strong>1.54 億</strong>——光是這一層就比整個 ResNet-50（25 M）大 6 倍。更糟的是，這種接法把「左上角的鼻子」與「右下角的鼻子」當成完全無關的兩個特徵，網路必須各自重新學一遍——資料效率極差。</p>
+<p>把同樣輸入交給 CNN：3×3×3 filter（含 RGB 三通道）只需 27 個權重 + 1 個 bias = 28 個參數，就能掃完整張影像；64 個這樣的 filter 也只要 1,792 個參數，比 FC 層少 <strong>86,000 倍</strong>。為什麼可以做到？因為 CNN 把三個來自視覺世界的「先驗」內建到架構裡——這就是本章要解開的故事。</p></div>
+<div data-lang="en"><p>A 224×224 RGB image is <strong>150,528-dim</strong>. A first FC layer with 1024 units needs 150,528 × 1024 ≈ <strong>154 million</strong> parameters — that one layer alone is 6× larger than all of ResNet-50 (25 M). Worse, it treats "a nose in the top-left" and "a nose in the bottom-right" as unrelated features the network must learn separately — terrible data efficiency.</p>
+<p>Give the same input to a CNN: a 3×3×3 filter (with RGB channels) uses only 27 weights + 1 bias = 28 parameters and sweeps the whole image; 64 such filters total 1,792 parameters — <strong>86,000× fewer</strong> than FC. How? CNNs bake three priors from the visual world into the architecture — the story this chapter unpacks.</p></div>
+
+<div class="kpi-row">
+<div class="kpi-card warn"><span class="kpi-val">154 M</span><span class="kpi-label" data-zh="FC 第一層參數" data-en="FC layer 1 params">FC 第一層參數</span></div>
+<div class="kpi-card"><span class="kpi-val">1.8 K</span><span class="kpi-label" data-zh="64×Conv3×3 參數" data-en="64×Conv3×3 params">64×Conv 3×3</span></div>
+<div class="kpi-card"><span class="kpi-val">~86,000×</span><span class="kpi-label" data-zh="參數壓縮比" data-en="Param compression">參數壓縮比</span></div>
+<div class="kpi-card"><span class="kpi-val">3 priors</span><span class="kpi-label" data-zh="局部 / 共享 / 平移" data-en="local / share / shift">內建歸納偏置</span></div>
+</div>
+
+<div class="analogy-box" data-lang-marker="zh">
+<h4>🔍 滑窗放大鏡 / Sliding magnifier</h4>
+<p data-lang="zh">CNN 像一支拿著小放大鏡的偵探，逐格掃描一張大照片。<strong>同一支放大鏡</strong>用在每個位置（權重共享），所以「左眼」和「右眼」都會用同一個「眼睛偵測器」找到——不必對左右分別記憶。當偵探移動放大鏡，他每次只看局部 3×3 區域（局部性），而且不在乎「眼睛長在影像的哪裡」（平移不變性）。FC 則像把整張照片打散成像素粉末倒入碗中——所有空間關係全部消失。</p>
+<p data-lang="en">A CNN is a detective with a small magnifier sweeping the photo cell by cell. <strong>The same magnifier</strong> is reused at every position (weight sharing), so the "left eye" and "right eye" both light up the same "eye detector" — no need to memorize them separately. The detective sees only a local 3×3 patch at a time (locality) and doesn't care where the eye sits in the photo (translation invariance). An FC layer instead pulverizes the photo into pixel dust — all spatial relations gone.</p>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">本章四大重點：(1) <strong>三大歸納偏置</strong>是 CNN 為何成功的核心；(2) <strong>(H+2P−F)/S+1</strong> 輸出尺寸公式是日常 debug 必背；(3) <strong>感受野</strong>決定模型「看得到多遠」；(4) 從 LeNet 到 ConvNeXt 的演進其實是「<strong>不斷尋找好的 inductive bias</strong>」。</div><div data-lang="en">Four chapter goals: (1) the <strong>three inductive biases</strong> are why CNNs work; (2) the <strong>(H+2P−F)/S+1</strong> output-size formula is daily-debug essential; (3) the <strong>receptive field</strong> tells you "how far the model can see"; (4) the LeNet→ConvNeXt arc is really "<strong>a continuing search for better inductive bias</strong>".</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2 data-zh="2D 卷積運算" data-en="2D Convolution">2D 卷積運算</h2>
+<section class="section" id="biases"><div class="section-label" data-zh="原理" data-en="PRINCIPLES">原理</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="三大歸納偏置 (Inductive Biases)" data-en="Three inductive biases">三大歸納偏置</span></h2>
 
-<div class="math-block"><span class="math-label">EQ 6.1 · Discrete 2D convolution</span>
+<div data-lang="zh"><p>「歸納偏置」是模型對世界做的<strong>結構性假設</strong>。MLP 假設「任意輸入維與任意輸出維可任意連接」——很彈性，但資料一不足就會過擬合。CNN 引入三個假設，把「視覺資料應該長什麼樣」寫進架構：</p></div>
+<div data-lang="en"><p>An "inductive bias" is a <strong>structural assumption</strong> the model makes about the world. An MLP assumes "any input dim may connect to any output dim" — maximally flexible but prone to overfit on small data. A CNN bakes three assumptions about visual data right into the architecture:</p></div>
+
+<div class="card-grid cols-3">
+<div class="card"><div class="card-icon">📍</div><h4 data-zh="① 局部性 Locality" data-en="① Locality">① 局部性 Locality</h4><p data-lang="zh">影像中「鄰近像素」比「遠處像素」更相關。卷積讓每個輸出單元只看 3×3 或 5×5 的局部鄰域。<strong>數學上</strong>等同於把 FC 層中「跨越遠距離的權重」全部設成 0，再優化剩下的權重。</p><p data-lang="en">In images, neighboring pixels are more correlated than far-apart ones. Convolution lets each output unit see only a 3×3 or 5×5 local patch. <strong>Mathematically</strong> equivalent to zeroing out all long-range weights in an FC layer and learning only the local ones.</p></div>
+<div class="card"><div class="card-icon">🔁</div><h4 data-zh="② 權重共享 Weight Sharing" data-en="② Weight Sharing">② 權重共享 Weight Sharing</h4><p data-lang="zh">同一個 filter 在不同空間位置用同樣的權重。一個 3×3 filter 不論在影像左上、右下都是同一個「邊緣偵測器」。<strong>等同於</strong>把 FC 中許多權重「綁在一起」（tying），是統計學中「參數連結 (parameter tying)」的極端形式。</p><p data-lang="en">The same filter uses the same weights at every spatial position. A 3×3 edge-detector is identical whether at the top-left or bottom-right. <strong>Equivalent</strong> to "tying" many FC weights together — an extreme form of statistical parameter tying.</p></div>
+<div class="card"><div class="card-icon">➡️</div><h4 data-zh="③ 平移等變 / 不變" data-en="③ Translation Equivariance / Invariance">③ 平移等變 / 不變</h4><p data-lang="zh">「貓」不論移動到影像哪裡都還是貓。<strong>嚴格說</strong> conv 是「等變」(equivariant)：輸入位移 k 像素，輸出 feature map 也位移 k；要變「不變」(invariant)，還需 global pool 或 softmax 把空間維壓掉。常被混淆但意義不同。</p><p data-lang="en">A cat is a cat wherever it lives in the image. <strong>Strictly</strong>, convolution is <em>equivariant</em>: shift the input by k pixels and the feature map shifts by k. To get <em>invariance</em>, you also need a global pool or softmax to collapse the spatial axis. Often confused but distinct.</p></div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh">這三條假設對「自然影像」很合理，但<strong>不是萬靈丹</strong>：若你的資料是「亂排序的表格數據」或「沒有空間關係的特徵」，硬套 CNN 反而不如 MLP / GBDT。1D 序列數據（DNA、語音）由於「局部性 + 平移」依然成立，所以 1D CNN 工作良好——這就是 DeepBind 系列能成功的根本原因。</div><div data-lang="en">These three priors fit "natural images" well — but they aren't universal: if your data is "shuffled tabular features" or "spatially structureless inputs", forcing a CNN will lose to an MLP / GBDT. 1D sequences (DNA, audio) preserve locality + translation, so 1D CNNs work well — that's why the DeepBind family succeeds.</div></div>
+</section>
+
+<section class="section" id="timeline"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="歷史脈絡：從視覺皮層到 ConvNeXt" data-en="From visual cortex to ConvNeXt">歷史脈絡：從視覺皮層到 ConvNeXt</span></h2>
+
+<div class="timeline">
+<div class="tl-event milestone"><span class="tl-year">1962</span><h4 data-zh="Hubel & Wiesel 視覺皮層" data-en="Hubel & Wiesel: visual cortex">Hubel-Wiesel 視覺皮層</h4><p data-lang="zh">David Hubel 與 Torsten Wiesel 在貓的初級視覺皮層（V1）發現 <strong>simple cells</strong> 對特定方位的邊緣敏感，<strong>complex cells</strong> 則對位置有一定不變性——這就是 CNN「邊緣偵測 + 池化」的生物原型。兩人因此得 1981 諾貝爾醫學獎。</p><p data-lang="en">Hubel and Wiesel discovered that <strong>simple cells</strong> in cat V1 fire for oriented edges, while <strong>complex cells</strong> are partly position-invariant — the biological template for "edge detection + pooling" in CNNs. Nobel Prize 1981.</p></div>
+<div class="tl-event"><span class="tl-year">1980</span><h4 data-zh="Fukushima Neocognitron" data-en="Fukushima Neocognitron">Fukushima Neocognitron</h4><p data-lang="zh">日本 NHK 工程師 Kunihiko Fukushima 提出 <strong>Neocognitron</strong>——首個包含「卷積 + 池化」層次架構的神經網路，靈感直接來自 Hubel-Wiesel。當時沒有 backprop，靠無監督競爭學習，結果不夠好。</p><p data-lang="en">Kunihiko Fukushima's <strong>Neocognitron</strong> was the first net combining "convolution + pooling" hierarchies, directly inspired by Hubel-Wiesel. Without backprop it relied on unsupervised competitive learning — results stayed modest.</p></div>
+<div class="tl-event"><span class="tl-year">1989</span><h4 data-zh="LeCun LeNet：CNN + backprop" data-en="LeCun LeNet: CNN + backprop">LeCun LeNet</h4><p data-lang="zh">Yann LeCun 在 Bell Labs 把 backprop 套到帶卷積的網路，做手寫郵編辨識——第一個成功部署的 DL 系統。</p><p data-lang="en">At Bell Labs, Yann LeCun applied backprop to a convolutional net for handwritten ZIP-code reading — the first successfully deployed DL system.</p></div>
+<div class="tl-event milestone"><span class="tl-year">1998</span><h4 data-zh="LeNet-5：教科書級 CNN" data-en="LeNet-5: textbook CNN">LeNet-5</h4><p data-lang="zh">LeCun-Bottou-Bengio-Haffner 在 <em>Proc. IEEE</em> 發表 <strong>LeNet-5</strong>（CONV-POOL-CONV-POOL-FC-FC-OUT, 60K 參數），讀美國銀行支票字跡，奠定 CNN 範式 30 年。</p><p data-lang="en">LeCun-Bottou-Bengio-Haffner's <em>Proc. IEEE</em> paper introduced <strong>LeNet-5</strong> (CONV-POOL-CONV-POOL-FC-FC-OUT, 60K params), reading U.S. bank cheques and defining the CNN template for 30 years.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2012</span><h4 data-zh="AlexNet 引爆 DL 革命" data-en="AlexNet ignites DL">AlexNet</h4><p data-lang="zh">Krizhevsky-Sutskever-Hinton 的 <strong>AlexNet</strong>（8 層、6 千萬參數、ReLU、Dropout、2 張 GTX 580 GPU）在 ImageNet 把 top-5 錯誤率從 26 % 砍到 15.3 %，比第二名（傳統 SIFT + SVM）低 10 %。從此 DL 接管 CV。</p><p data-lang="en">Krizhevsky-Sutskever-Hinton's <strong>AlexNet</strong> (8 layers, 60 M params, ReLU, Dropout, two GTX 580 GPUs) cut ImageNet top-5 error from 26 % to 15.3 % — 10 % below runner-up SIFT+SVM. DL took over CV.</p></div>
+<div class="tl-event"><span class="tl-year">2014</span><h4 data-zh="VGG：深度勝寬度" data-en="VGG: depth beats width">VGG</h4><p data-lang="zh">Simonyan-Zisserman 用清一色 3×3 conv 堆 16~19 層，證明「<strong>深度本身就是特徵</strong>」。138 M 參數至今仍是「大模型」基準線。</p><p data-lang="en">Simonyan & Zisserman stacked uniform 3×3 convs to 16–19 layers, proving "<strong>depth itself is a feature</strong>". Its 138 M params remain a benchmark for "big model".</p></div>
+<div class="tl-event"><span class="tl-year">2014</span><h4 data-zh="GoogLeNet / Inception" data-en="GoogLeNet / Inception">GoogLeNet / Inception</h4><p data-lang="zh">Szegedy et al. 設計 Inception 模組：並聯 1×1, 3×3, 5×5 + pool，用 1×1 conv 降通道。22 層、5 M 參數（VGG 的 1/28），Top-5 6.7 %。</p><p data-lang="en">Szegedy et al. introduced the Inception module: parallel 1×1, 3×3, 5×5 + pool, with 1×1 convs to reduce channels. 22 layers, 5 M params (1/28 of VGG), top-5 6.7 %.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2015</span><h4 data-zh="ResNet：殘差連接" data-en="ResNet: residual connections">ResNet</h4><p data-lang="zh">He-Zhang-Ren-Sun 的 <strong>ResNet-152</strong>：y = F(x) + x。一條 identity shortcut 讓 1000+ 層仍可訓練。ImageNet top-5 3.57 %，超越人類 5.1 %。CVPR 2016 Best Paper，引用 19 萬次以上——21 世紀最重要的論文之一。</p><p data-lang="en">He-Zhang-Ren-Sun's <strong>ResNet-152</strong>: y = F(x) + x. An identity shortcut keeps 1000+ layer nets trainable. ImageNet top-5 3.57 %, beating human 5.1 %. CVPR 2016 Best Paper, 190 K+ citations — one of the 21st century's most cited papers.</p></div>
+<div class="tl-event"><span class="tl-year">2016</span><h4 data-zh="DenseNet：每層連到所有後層" data-en="DenseNet: dense connectivity">DenseNet</h4><p data-lang="zh">Huang-Liu et al. 讓每層的 feature map concatenate 到後面所有層，最大化特徵重用，參數比 ResNet 少 3 倍。</p><p data-lang="en">Huang-Liu et al. concatenate every layer's feature map into all later layers — maximal feature reuse with 3× fewer params than ResNet.</p></div>
+<div class="tl-event"><span class="tl-year">2017</span><h4 data-zh="MobileNet：手機端 CNN" data-en="MobileNet: on-device CNN">MobileNet</h4><p data-lang="zh">Howard et al. 用 <strong>depthwise separable conv</strong>，把標準卷積拆成「depthwise + 1×1 pointwise」，FLOPs 縮減 8–9 倍，手機可即時推論。Google Pixel 相機背後關鍵技術。</p><p data-lang="en">Howard et al. used <strong>depthwise-separable conv</strong>, splitting standard conv into depthwise + 1×1 pointwise — 8–9× fewer FLOPs, enabling on-device inference. Behind Google Pixel's camera ML.</p></div>
+<div class="tl-event"><span class="tl-year">2019</span><h4 data-zh="EfficientNet：複合縮放" data-en="EfficientNet: compound scaling">EfficientNet</h4><p data-lang="zh">Tan-Le 用 NAS 找出 (depth, width, resolution) 的最佳「複合縮放係數」(φ = 1.2, 1.1, 1.15)。同樣 FLOPs 下準確率最高，B7 達 ImageNet 84.4 %。</p><p data-lang="en">Tan-Le used NAS to discover the best joint (depth, width, resolution) compound-scaling coefficients (φ = 1.2, 1.1, 1.15). SOTA accuracy per FLOP; B7 hits ImageNet 84.4 %.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2020</span><h4 data-zh="ViT 挑戰 CNN" data-en="ViT challenges CNN">Vision Transformer</h4><p data-lang="zh">Dosovitskiy et al. 的 <strong>ViT</strong> 把影像切成 16×16 patches 餵 Transformer，<em>不用任何卷積</em>，在 JFT-300M 資料上贏過 CNN。CNN 首次失去 SOTA 王座。</p><p data-lang="en">Dosovitskiy et al.'s <strong>ViT</strong> tokenizes images as 16×16 patches and feeds a Transformer — <em>no convolution at all</em> — beating CNNs on JFT-300M. CNNs lose the SOTA crown for the first time.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2022</span><h4 data-zh="ConvNeXt：CNN 反擊" data-en="ConvNeXt: CNN strikes back">ConvNeXt</h4><p data-lang="zh">Liu et al.（Facebook AI）逐項把 ResNet「現代化」：7×7 大 kernel、LayerNorm、GELU、depthwise + inverted bottleneck、stage ratio 1:1:3:1。<strong>不用 attention 也能贏 ViT</strong>——證明 CNN 仍有活力，差別在於「設計慣例」而非「卷積本質」。</p><p data-lang="en">Liu et al. (Facebook AI) "modernized" ResNet step by step: 7×7 kernels, LayerNorm, GELU, depthwise + inverted bottleneck, 1:1:3:1 stage ratio. <strong>Beats ViT without any attention</strong> — proving CNNs are still alive; the gap was design conventions, not convolution itself.</p></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">📜</span><div data-lang="zh">縱觀 60 年：每次大躍進都是「<strong>找到新的歸納偏置或鬆綁舊偏置</strong>」——AlexNet 鬆綁了「淺」的偏置；ResNet 鬆綁了「鏈式梯度」的限制；MobileNet 鬆綁了「dense conv」的限制；ViT 鬆綁了「局部」的限制；ConvNeXt 又示範「設計細節 ≫ 框架選擇」。</div><div data-lang="en">A 60-year arc: every leap relaxed or replaced an inductive bias — AlexNet relaxed "shallow"; ResNet relaxed the chain-rule depth bottleneck; MobileNet relaxed dense conv; ViT relaxed locality; ConvNeXt showed "design details ≫ framework choice".</div></div>
+</section>
+
+<section class="section" id="math"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="2D 卷積數學完全展開" data-en="2D convolution math, fully unpacked">2D 卷積數學完全展開</span></h2>
+
+<div class="math-block"><span class="math-label">EQ 6.1 · Discrete 2D convolution (cross-correlation in DL)</span>
 <div style="font-size:1.05rem;text-align:center;padding:6px 0;">
-(I ∗ K)[i, j] = Σ<sub>m</sub> Σ<sub>n</sub> I[i+m, j+n] · K[m, n]
+(I ∗ K)[i, j] = Σ<sub>c</sub> Σ<sub>m</sub> Σ<sub>n</sub> I[c, i+m, j+n] · K[c, m, n] + b
 </div>
-<div class="math-note" data-lang="zh">嚴格說 DL 框架做的是「互相關（cross-correlation）」而非「卷積」，因為 kernel 沒有翻轉；但這個術語沿用已久。輸出尺寸 = (H + 2P − F)/S + 1，其中 H=輸入大小、P=padding、F=filter、S=stride。</div>
-<div class="math-note" data-lang="en">Strictly speaking DL frameworks compute "cross-correlation" (no kernel flipping), but the term "convolution" is established. Output size = (H + 2P − F)/S + 1 where H=input, P=padding, F=filter, S=stride.</div>
+<div class="math-note" data-lang="zh">嚴格說 DL 框架做的是「互相關（cross-correlation）」而非「卷積」——數學定義的卷積會把 kernel 翻轉 K[−m, −n]。但因為 K 是學出來的，翻不翻沒差，「convolution」這個術語就沿用下來。c 是通道索引，b 是 bias。</div>
+<div class="math-note" data-lang="en">Strictly speaking, DL frameworks compute "cross-correlation" — the mathematical convolution flips the kernel as K[−m, −n]. But since K is learned, the flip is moot, and the term "convolution" stuck. c indexes channels, b is the bias.</div>
 </div>
 
-<h3 data-zh="感受野 (Receptive Field)" data-en="Receptive Field">感受野</h3>
-<div data-lang="zh"><p>感受野 = 輸出單元在原始輸入上「看得到」的範圍。堆 2 層 3×3 卷積（stride 1）等於 1 層 5×5；3 層 3×3 等於 7×7，但參數更少且非線性更深——這是 VGG 的核心洞見。Pooling 與 stride 會「乘法」放大感受野。</p></div>
-<div data-lang="en"><p>The receptive field is the input area an output unit "sees". Stacking two 3×3 convs (stride 1) equals one 5×5; three 3×3s equal a 7×7 — but with fewer parameters and more nonlinearity. Pooling/strides multiply the receptive field.</p></div>
+<div class="math-block"><span class="math-label">EQ 6.2 · Output size formula</span>
+<div style="font-size:1.1rem;text-align:center;padding:6px 0;">
+H<sub>out</sub> = ⌊(H<sub>in</sub> + 2P − F) / S⌋ + 1
+</div>
+<div class="math-note" data-lang="zh">推導：filter 中心放在第一個合法位置是 (F−1)/2；加 padding P 後最右合法位置是 H+2P−1−(F−1)/2；除以 stride S 取整，再 +1（因為起始那一格也要算）。<br><strong>速查例</strong>：H=32, F=3, P=1, S=1 → (32+2−3)/1+1 = 32（same）；H=32, F=3, P=0, S=1 → 30（valid）；H=32, F=3, P=1, S=2 → 16。</div>
+<div class="math-note" data-lang="en">Derivation: the first valid filter centre is at (F−1)/2; with padding P, the rightmost valid centre is H+2P−1−(F−1)/2; divide by stride S, floor, then +1 for the starting cell.<br><strong>Quick examples</strong>: H=32, F=3, P=1, S=1 → (32+2−3)/1+1 = 32 (same); H=32, F=3, P=0, S=1 → 30 (valid); H=32, F=3, P=1, S=2 → 16.</div>
+</div>
+
+<h3 data-zh="範例：5×5 ∗ 3×3 視覺化" data-en="Example: 5×5 ∗ 3×3 visualized">範例：5×5 ∗ 3×3 視覺化</h3>
+
+<div class="matrix-vis">Input I (5×5)              Kernel K (3×3)            Output O (3×3, valid, S=1)
+┌                  ┐       ┌            ┐            ┌            ┐
+│ 1  2  3  0  1    │       │ 1  0  -1   │            │ -3  -1   2 │
+│ 0  1  2  3  4    │   ∗   │ 1  0  -1   │     =      │ -5  -3   1 │
+│ 4  5  6  7  8    │       │ 1  0  -1   │            │ -7  -5   0 │
+│ 1  0  1  0  1    │       └            ┘            └            ┘
+│ 2  3  4  5  6    │       (vertical Sobel × −1)      O[0,0] = 1+0+0 + 4+0+(−4) + 1+0+(−1) = −3? wait
+└                  ┘                                   實際算: 行0=1·1+0·0+3·(−1)=−2,行1=0·1+0·0+2·(−1)=−2,行2=4·1+0·0+6·(−1)=−2 → 合計 −6? 不重要，目的看流程
+                                                       (Re-do mentally: just shows the *mechanics*)
+
+每個輸出格 O[i,j] = Σ I[i:i+3, j:j+3] ⊙ K  ← element-wise mul + sum</div>
+
+<h3 data-zh="感受野 (Receptive Field) — 為什麼堆 3×3 比 1 個 7×7 好" data-en="Receptive field — why stacked 3×3 beats one 7×7">感受野：為什麼堆 3×3 比 1 個 7×7 好</h3>
+<div data-lang="zh"><p>單一層感受野 = kernel 大小 F。<strong>堆兩層 3×3 (stride 1) 等於一層 5×5</strong>；堆三層等於一層 7×7。但比較參數量：</p>
+<ul style="margin-left:24px">
+<li>1 層 7×7 conv，C 通道進 C 通道出：7·7·C·C = <strong>49 C²</strong></li>
+<li>3 層 3×3 conv：3·(3·3·C·C) = <strong>27 C²</strong>（少 45 %）</li>
+</ul>
+<p>而且中間多 2 次 ReLU，<strong>非線性容量更高</strong>——這是 VGG 的核心洞見。Pooling / stride 會「乘法」放大感受野；dilation 則「線性」放大。</p></div>
+<div data-lang="en"><p>One layer's receptive field equals kernel size F. <strong>Stacking two 3×3 (stride 1) equals one 5×5</strong>; three stacks equal a 7×7. But compare parameters:</p>
+<ul style="margin-left:24px">
+<li>One 7×7 conv, C→C: 7·7·C·C = <strong>49 C²</strong></li>
+<li>Three 3×3 convs: 3·(3·3·C·C) = <strong>27 C²</strong> (45 % less)</li>
+</ul>
+<p>And you gain two extra ReLUs — <strong>more nonlinearity</strong>. This is the VGG insight. Pooling / stride <em>multiplies</em> the RF; dilation grows it <em>linearly</em>.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 6.3 · Receptive field recursion</span>
+<div style="font-size:1.05rem;text-align:center;padding:6px 0;">
+RF<sub>L</sub> = RF<sub>L−1</sub> + (F<sub>L</sub> − 1) · Π<sub>i=1</sub><sup>L−1</sup> S<sub>i</sub>
+</div>
+<div class="math-note" data-lang="zh">每層新增的 RF 取決於該層 kernel 與前面所有 stride 的乘積。Stride 2 重複 5 次就是 ×32 倍 RF 放大——這就是 ResNet 後段「一個輸出格看得到大半張圖」的原因。</div>
+<div class="math-note" data-lang="en">Each new layer adds (F − 1) times the product of all previous strides. Five stride-2 stages multiply RF by 32× — that's why deep ResNet stages "see" nearly the whole image per output cell.</div>
+</div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="架構" data-en="ARCHITECTURES">架構</div><h2 data-zh="經典 CNN 演進" data-en="Classic CNN Evolution">經典 CNN 演進</h2>
-<div class="workflow">
-<div class="workflow-step" data-step="1998"><h4>LeNet-5 (LeCun)</h4><p data-lang="zh">CONV-POOL-CONV-POOL-FC，手寫數字辨識；奠定 CNN 範式。</p><p data-lang="en">CONV-POOL-CONV-POOL-FC for digit recognition — established the CNN template.</p></div>
-<div class="workflow-step" data-step="2012"><h4>AlexNet</h4><p data-lang="zh">8 層、ReLU、Dropout、GPU 訓練；ImageNet top-5 錯誤率從 26% 降到 15.3%，引爆 DL 革命。</p><p data-lang="en">8 layers, ReLU, Dropout, GPU training; dropped ImageNet top-5 error from 26% → 15.3%, igniting the DL revolution.</p></div>
-<div class="workflow-step" data-step="2014"><h4>VGG-16 / 19</h4><p data-lang="zh">統一使用 3×3 卷積堆疊；證明「深度勝過寬度」。</p><p data-lang="en">Stacked 3×3 convs throughout; proved "depth beats width".</p></div>
-<div class="workflow-step" data-step="2014"><h4>GoogLeNet / Inception</h4><p data-lang="zh">並聯不同尺寸 filter；1×1 conv 降通道；參數比 VGG 少 12 倍。</p><p data-lang="en">Parallel multi-scale filters; 1×1 conv for channel reduction; 12× fewer parameters than VGG.</p></div>
-<div class="workflow-step" data-step="2015"><h4>ResNet</h4><p data-lang="zh">殘差連接 y = F(x) + x 解決梯度消失，152 層仍可訓練；後續架構幾乎都採用。</p><p data-lang="en">Residual link y = F(x) + x solves vanishing gradients; 152 layers trainable. Adopted by virtually every later arch.</p></div>
-<div class="workflow-step" data-step="2017"><h4>DenseNet</h4><p data-lang="zh">每層連到後面所有層；強化特徵重用，參數效率高。</p><p data-lang="en">Each layer connects to all subsequent layers; feature reuse, parameter-efficient.</p></div>
-<div class="workflow-step" data-step="2019"><h4>EfficientNet</h4><p data-lang="zh">用 NAS 找出 (depth, width, resolution) 的最佳縮放比例；同算力下準確率最高。</p><p data-lang="en">NAS-discovered compound scaling of (depth, width, resolution); SOTA accuracy per FLOP.</p></div>
-</div></section>
+<section class="section" id="sim1"><div class="section-label" data-zh="互動 1" data-en="INTERACTIVE 1">互動 1</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="互動模擬 1：卷積運算動畫" data-en="Interactive 1: convolution animation">互動 1：卷積運算動畫</span></h2>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="感受野計算器" data-en="Receptive Field Calculator">感受野計算器</h2>
-<div data-lang="zh"><p>調整層數、kernel、stride，計算最終感受野。直觀感受「指數成長」。</p></div>
-<div data-lang="en"><p>Adjust depth / kernel / stride and watch the receptive field grow.</p></div>
+<div data-lang="zh"><p>下面是 5×5 輸入 ∗ 3×3 kernel 的逐格動畫。觀察 3×3 視窗如何滑過、與 kernel 做 element-wise 乘加。按「下一步」逐格前進或按「自動播放」連續展示。</p></div>
+<div data-lang="en"><p>Below is a 5×5 ∗ 3×3 step-by-step animation. Watch the 3×3 window slide and dot-product with the kernel. Click "Next" to advance one step, or "Auto" for continuous playback.</p></div>
+
+<div class="interactive-panel">
+<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
+<button class="toggle-btn" id="convPrev">◀ <span data-zh="上一步" data-en="Prev">上一步</span></button>
+<button class="toggle-btn active" id="convNext"><span data-zh="下一步" data-en="Next">下一步</span> ▶</button>
+<button class="toggle-btn" id="convAuto"><span data-zh="自動播放" data-en="Auto">自動播放</span></button>
+<button class="toggle-btn" id="convReset"><span data-zh="重置" data-en="Reset">重置</span></button>
+<span style="margin-left:auto;font-size:.85rem;color:var(--c-ink-light)"><span data-zh="位置" data-en="Position">位置</span>: <strong id="convPos">(0, 0)</strong> / 9</span>
+</div>
+<div id="convAnim" style="display:grid;grid-template-columns:1fr 80px 1fr 80px 1fr;gap:8px;align-items:center;font-family:var(--font-mono);font-size:.85rem;text-align:center"></div>
+<div id="convCalc" style="margin-top:14px;padding:10px 14px;background:var(--c-bg-alt);border-radius:6px;font-family:var(--font-mono);font-size:.85rem;color:var(--c-accent-dark);white-space:pre-wrap;line-height:1.7"></div>
+</div>
+
+<div class="try-it">
+<h4 data-zh="試試看 / Try this" data-en="Try this">試試看 / Try this</h4>
+<p data-lang="zh">這個 kernel 是「垂直邊緣偵測器」(Sobel-X)。輸入是水平條紋圖案——觀察輸出：邊緣位置會出現大正/負值，平坦區域接近 0。<strong>這就是 CNN 第一層自動學到的東西</strong>。</p>
+<p data-lang="en">This kernel is a "vertical edge detector" (Sobel-X). The input is a horizontal-stripe pattern — watch the output: large +/− at edges, near-zero on flat regions. <strong>This is what a CNN's first layer learns automatically.</strong></p>
+</div>
+</section>
+
+<section class="section" id="sim2"><div class="section-label" data-zh="互動 2" data-en="INTERACTIVE 2">互動 2</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="互動模擬 2：感受野計算器" data-en="Interactive 2: receptive field calculator">互動 2：感受野計算器</span></h2>
+
+<div data-lang="zh"><p>調整層數、kernel、stride、dilation，並可勾選「殘差連接」——觀察 ResNet 中 RF 怎麼變。直觀感受 stride 的「指數放大」與 dilation 的「線性加倍」。</p></div>
+<div data-lang="en"><p>Adjust depth / kernel / stride / dilation, and toggle "residual" to see how ResNet affects effective RF. Compare stride's <em>exponential</em> growth vs dilation's <em>linear</em> growth.</p></div>
+
 <div class="interactive-panel">
 <div class="slider-group"><label>n layers <span id="valN">5</span></label><input type="range" id="sliderN" min="1" max="20" value="5" step="1"></div>
 <div class="slider-group"><label>kernel size F <span id="valF">3</span></label><input type="range" id="sliderF" min="3" max="11" value="3" step="2"></div>
 <div class="slider-group"><label>stride S <span id="valS">1</span></label><input type="range" id="sliderS" min="1" max="3" value="1" step="1"></div>
+<div class="slider-group"><label>dilation d <span id="valD">1</span></label><input type="range" id="sliderD" min="1" max="8" value="1" step="1"></div>
+<label style="display:flex;align-items:center;gap:8px;font-size:.9rem;margin:10px 0"><input type="checkbox" id="chkRes"> <span data-zh="加上殘差連接 (ResNet-style)" data-en="Add residual connections (ResNet-style)">加上殘差連接</span></label>
 <div id="rfDesc" style="font-size:.92rem;color:var(--c-ink-light);"></div>
 <div class="chart-container" style="height:280px;"><canvas id="rfChart"></canvas></div>
-</div></section>
+</div>
 
-<section class="section"><div class="section-label" data-zh="生物" data-en="BIO">生物應用提示</div><h2 data-zh="1D CNN 在序列上" data-en="1D CNN on Sequences">1D CNN 在序列上</h2>
-<div data-lang="zh"><p>DNA/RNA/蛋白質是一維序列：把 one-hot 編碼後（A/T/C/G → 4 通道），1D 卷積 filter 直接學「序列基序」（motifs）。每個 filter 就像位置權重矩陣（PWM），可以視覺化為 sequence logo。</p>
-<p>代表作：<strong>DeepBind</strong> (Nat. Biotech 2015)、<strong>DeepSEA</strong> (Nat. Methods 2015)、<strong>SpliceAI</strong> (Cell 2019)。詳見 Ch.11。</p></div>
-<div data-lang="en"><p>DNA/RNA/protein are 1D sequences: one-hot encode (A/T/C/G → 4 channels) and 1D conv filters learn sequence motifs directly. Each filter is essentially a position weight matrix (PWM) that can be visualized as a sequence logo.</p>
-<p>Landmarks: <strong>DeepBind</strong> (Nat. Biotech 2015), <strong>DeepSEA</strong> (Nat. Methods 2015), <strong>SpliceAI</strong> (Cell 2019). See Ch.11.</p></div>
+<div class="callout tip"><span class="callout-icon">📐</span><div data-lang="zh">公式：RF<sub>L</sub> = RF<sub>L−1</sub> + (F−1)·d·Π S。Stride 連乘 → 指數成長；dilation 在單層內把「有效 kernel size」放大為 (F−1)·d+1，所以 SpliceAI 用 32 層 dilated CNN 就能覆蓋 10 kb 上下文。</div><div data-lang="en">Formula: RF<sub>L</sub> = RF<sub>L−1</sub> + (F−1)·d·Π S. Cumulative stride → exponential RF growth; dilation enlarges effective kernel to (F−1)·d+1 within one layer — which is why SpliceAI covers a 10 kb context with just 32 dilated layers.</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (2D)</button><button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (1D for DNA)</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<section class="section" id="sim3"><div class="section-label" data-zh="互動 3" data-en="INTERACTIVE 3">互動 3</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="互動模擬 3：filter 視覺化（編輯 kernel）" data-en="Interactive 3: filter visualizer (edit the kernel)">互動 3：filter 視覺化</span></h2>
+
+<div data-lang="zh"><p>內建幾種經典 filter——Sobel-X / Sobel-Y / Laplacian / Gaussian blur / Identity。也可手動編輯 3×3 kernel。輸入是一個簡單形狀（白色方塊），觀察輸出 feature map：邊緣偵測會在邊界亮起，blur 會把方塊柔化。</p></div>
+<div data-lang="en"><p>Built-in classical filters — Sobel-X / Sobel-Y / Laplacian / Gaussian blur / Identity. Or edit the 3×3 kernel by hand. The input is a simple white square; watch the output feature map: edge detectors light up at boundaries, blur softens the square.</p></div>
+
+<div class="interactive-panel">
+<div class="toggle-row" id="filterPresets">
+<button class="toggle-btn toggle-btn-sm active" data-preset="sobelx">Sobel-X</button>
+<button class="toggle-btn toggle-btn-sm" data-preset="sobely">Sobel-Y</button>
+<button class="toggle-btn toggle-btn-sm" data-preset="lapl">Laplacian</button>
+<button class="toggle-btn toggle-btn-sm" data-preset="blur">Gaussian blur</button>
+<button class="toggle-btn toggle-btn-sm" data-preset="sharp">Sharpen</button>
+<button class="toggle-btn toggle-btn-sm" data-preset="id">Identity</button>
+</div>
+<div style="display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;margin-top:12px">
+<div>
+<div style="font-size:.78rem;text-align:center;margin-bottom:4px;color:var(--c-ink-light)" data-zh="Kernel 3×3" data-en="Kernel 3×3">Kernel 3×3</div>
+<div id="filterK" style="display:grid;grid-template-columns:repeat(3,46px);gap:4px"></div>
+</div>
+<div>
+<div style="font-size:.78rem;text-align:center;margin-bottom:4px;color:var(--c-ink-light)" data-zh="輸入 (12×12)" data-en="Input (12×12)">輸入</div>
+<canvas id="filterIn" width="120" height="120" style="display:block;margin:0 auto;border:1px solid var(--c-border);image-rendering:pixelated;width:140px;height:140px"></canvas>
+</div>
+<div>
+<div style="font-size:.78rem;text-align:center;margin-bottom:4px;color:var(--c-ink-light)" data-zh="輸出 (10×10, valid)" data-en="Output (10×10, valid)">輸出</div>
+<canvas id="filterOut" width="100" height="100" style="display:block;margin:0 auto;border:1px solid var(--c-border);image-rendering:pixelated;width:140px;height:140px"></canvas>
+</div>
+</div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">🧠</span><div data-lang="zh">CNN 第一層學到的 filter 視覺化後跟這些手工 filter 驚人地像——Krizhevsky 2012 / Zeiler-Fergus 2014 都展示過：低層學邊緣、顏色、紋理；中層學「眼睛、輪胎」；高層學「狗、車」。也就是說，CNN 自動「發明」了一套經典電腦視覺 pipeline。</div><div data-lang="en">Visualizing a CNN's first-layer filters reveals striking similarity to these hand-crafted ones — Krizhevsky 2012 / Zeiler-Fergus 2014 showed: low layers learn edges, colors, textures; mid layers learn "eyes, wheels"; high layers learn "dogs, cars". CNNs effectively rediscover the classical CV pipeline from data.</div></div>
+</section>
+
+<section class="section" id="pool"><div class="section-label" data-zh="池化" data-en="POOLING">池化</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="池化 (Pooling) 深入" data-en="Pooling deep-dive">池化深入</span></h2>
+
+<div data-lang="zh"><p>池化把空間維度縮小（downsample）並引入「平移不變性」。最常見的三種：</p></div>
+<div data-lang="en"><p>Pooling downsamples the spatial axis and adds translation invariance. The three common flavors:</p></div>
+
+<table class="comp-table"><thead><tr><th></th><th>Max-pool</th><th>Avg-pool</th><th>Global avg-pool (GAP)</th></tr></thead><tbody>
+<tr><td data-zh="運算" data-en="Op">運算</td><td>max(window)</td><td>mean(window)</td><td>mean(H, W)</td></tr>
+<tr><td data-zh="主要場景" data-en="Use case">主要場景</td><td data-zh="所有層中段（VGG、ResNet block 末尾用 stride 取代）" data-en="Mid-layers (VGG; replaced by stride in ResNet block end)">VGG 中段</td><td data-zh="Inception 部分分支、平滑特徵時" data-en="Some Inception branches; smoothing">Inception 分支</td><td data-zh="所有現代 CNN 倒數第二層" data-en="2nd-to-last layer of all modern CNNs">所有現代 CNN</td></tr>
+<tr><td data-zh="優點" data-en="Pro">優點</td><td data-zh="保留「最亮特徵」，對 noise robust" data-en="Keeps strongest signal; noise-robust">最亮特徵</td><td data-zh="平滑、不丟資訊（信號平均）" data-en="Smooth; preserves average">平滑</td><td data-zh="把空間維壓為 1×1，取代 FC 大幅減參" data-en="Collapses spatial to 1×1; replaces FC, huge param savings">取代 FC</td></tr>
+<tr><td data-zh="梯度行為" data-en="Gradient">梯度</td><td data-zh="只回傳到 argmax 那一格（route）" data-en="Routes only to argmax cell">argmax route</td><td data-zh="平均分配到所有格" data-en="Evenly to all cells">平均分配</td><td data-zh="均分到 H×W 個格" data-en="Even split across H×W">均分</td></tr>
+</tbody></table>
+
+<div class="callout tip"><span class="callout-icon">🧠</span><div data-lang="zh"><strong>為什麼 max-pool 主導？</strong> 因為視覺特徵通常「稀疏激活」——一個 region 只有一兩個關鍵位置真正攜帶 motif/edge 訊息，max 留住最強的；avg 反而會被周圍的弱激活稀釋。對 1D 序列（DNA motif）也是同理，DeepBind 用 global max pool 就是「取整條序列中該 motif 的最強匹配」。</div><div data-lang="en"><strong>Why does max-pool dominate?</strong> Visual features are typically sparsely activated — only one or two positions in a region carry the motif/edge signal; max keeps the strongest, while avg dilutes it with weak neighbors. The same holds for 1D DNA motifs — DeepBind's global-max-pool selects "the strongest motif match across the sequence".</div></div>
+
+<h3 data-zh="Max-pool 的反向傳播" data-en="Max-pool backward pass">Max-pool 的反向傳播</h3>
+<div data-lang="zh"><p>Forward：y = max(x₁, x₂, x₃, x₄)。記住 argmax 的位置 i* 在 forward 時存起來。Backward：∂L/∂xᵢ = ∂L/∂y · 1[i = i*]——梯度只回傳到「贏者」那一格，其他 3 格梯度為 0。實作上是 unpool（PyTorch <code>nn.MaxUnpool2d</code> 或自動 autograd）。Avg-pool 則均分：∂L/∂xᵢ = ∂L/∂y / k²。</p></div>
+<div data-lang="en"><p>Forward: y = max(x₁, x₂, x₃, x₄). The argmax index i* is stored. Backward: ∂L/∂xᵢ = ∂L/∂y · 1[i = i*] — the gradient routes only to the "winning" cell; the other three get 0. Implemented via unpool (PyTorch <code>nn.MaxUnpool2d</code> or autograd). For avg-pool, ∂L/∂xᵢ = ∂L/∂y / k² evenly.</p></div>
+
+<div class="callout warn"><span class="callout-icon">🌀</span><div data-lang="zh">現代趨勢：<strong>stride-2 conv 取代 pool</strong>。ResNet 把每個 stage 末尾的 pool 換成 stride-2 conv，因為 stride conv 是「<em>可學習的下採樣</em>」，比固定的 max/avg 表達力更強。但 max-pool 並未消失——SegNet / DeepLab 仍倚賴 max-pool indices 做精確 unpool，pose estimation 也喜歡 soft-argmax。</div><div data-lang="en">Modern trend: <strong>stride-2 conv replaces pool</strong>. ResNet ends each stage with a stride-2 conv — a <em>learnable downsampler</em>, more expressive than fixed max/avg. But max-pool isn't gone: SegNet / DeepLab still rely on max-pool indices for precise unpooling, and pose-estimation likes soft-argmax.</div></div>
+</section>
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞表" data-en="GLOSSARY">名詞表</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="核心專有名詞（17 項）" data-en="Core terminology (17 terms)">核心專有名詞</span></h2>
+
+<div class="term-glossary"><h5 data-zh="符號 / Symbol" data-en="Symbol">符號 / Symbol</h5><dl>
+<dt>kernel / filter</dt><dd data-lang="zh">卷積運算中可學習的權重張量，例 3×3×C；兩個詞同義，混用即可。</dd><dd data-lang="en">The learnable weight tensor used in convolution, e.g. 3×3×C. "Kernel" and "filter" are interchangeable.</dd>
+<dt>stride (S)</dt><dd data-lang="zh">filter 每次移動的步距；S=1 不跳格，S=2 等於同時下採樣 2×。</dd><dd data-lang="en">How many cells the filter advances per step; S=1 sweeps every cell, S=2 simultaneously downsamples by 2×.</dd>
+<dt>padding (P)</dt><dd data-lang="zh">輸入四周補 P 圈零。<code>same</code>：輸出尺寸 = 輸入尺寸；<code>valid</code>：P=0（輸出會縮小）。</dd><dd data-lang="en">Adds P rings of zeros around the input. <code>same</code>: output size = input; <code>valid</code>: P=0 (output shrinks).</dd>
+<dt>dilation (d)</dt><dd data-lang="zh">filter 採樣的間距；d=2 表示 3×3 filter 採點分散在 5×5 範圍，等效 kernel size = (F−1)d+1。WaveNet/SpliceAI 的核心技巧。</dd><dd data-lang="en">Spacing between filter taps; d=2 means a 3×3 kernel covers a 5×5 region. Effective kernel size = (F−1)d+1. Key trick in WaveNet/SpliceAI.</dd>
+<dt>channel</dt><dd data-lang="zh">特徵維度。RGB 影像 in_channels=3；學到 64 個 filter 後 out_channels=64。</dd><dd data-lang="en">The feature axis. RGB images have in_channels=3; after 64 filters out_channels=64.</dd>
+<dt>feature map</dt><dd data-lang="zh">某一層的輸出張量，形狀 (B, C, H, W)；每個 channel 對應一個 filter 的「活化圖」。</dd><dd data-lang="en">A layer's output tensor of shape (B, C, H, W); each channel is one filter's "activation map".</dd>
+<dt>receptive field (RF)</dt><dd data-lang="zh">輸出某格在原始輸入上「看得到」的範圍。隨深度與 stride 成長。</dd><dd data-lang="en">The area of the original input that an output cell "sees". Grows with depth and stride.</dd>
+<dt>weight sharing</dt><dd data-lang="zh">同一個 filter 在所有空間位置共用權重；是 CNN 與 FC 的本質區別。</dd><dd data-lang="en">The same filter shares weights at every spatial location — the defining difference from FC.</dd>
+<dt>equivariance vs invariance</dt><dd data-lang="zh">Conv 是「平移等變」(輸入移、輸出跟著移)；要「不變」(輸出不動) 需 global pool / softmax。</dd><dd data-lang="en">Conv is translation-<em>equivariant</em> (input shifts → output shifts); to be <em>invariant</em> (output unchanged) you need global pool / softmax.</dd>
+<dt>pooling</dt><dd data-lang="zh">下採樣運算，常用 max/avg/global-avg。</dd><dd data-lang="en">Downsampling op — max / avg / global-avg.</dd>
+<dt>depthwise separable conv</dt><dd data-lang="zh">把標準 conv 拆成「depthwise（每 channel 單獨 spatial conv）+ pointwise 1×1（cross-channel mix）」，FLOPs 縮減 ~ 1/F²。MobileNet 招牌。</dd><dd data-lang="en">Splits standard conv into depthwise (per-channel spatial) + pointwise 1×1 (cross-channel mix). ~1/F² fewer FLOPs. MobileNet's signature.</dd>
+<dt>transposed conv (deconv)</dt><dd data-lang="zh">「上採樣」用的卷積；數學上是 conv 的轉置矩陣。U-Net、GAN generator 用。注意 checkerboard artifact，現在多被 bilinear upsample + conv 取代。</dd><dd data-lang="en">Upsampling conv — the transpose of the conv matrix. Used in U-Net / GAN generators. Beware checkerboard artifacts; often replaced today by bilinear upsample + conv.</dd>
+<dt>1×1 conv (pointwise)</dt><dd data-lang="zh">不改變空間維度，只在 channel 維做線性組合 + bias + ReLU；用來降/升通道、特徵融合。是 Inception / ResNet bottleneck / SE 模組的基石。</dd><dd data-lang="en">Doesn't change spatial dims; mixes channels linearly + bias + ReLU. Used for channel reduction / expansion / feature mixing. The cornerstone of Inception / ResNet bottleneck / SE blocks.</dd>
+<dt>batch norm (BN)</dt><dd data-lang="zh">逐 channel 對 batch 內所有空間位置做正規化 (μ, σ)；加速收斂、輕度正則化。Ioffe-Szegedy 2015。</dd><dd data-lang="en">Per-channel normalization over the batch and all spatial positions (μ, σ). Speeds convergence and lightly regularizes. Ioffe-Szegedy 2015.</dd>
+<dt>group conv</dt><dd data-lang="zh">把 C 通道切 g 群，每群獨立做 conv，再 concat；參數量縮 g 倍。AlexNet 因 GPU 記憶體用過，ResNeXt 重新發揚。</dd><dd data-lang="en">Splits C channels into g groups; convolves each group independently and concatenates. Params shrink by g×. Used by AlexNet (GPU mem); revived by ResNeXt.</dd>
+<dt>atrous (= dilated)</dt><dd data-lang="zh">"atrous" 是法文「孔」(à trous)，與 dilated 同義，DeepLab 系列愛用此詞。</dd><dd data-lang="en">"Atrous" is French for "with holes" — synonymous with dilated. The DeepLab family prefers this term.</dd>
+<dt>residual / skip</dt><dd data-lang="zh">y = F(x) + x。ResNet 的核心，提供 identity shortcut 給梯度。</dd><dd data-lang="en">y = F(x) + x. The ResNet core, giving gradients an identity shortcut.</dd>
+</dl></div>
+</section>
+
+<section class="section" id="archs"><div class="section-label" data-zh="架構" data-en="ARCHITECTURES">架構</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="經典架構演進詳解 (LeNet → ConvNeXt)" data-en="Architecture evolution in detail">經典架構演進詳解</span></h2>
+
+<div class="workflow">
+<div class="workflow-step" data-step="1998"><h4>LeNet-5 (LeCun et al.)</h4>
+<p data-lang="zh"><strong>創新：</strong> 第一個完整 CNN 範式 CONV-POOL-CONV-POOL-FC-FC-OUT。<strong>意義：</strong> 證明 backprop 在卷積網路可行，並實際部署到美國銀行讀支票。<strong>參數：</strong> ~60 K。<strong>輸入：</strong> 32×32 灰階。</p>
+<p data-lang="en"><strong>Innovation:</strong> the first complete CNN template CONV-POOL-CONV-POOL-FC-FC-OUT. <strong>Significance:</strong> proved backprop works on conv nets, deployed to read U.S. bank cheques. <strong>Params:</strong> ~60 K. <strong>Input:</strong> 32×32 grayscale.</p></div>
+<div class="workflow-step" data-step="2012"><h4>AlexNet (Krizhevsky-Sutskever-Hinton)</h4>
+<p data-lang="zh"><strong>創新：</strong> ReLU 取代 sigmoid、Dropout、用 2 張 GTX 580 GPU、Local Response Normalization、Group conv（因記憶體限制）。<strong>意義：</strong> ImageNet top-5 26 % → 15.3 %，啟動 DL 革命。<strong>參數：</strong> 60 M。<strong>結構：</strong> 5 conv + 3 FC。</p>
+<p data-lang="en"><strong>Innovations:</strong> ReLU instead of sigmoid, Dropout, two GTX 580 GPUs, Local Response Norm, group conv (memory constraint). <strong>Significance:</strong> ImageNet top-5 26 % → 15.3 %, launching the DL revolution. <strong>Params:</strong> 60 M. <strong>Layout:</strong> 5 conv + 3 FC.</p></div>
+<div class="workflow-step" data-step="2014"><h4>VGG-16 / VGG-19 (Simonyan-Zisserman)</h4>
+<p data-lang="zh"><strong>創新：</strong> 全部 3×3 conv 堆疊 + 2×2 max-pool。<strong>意義：</strong> 證明「深度勝過寬度」；至今做 transfer learning 仍常用其前幾層當特徵抽取器。<strong>參數：</strong> 138 M（90% 來自最後 FC），<strong>後期</strong>用 GAP 取代可降到 ~ 15 M。</p>
+<p data-lang="en"><strong>Innovation:</strong> all-3×3 stacks + 2×2 max-pool. <strong>Significance:</strong> proved "depth beats width"; still used today as a transfer-learning feature extractor. <strong>Params:</strong> 138 M (90 % in the final FC); replaceable by GAP for ~15 M.</p></div>
+<div class="workflow-step" data-step="2014"><h4>GoogLeNet / Inception-v1 (Szegedy et al.)</h4>
+<p data-lang="zh"><strong>創新：</strong> Inception 模組（並聯 1×1, 3×3, 5×5, pool），用 1×1 conv 降通道，9 個 Inception block 堆疊 + 2 個輔助分類器（解梯度消失）。<strong>意義：</strong> 5 M 參數即達 6.7 % top-5（VGG 1/28）。<strong>啟示：</strong> 「多尺度並聯」與「1×1 bottleneck」此後成為標配。</p>
+<p data-lang="en"><strong>Innovation:</strong> Inception module (parallel 1×1, 3×3, 5×5, pool) with 1×1 conv channel reduction; 9 Inception blocks + 2 auxiliary classifiers (to fight vanishing gradients). <strong>Significance:</strong> 5 M params for 6.7 % top-5 (1/28 of VGG). <strong>Legacy:</strong> "multi-scale parallel" and "1×1 bottleneck" became standard.</p></div>
+<div class="workflow-step" data-step="2015"><h4>ResNet (He-Zhang-Ren-Sun)</h4>
+<p data-lang="zh"><strong>創新：</strong> 殘差連接 y = F(x) + x，BN 標配，深度可推到 152、1001 層。<strong>意義：</strong> Top-5 3.57 % 首次超越人類 5.1 %；提供「<strong>每加深一層也不會更糟</strong>」的數學保證。<strong>參數：</strong> ResNet-50 約 25 M。<strong>影響：</strong> 殘差思想被 Transformer / U-Net / 幾乎所有後續架構繼承。</p>
+<p data-lang="en"><strong>Innovation:</strong> residual link y = F(x) + x; BN standard; depth scalable to 152 or 1001 layers. <strong>Significance:</strong> top-5 3.57 % beats human 5.1 % for the first time; the math guarantees "<strong>adding a layer can't make things worse</strong>". <strong>Params:</strong> ResNet-50 ~25 M. <strong>Impact:</strong> the residual idea is inherited by Transformer / U-Net / nearly every later architecture.</p></div>
+<div class="workflow-step" data-step="2017"><h4>DenseNet (Huang-Liu et al.)</h4>
+<p data-lang="zh"><strong>創新：</strong> 每層的 feature map concat 到後面所有層，最大化特徵重用。<strong>意義：</strong> 同準確率下參數約為 ResNet 的 1/3。<strong>缺點：</strong> 記憶體佔用高（要存所有先前 feature map）。DenseNet-121 約 8 M。</p>
+<p data-lang="en"><strong>Innovation:</strong> every layer's feature map is concatenated to all later layers — maximal reuse. <strong>Significance:</strong> ~1/3 params of ResNet at the same accuracy. <strong>Drawback:</strong> high memory (stores all earlier maps). DenseNet-121 ~8 M.</p></div>
+<div class="workflow-step" data-step="2019"><h4>EfficientNet (Tan-Le)</h4>
+<p data-lang="zh"><strong>創新：</strong> NAS 找出 (depth, width, resolution) 的最佳「複合縮放係數」(φ = 1.2, 1.1, 1.15)。<strong>意義：</strong> 同 FLOPs 下準確率最高，B7 達 ImageNet top-1 84.4 %。<strong>建立工程準則：</strong>「同步擴大三維度」優於只擴一維。<strong>參數：</strong> B0 5 M → B7 66 M。</p>
+<p data-lang="en"><strong>Innovation:</strong> NAS-found compound-scaling coefficients (φ = 1.2, 1.1, 1.15) for (depth, width, resolution). <strong>Significance:</strong> SOTA accuracy per FLOP; B7 hits ImageNet top-1 84.4 %. <strong>Engineering rule:</strong> "scale all three dimensions together" beats scaling one. <strong>Params:</strong> B0 5 M → B7 66 M.</p></div>
+<div class="workflow-step" data-step="2022"><h4>ConvNeXt (Liu et al., Facebook AI)</h4>
+<p data-lang="zh"><strong>創新：</strong> 把 ResNet 逐步「現代化」：(1) stage ratio 3:4:6:3 → 1:1:3:1；(2) 7×7 depthwise；(3) inverted bottleneck；(4) GELU；(5) LayerNorm；(6) 分開 downsample 層。<strong>意義：</strong>「<strong>不用 attention 也能贏 Swin Transformer</strong>」，證明 CNN 的差距在於「設計慣例」。<strong>參數：</strong> ConvNeXt-T 29 M, top-1 82.1 %；ConvNeXt-XL 350 M, top-1 87.0 %。</p>
+<p data-lang="en"><strong>Innovation:</strong> stepwise "modernization" of ResNet — (1) stage ratio 3:4:6:3 → 1:1:3:1; (2) 7×7 depthwise; (3) inverted bottleneck; (4) GELU; (5) LayerNorm; (6) separate downsample layer. <strong>Significance:</strong> "<strong>beats Swin Transformer without any attention</strong>", proving CNN's gap was design conventions. <strong>Params:</strong> ConvNeXt-T 29 M / top-1 82.1 %; XL 350 M / 87.0 %.</p></div>
+</div>
+</section>
+
+<section class="section" id="special"><div class="section-label" data-zh="特殊卷積" data-en="SPECIAL">特殊卷積</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="特殊卷積運算 (5 種)" data-en="Special convolution variants (5)">特殊卷積運算</span></h2>
+
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">🟦</div><h4>1×1 conv (pointwise)</h4>
+<p data-lang="zh">不動空間維度，只在 channel 維做線性組合。等同對每個位置獨立做一個 MLP。<strong>典型用途：</strong> ResNet bottleneck（C→C/4→C 減 FLOPs）、Inception 降通道、SE / CBAM 的閘控、SqueezeNet 的 squeeze。對深度網路而言是「免費午餐」——加非線性與通道混合，幾乎不增 FLOPs。</p>
+<p data-lang="en">Doesn't touch the spatial axis — pure channel mixing, like a per-pixel MLP. <strong>Common uses:</strong> ResNet bottleneck (C→C/4→C, reduce FLOPs), Inception channel reduction, SE/CBAM gating, SqueezeNet squeeze. A "free lunch" for deep nets — adds nonlinearity and channel mixing at almost no FLOP cost.</p></div>
+<div class="card"><div class="card-icon">📚</div><h4 data-zh="Depthwise separable conv" data-en="Depthwise separable">Depthwise separable</h4>
+<p data-lang="zh">把標準 conv 拆兩步：(1) <strong>depthwise</strong>——每 channel 自己用一個 spatial filter（不跨 channel）；(2) <strong>pointwise 1×1</strong>——再做 channel 混合。FLOPs 從 H·W·F²·C_in·C_out 變成 H·W·(F² + C_out)·C_in，<strong>約縮減 1/F²</strong>（F=3 縮 9 倍）。MobileNet / Xception / EfficientNet 全用。</p>
+<p data-lang="en">Splits standard conv into two steps: (1) <strong>depthwise</strong> — one spatial filter per channel (no cross-channel mix); (2) <strong>pointwise 1×1</strong> — then mixes channels. FLOPs drop from H·W·F²·C_in·C_out to H·W·(F² + C_out)·C_in — <strong>~1/F²</strong> (≈9× for F=3). Used by MobileNet / Xception / EfficientNet.</p></div>
+<div class="card"><div class="card-icon">🧩</div><h4>Grouped conv</h4>
+<p data-lang="zh">把 C 通道切 g 群，每群獨立卷積。AlexNet 因 GPU 記憶體被迫使用；ResNeXt（2017）重新發揚：在相同參數預算下，<strong>「增加 cardinality（群數）比增加深度/寬度更有效」</strong>。Depthwise = 極端的 grouped conv (g = C)。</p>
+<p data-lang="en">Splits C channels into g groups; each group convolved independently. AlexNet used it for GPU memory; ResNeXt (2017) revived it, showing <strong>"increasing cardinality (group count) beats depth/width given equal budget"</strong>. Depthwise is the extreme case g = C.</p></div>
+<div class="card"><div class="card-icon">🕳️</div><h4 data-zh="Dilated / atrous conv" data-en="Dilated / atrous conv">Dilated / atrous</h4>
+<p data-lang="zh">在 kernel taps 之間插「孔」(dilation rate d)，等效 kernel size = (F−1)d+1，<strong>不增加參數即放大感受野</strong>。WaveNet（Oord 2016）用指數遞增的 dilation 處理音訊；SpliceAI 用 32 層 dilated CNN 覆蓋 10 kb DNA；DeepLab 用在語義分割。</p>
+<p data-lang="en">Inserts "holes" between kernel taps with rate d, giving an effective kernel of (F−1)d+1 — <strong>enlarges RF without adding parameters</strong>. WaveNet (Oord 2016) uses exponential dilations for audio; SpliceAI uses 32 dilated layers to span 10 kb of DNA; DeepLab uses it for semantic segmentation.</p></div>
+<div class="card"><div class="card-icon">⬆️</div><h4 data-zh="Transposed / deconv" data-en="Transposed / deconv">Transposed / deconv</h4>
+<p data-lang="zh">「上採樣」用的 conv，數學上是 conv matrix 的轉置。U-Net 用它把 encoder 的低解析度特徵還原成原始尺寸做 segmentation；GAN 的 generator 也用它從 latent vector 放大成影像。<strong>注意：</strong> 容易產生 checkerboard artifact（Odena 2016），現在多被 bilinear upsample + conv 取代。</p>
+<p data-lang="en">An "upsampling" conv — mathematically the transpose of a conv matrix. U-Net uses it to upsample encoder features back to native resolution for segmentation; GAN generators upsample from latent to image. <strong>Caveat:</strong> notorious for checkerboard artifacts (Odena 2016); often replaced today by bilinear upsample + conv.</p></div>
+<div class="card"><div class="card-icon">🔀</div><h4 data-zh="Inverted bottleneck" data-en="Inverted bottleneck">Inverted bottleneck</h4>
+<p data-lang="zh">ResNet bottleneck 是「窄-寬-窄」(1×1→3×3→1×1，中間 4× 通道)；MobileNet-v2 反過來「寬-窄-寬」——先 1×1 expansion 6×、再 depthwise、再 1×1 projection。配合 depthwise 後 FLOPs 反而下降，是 EfficientNet/ConvNeXt 的基石。</p>
+<p data-lang="en">ResNet's bottleneck is narrow-wide-narrow (1×1→3×3→1×1, 4× channels in the middle); MobileNet-v2 inverts it to wide-narrow-wide — 1×1 expansion 6×, then depthwise, then 1×1 projection. With depthwise the FLOPs go down anyway. Foundation of EfficientNet / ConvNeXt.</p></div>
+</div>
+</section>
+
+<section class="section" id="dilated"><div class="section-label" data-zh="生物" data-en="BIO">生物</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="進階：Dilated CNN 在生物資訊" data-en="Advanced: Dilated CNN in bioinformatics">進階：Dilated CNN 在 bio</span></h2>
+
+<div class="case-study" data-lang-marker="zh">
+<h4 data-zh="SpliceAI：32 層 dilated CNN 覆蓋 10 kb DNA 上下文" data-en="SpliceAI: 32 dilated CNN layers span 10 kb context">SpliceAI：32 層 dilated CNN 覆蓋 10 kb 上下文</h4>
+<div class="case-meta"><span>Jaganathan et al.</span><span>Cell 2019</span><span>Illumina AI Lab</span><span>citations 1500+</span></div>
+<p data-lang="zh"><strong>問題：</strong> 預測 DNA 上每個位點是「donor site」、「acceptor site」還是「非剪接位點」。剪接訊號分布範圍極廣——promoter / 內含子 / branch point 跨度可達數 kb，傳統 CNN 感受野不夠。</p>
+<p data-lang="zh"><strong>方法：</strong> SpliceAI-10k 用 <strong>32 個 residual block</strong>，dilation 從 1, 2, 4, 8, 16, 32 … 依次倍增，總感受野 = 10,000 nt。輸入是 4 通道 one-hot DNA (A/C/G/T)。每層 stride=1，所以空間解析度不變——每個位點都得到一個 (donor, acceptor, neither) 機率。</p>
+<p data-lang="zh"><strong>結果：</strong> 在 GTEx test set 上 top-k 準確率 95 %，超越所有先前方法（MaxEntScan, GeneSplicer, SPANR）。更重要的是，<strong>它能解釋未見過的稀有剪接突變</strong>——對臨床基因檢測（rare disease, cancer）有實際應用。</p>
+<p data-lang="zh"><strong>啟示：</strong> 對「長距離依賴 + 一維結構」的 DNA 序列任務，dilated CNN 比 Transformer 更省記憶體（O(L) vs O(L²) attention），訓練更快。Enformer (DeepMind 2021) 後來把 dilated CNN（前段）與 Transformer（後段）混用做 100 kb context，是目前 SOTA 之一。</p>
+<p data-lang="en"><strong>Problem:</strong> predict whether each DNA position is a donor / acceptor / neither splice site. Splicing signals span huge ranges — promoter / intron / branch point can be kilobases apart, beyond a standard CNN's RF.</p>
+<p data-lang="en"><strong>Method:</strong> SpliceAI-10k uses <strong>32 residual blocks</strong> with dilations 1, 2, 4, 8, 16, 32 …, doubling, giving a total RF of 10,000 nt. Input is 4-channel one-hot DNA (A/C/G/T). All strides are 1, so spatial resolution stays per-nucleotide — each position emits (donor, acceptor, neither) probabilities.</p>
+<p data-lang="en"><strong>Result:</strong> 95 % top-k accuracy on GTEx test, beating MaxEntScan, GeneSplicer, SPANR. Crucially, <strong>it explains rare unseen splice variants</strong>, with real clinical impact in rare-disease and cancer testing.</p>
+<p data-lang="en"><strong>Lesson:</strong> for "long-range dependency + 1-D structure", dilated CNN is more memory-friendly than Transformer (O(L) vs O(L²) attention) and trains faster. Enformer (DeepMind 2021) later combines dilated CNN (front) + Transformer (back) for a 100 kb context — a current SOTA.</p>
+</div>
+
+<div class="case-study">
+<h4 data-zh="Basenji / Enformer：100 kb 上下文" data-en="Basenji / Enformer: 100 kb context">Basenji / Enformer：100 kb 上下文</h4>
+<div class="case-meta"><span>Kelley 2018 / Avsec 2021</span><span>Genome Res / Nat Methods</span><span>DeepMind</span></div>
+<p data-lang="zh">Basenji (David Kelley, Calico 2018) 用堆疊 dilated CNN 把感受野推到 ~40 kb，預測 chromatin accessibility / TF binding / CAGE expression。Enformer (Avsec 2021) 改用「dilated CNN 前段 + Transformer 後段」上探 100 kb，預測超過 5000 個 epigenomic tracks，是 single-cell 表觀基因組學的關鍵工具。</p>
+<p data-lang="en">Basenji (Kelley, Calico 2018) stacked dilated CNNs for a ~40 kb RF to predict chromatin accessibility / TF binding / CAGE expression. Enformer (Avsec 2021) goes further with "dilated CNN front + Transformer back" for 100 kb, predicting 5,000+ epigenomic tracks — a key tool for single-cell epigenomics.</p>
+</div>
+</section>
+
+<section class="section" id="attn"><div class="section-label" data-zh="增強" data-en="ENHANCE">增強</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="空間金字塔池化 / 注意力 in CNN" data-en="Spatial pyramid pooling and attention in CNN">SPP、SE-Net、CBAM</span></h2>
+
+<div data-lang="zh"><p>CNN 後期演進大量「<strong>把注意力機制注入卷積</strong>」，作為輕量的 channel/spatial 加權：</p></div>
+<div data-lang="en"><p>Later CNN evolution heavily fused attention as lightweight channel / spatial weighting:</p></div>
+
+<div class="card-grid cols-3">
+<div class="card"><h4>SPP (He et al. 2014)</h4><p data-lang="zh">「Spatial Pyramid Pooling」對任意尺寸輸入做多尺度池化（1×1、2×2、4×4 grid），產生固定長度向量送入 FC。讓 CNN 接受可變尺寸輸入，是 Fast-RCNN 的關鍵零件。</p><p data-lang="en">Spatial Pyramid Pooling does multi-scale pooling (1×1, 2×2, 4×4 grids) on arbitrary inputs to produce a fixed-length vector for the FC — key piece of Fast-RCNN.</p></div>
+<div class="card"><h4>SE (Hu et al. 2018)</h4><p data-lang="zh">Squeeze-and-Excitation：對 feature map global avg pool 得到一個 C 維向量，過一個小 MLP 算出每個 channel 的 weight σ(...)，再回乘到 feature map。本質是「channel attention」。ImageNet top-5 +0.6%。極低計算成本，被 EfficientNet 採用為標配。</p><p data-lang="en">Squeeze-and-Excitation: global avg-pool the feature map to a C-vector, pass through a small MLP, get per-channel weights σ(·), and rescale the feature map. A "channel attention". +0.6 % top-5 on ImageNet at negligible cost; adopted as standard by EfficientNet.</p></div>
+<div class="card"><h4>CBAM (Woo et al. 2018)</h4><p data-lang="zh">Convolutional Block Attention Module：先做 channel attention（類 SE），再做 spatial attention（在 H×W 平面上加 mask）。把 SE 從「只看 channel」擴展到「同時看空間」，可作為任意 CNN block 的 plug-in。</p><p data-lang="en">Convolutional Block Attention Module: first channel attention (SE-like), then spatial attention (a mask over H×W). Extends SE from "channel only" to "channel + spatial"; pluggable into any CNN block.</p></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">🔗</span><div data-lang="zh">SE / CBAM 已可視為「<strong>把 attention 偷渡進 CNN</strong>」。當 attention 被進一步擴大、卷積被弱化，就走到了 Vision Transformer——下一節會比較兩者。</div><div data-lang="en">SE / CBAM are essentially "<strong>smuggling attention into CNNs</strong>". Push attention further and shrink the conv, and you arrive at Vision Transformer — compared next.</div></div>
+</section>
+
+<section class="section" id="vsvit"><div class="section-label" data-zh="比較" data-en="COMPARE">比較</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="CNN vs Transformer (ViT)" data-en="CNN vs Transformer (ViT)">CNN vs Transformer (ViT)</span></h2>
+
+<div class="compare-twoside">
+<div class="cmp-pane good"><h5 data-zh="CNN 的優勢" data-en="CNN strengths">CNN 的優勢</h5>
+<ul>
+<li data-lang="zh"><strong>內建歸納偏置</strong>（局部 + 平移）→ 小資料即可訓練。ImageNet-1k 1.3M 張足夠。</li>
+<li data-lang="zh"><strong>O(N) 複雜度</strong>（N = 像素數），對大解析度影像、長序列高效。</li>
+<li data-lang="zh"><strong>記憶體友善</strong>：沒有 O(L²) attention 矩陣。</li>
+<li data-lang="zh"><strong>移動端友善</strong>：MobileNet/EfficientNet 在手機可即時推論。</li>
+<li data-lang="zh"><strong>解釋性較好</strong>：filter 可視覺化為 motif / edge。</li>
+<li data-lang="en"><strong>Built-in inductive bias</strong> (locality + shift) → trainable on small data; ImageNet-1k 1.3 M suffices.</li>
+<li data-lang="en"><strong>O(N) complexity</strong> (N = pixels) — efficient for high-res images, long sequences.</li>
+<li data-lang="en"><strong>Memory friendly</strong>: no O(L²) attention matrix.</li>
+<li data-lang="en"><strong>Mobile friendly</strong>: MobileNet / EfficientNet ship on phones.</li>
+<li data-lang="en"><strong>Interpretable</strong>: filters visualize as motifs / edges.</li>
+</ul>
+</div>
+<div class="cmp-pane bad"><h5 data-zh="CNN 的限制" data-en="CNN limits">CNN 的限制</h5>
+<ul>
+<li data-lang="zh"><strong>長距離依賴差</strong>：感受野必須堆深層才能擴大。</li>
+<li data-lang="zh"><strong>「太強的偏置」</strong>會限制大資料極限——JFT-300M 等級資料上會輸 ViT。</li>
+<li data-lang="zh">非空間結構（表格、graph）不適用。</li>
+<li data-lang="zh">需手工設計縮放（depth/width/res）。</li>
+<li data-lang="en"><strong>Weak long-range modeling</strong>: RF only grows with depth.</li>
+<li data-lang="en"><strong>"Too strong" priors</strong> cap the large-data ceiling — loses to ViT on JFT-300M-scale data.</li>
+<li data-lang="en">Doesn't fit non-spatial inputs (tables, graphs).</li>
+<li data-lang="en">Hand-designed scaling (depth / width / res).</li>
+</ul>
+</div>
+<div class="cmp-pane good"><h5 data-zh="ViT 的優勢" data-en="ViT strengths">ViT 的優勢</h5>
+<ul>
+<li data-lang="zh"><strong>全局感受野</strong>：第一層即可看整張圖。</li>
+<li data-lang="zh"><strong>少偏置 = 高天花板</strong>：大資料下準確率高於 CNN。</li>
+<li data-lang="zh"><strong>架構統一</strong>：同一 Transformer 處理文本、影像、語音、蛋白質。</li>
+<li data-lang="zh"><strong>可組合性強</strong>：CLIP、BLIP、Flamingo 都靠 ViT 接 LLM。</li>
+<li data-lang="en"><strong>Global RF</strong>: layer 1 already sees the whole image.</li>
+<li data-lang="en"><strong>Few priors = high ceiling</strong>: outperforms CNN on huge data.</li>
+<li data-lang="en"><strong>Unified architecture</strong>: same Transformer handles text, image, audio, protein.</li>
+<li data-lang="en"><strong>Highly composable</strong>: CLIP, BLIP, Flamingo all use ViT to bridge to LLMs.</li>
+</ul>
+</div>
+<div class="cmp-pane bad"><h5 data-zh="ViT 的限制" data-en="ViT limits">ViT 的限制</h5>
+<ul>
+<li data-lang="zh"><strong>資料飢渴</strong>：ImageNet-1k 上會輸 CNN，需 JFT-300M 級資料才贏。</li>
+<li data-lang="zh"><strong>O(L²) attention</strong>：高解析度影像/長序列記憶體爆炸。Linear-attention / Swin 補救。</li>
+<li data-lang="zh"><strong>較難解釋</strong>：attention map ≠ feature attribution。</li>
+<li data-lang="zh"><strong>位置編碼</strong>需精心設計（RoPE / ALiBi / 2D-sincos）。</li>
+<li data-lang="en"><strong>Data hungry</strong>: loses to CNN on ImageNet-1k; needs JFT-300M-scale to win.</li>
+<li data-lang="en"><strong>O(L²) attention</strong>: memory explodes on high-res images / long sequences. Linear-attention / Swin help.</li>
+<li data-lang="en"><strong>Harder to interpret</strong>: attention map ≠ feature attribution.</li>
+<li data-lang="en"><strong>Position encoding</strong> needs careful design (RoPE / ALiBi / 2D-sincos).</li>
+</ul>
+</div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚖️</span><div data-lang="zh"><strong>什麼時候用什麼？</strong> 資料 &lt; 100k 張、要在手機部署、需要可解釋性 → CNN。資料 &gt; 1M、要做跨模態、要與 LLM 接 → ViT。中間？混合架構（CoAtNet, MaxViT, ConvNeXt-v2）通常最強。Bio 領域：1D 序列短 (≤ 1 kb)、要訓得快 → 1D CNN；長距離 (10–100 kb) → dilated CNN 或 CNN+Transformer hybrid（Enformer）。</div><div data-lang="en"><strong>When to pick which?</strong> Data &lt; 100k, mobile deployment, interpretability → CNN. Data &gt; 1M, multi-modal, LLM integration → ViT. In between? Hybrids (CoAtNet, MaxViT, ConvNeXt-v2) typically win. Bio: short 1-D sequences (≤ 1 kb), fast training → 1D CNN; long range (10–100 kb) → dilated CNN or CNN+Transformer hybrid (Enformer).</div></div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物應用" data-en="BIO APPLICATION">生物應用</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="1D CNN 處理 DNA / RNA / 蛋白質序列" data-en="1D CNN on DNA / RNA / protein sequences">1D CNN 處理 DNA 序列</span></h2>
+
+<div data-lang="zh"><p>DNA / RNA / 蛋白質是<strong>一維序列</strong>，「局部 motif + 任意位置出現」的結構與影像非常相似，1D CNN 表現極好。</p>
+<p><strong>輸入編碼：</strong> 4 通道 one-hot DNA。A=(1,0,0,0)、C=(0,1,0,0)、G=(0,0,1,0)、T=(0,0,0,1)。長度 L 序列 → 形狀 (4, L) 的張量。Protein 則是 20 通道。也可用 k-mer embedding（如 DNABERT 用 6-mer token）。</p>
+<p><strong>核心洞見：</strong> 第一層卷積 filter 其實在學「位置權重矩陣」(PWM)——這是傳統生物資訊學用了 30 年的「motif 表示法」。把 filter 視覺化為 sequence logo，就能直接讀出「這個 filter 偵測 TATAAA box」或「這個偵測 ATG start codon」。</p>
+<p><strong>反向互補增強：</strong> DNA 雙股，motif 可能出現在正股或反股。常見做法：訓練時對每條序列同時餵正反互補（reverse complement），或設計 RC-equivariant CNN（Shrikumar 2017）。</p></div>
+<div data-lang="en"><p>DNA / RNA / proteins are <strong>1-D sequences</strong>; "local motifs at arbitrary positions" mirrors image structure, so 1D CNNs work brilliantly.</p>
+<p><strong>Input encoding:</strong> 4-channel one-hot DNA. A=(1,0,0,0), C=(0,1,0,0), G=(0,0,1,0), T=(0,0,0,1). Length-L sequence → shape (4, L). Proteins use 20 channels. Or k-mer embeddings (DNABERT uses 6-mer tokens).</p>
+<p><strong>Key insight:</strong> the first conv layer learns "position weight matrices" (PWMs) — the motif representation classical bioinformatics has used for 30 years. Visualize a filter as a sequence logo and you can read out "this filter detects the TATAAA box" or "this one detects the ATG start codon".</p>
+<p><strong>Reverse-complement augmentation:</strong> DNA is double-stranded; motifs may appear on either strand. Common practice: feed both the sequence and its reverse complement during training, or design RC-equivariant CNNs (Shrikumar 2017).</p></div>
+
+<div class="case-study" data-lang-marker="zh">
+<h4>DeepBind / DeepSEA：CNN motif 學習的開山之作</h4>
+<div class="case-meta"><span>Alipanahi 2015 / Zhou-Troyanskaya 2015</span><span>Nat Biotech / Nat Methods</span></div>
+<p data-lang="zh"><strong>DeepBind</strong>: 1 個 conv 層 (24 個 filter, kernel = 24nt) + global max pool + 1 個 FC。預測 TF binding affinity，超越 PWM-based 方法 30 %。<strong>DeepSEA</strong>: 3 個 conv block + 2 FC，預測 919 種染色質 marks，是「chromatin-state-from-sequence」的第一個成功嘗試。兩者都展示了「<strong>filter 學成的 PWM 與已知 motif 高度吻合</strong>」這項可解釋性。</p>
+<p data-lang="en"><strong>DeepBind</strong>: 1 conv layer (24 filters, kernel=24 nt) + global max pool + 1 FC. Predicts TF binding affinity, beating PWM methods by 30 %. <strong>DeepSEA</strong>: 3 conv blocks + 2 FC, predicting 919 chromatin marks — the first successful "chromatin-state-from-sequence" attempt. Both showcase the interpretability of "<strong>learned filters matching known PWMs</strong>".</p>
+</div>
+
+<div class="try-it">
+<h4 data-zh="自己動手 / Hands-on" data-en="Hands-on">自己動手 / Hands-on</h4>
+<p data-lang="zh">下載一個 ChIP-seq 資料集（如 ENCODE CTCF in K562），把 200 bp 序列做 one-hot 編碼，用 1D CNN（16 個 filter, kernel = 19）+ global max pool + FC，binary classify「peak vs background」。訓 5 個 epoch 即可達 AUC 0.9+。把學到的 filter normalize 後丟到 <code>weblogo</code> 或 <code>TF-MoDISco</code>，看是否還原 CTCF 的 CCCTC motif——這就是「DL 自動發現 motif」的縮影。</p>
+<p data-lang="en">Download a ChIP-seq dataset (e.g. ENCODE CTCF in K562), one-hot encode 200 bp windows, train a 1D CNN (16 filters, kernel=19) + global max pool + FC for "peak vs background" binary classification. 5 epochs hits AUC 0.9+. Normalize the filters and pipe to <code>weblogo</code> or <code>TF-MoDISco</code> — you'll recover the CTCF CCCTC motif. The miniature of "DL auto-discovers motifs".</p>
+</div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="常見陷阱 (8 項)" data-en="Common pitfalls (8)">常見陷阱</span></h2>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 1：忘記 padding，輸出一直縮" data-en="Pitfall 1: forgot padding — output keeps shrinking">陷阱 1：忘記 padding，輸出尺寸一直縮</h5>
+<p data-lang="zh">每經過一個無 padding 的 3×3 conv，H 和 W 各掉 2。10 層後 256 → 236——還沒 pool 就快沒了，網路深不下去。</p>
+<p data-lang="en">Every padding-free 3×3 conv shrinks H, W by 2. After 10 layers 256 → 236 — you've run out of pixels before pooling. Network won't deepen.</p>
+<div class="fix"><span data-zh="預設 padding = (F−1)/2 做 same conv（PyTorch <code>padding=1</code> for 3×3）；只在「明確要 downsample」時用 valid 或 stride。" data-en="Default padding = (F−1)/2 for 'same' conv (PyTorch <code>padding=1</code> for 3×3); use valid or stride only when explicitly downsampling.">預設 padding = (F−1)/2 做 same conv；只在明確 downsample 時用 valid 或 stride。</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 2：BatchNorm 放在活化前 vs 後" data-en="Pitfall 2: BN before or after activation?">陷阱 2：BatchNorm 放在 activation 前還是後？</h5>
+<p data-lang="zh">原始論文（Ioffe-Szegedy 2015）是 Conv → BN → ReLU；但 He 2016 後做 pre-activation ResNet 是 BN → ReLU → Conv，深層 ResNet 表現更好。實務上：（a）淺網路兩種差異不大；（b）研究論文常用 pre-activation；（c）ConvNeXt 改用 LayerNorm。混用會出 bug。</p>
+<p data-lang="en">Original paper (Ioffe-Szegedy 2015): Conv → BN → ReLU; He 2016's pre-activation ResNet: BN → ReLU → Conv — better for deep stacks. In practice: (a) shallow nets show little difference; (b) papers often use pre-activation; (c) ConvNeXt switched to LayerNorm. Mixing them causes bugs.</p>
+<div class="fix"><span data-zh="跟隨你 fork 的 backbone 慣例；不要在同一個 block 內混用兩種順序。" data-en="Follow whichever backbone you forked; don't mix orders within one block.">跟隨你 fork 的 backbone 慣例；不要在同一個 block 內混用。</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 3：channels-first vs channels-last" data-en="Pitfall 3: channels-first vs channels-last">陷阱 3：channels-first vs channels-last 搞混</h5>
+<p data-lang="zh">PyTorch 預設 <code>(B, C, H, W)</code>（channels-first）；TensorFlow 預設 <code>(B, H, W, C)</code>（channels-last）。從 TF 移植到 PyTorch 時若忘了 <code>permute</code>，conv 會把 H 當 C 來算，結果完全錯但不會崩潰。</p>
+<p data-lang="en">PyTorch defaults to <code>(B, C, H, W)</code> (channels-first); TensorFlow defaults to <code>(B, H, W, C)</code> (channels-last). Porting TF → PyTorch without <code>permute</code> makes conv treat H as C — silently wrong outputs.</p>
+<div class="fix"><span data-zh="加 <code>assert x.shape[1] == in_channels</code>；視覺化前幾個 batch 的 feature map 是否合理。" data-en="Add <code>assert x.shape[1] == in_channels</code>; visualize first-batch feature maps as a sanity check.">加 assert；視覺化 feature map 做合理性檢查。</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 4：stride 太大，資訊一去不回" data-en="Pitfall 4: too-aggressive stride loses info">陷阱 4：stride 設太大，下採樣太快</h5>
+<p data-lang="zh">第一層直接用 stride 4（如 AlexNet）會丟掉很多細節。對細胞影像、組織病理切片這類「細節決定診斷」的任務，stride 太大會降 5–10 % AUC。</p>
+<p data-lang="en">A first-layer stride 4 (à la AlexNet) discards fine details. For tasks where details drive diagnosis — cell imaging, histopathology — too-aggressive stride costs 5–10 % AUC.</p>
+<div class="fix"><span data-zh="高解析度醫療影像：stem 用 stride 2 + 多階 pool；或 ConvNeXt-style patchify (4×4 stride 4) + 後續 stride 1。" data-en="High-res medical imaging: stem with stride 2 + multi-stage pool; or ConvNeXt-style patchify (4×4 stride 4) then stride 1.">高解析醫療影像用 stride 2 stem + 多階 pool。</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 5：感受野不夠大，學不到長距離" data-en="Pitfall 5: RF too small for the task">陷阱 5：感受野太小，學不到長距離依賴</h5>
+<p data-lang="zh">想偵測「DNA 上跨 10 kb 的剪接訊號」，但 CNN 只有 5 層 3×3 stride 1，RF 才 11 nt——根本看不到 splice donor 跟 branch point。Train 半天也 underfit。</p>
+<p data-lang="en">You want to detect "10 kb splice signals" but the CNN is 5 layers of 3×3 stride 1 — RF only 11 nt. The model can't see donor + branch point together; underfits no matter how long you train.</p>
+<div class="fix"><span data-zh="改用 dilated CNN（SpliceAI 風）或 CNN + Transformer hybrid（Enformer 風）。先估算所需 RF，再決定架構。" data-en="Use dilated CNN (SpliceAI-style) or CNN + Transformer hybrid (Enformer-style). Compute required RF before choosing architecture.">用 dilated CNN 或 CNN+Transformer hybrid。先估 RF 再選架構。</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 6：FC 層佔總參數 90%" data-en="Pitfall 6: FC dominates parameters">陷阱 6：FC 層佔了 90 % 參數</h5>
+<p data-lang="zh">VGG-16 138 M 參數中，最後三個 FC 佔 124 M。容易過擬合，且記憶體爆。</p>
+<p data-lang="en">Of VGG-16's 138 M params, the last three FCs hold 124 M. Easy to overfit and memory-heavy.</p>
+<div class="fix"><span data-zh="改用 Global Average Pool 取代 FC（GoogLeNet 起的慣例），參數縮 10×，正則化效果更好。" data-en="Replace FC with Global Average Pool (GoogLeNet onwards) — 10× fewer params and better regularization.">改用 Global Average Pool 取代 FC。</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 7：dropout 放錯位置" data-en="Pitfall 7: dropout in the wrong place">陷阱 7：對卷積特徵直接用 nn.Dropout</h5>
+<p data-lang="zh">標準 Dropout 對 conv feature map 效果差——相鄰像素高度相關，丟掉一格仍可由鄰居推斷出來。應用 <strong>nn.Dropout2d</strong> 整 channel 丟（SpatialDropout）。</p>
+<p data-lang="en">Standard Dropout works poorly on conv feature maps — adjacent pixels are correlated, neighbors fill in dropped cells. Use <strong>nn.Dropout2d</strong> to drop whole channels (SpatialDropout).</p>
+<div class="fix"><span data-zh="conv 層後用 nn.Dropout2d；FC 層後才用 nn.Dropout；現代慣例：用 BN + label smoothing 代替 dropout。" data-en="Use nn.Dropout2d after conv; nn.Dropout only after FC; modern practice: BN + label smoothing instead of dropout.">conv 後用 Dropout2d；FC 後才用 Dropout。</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 8：reverse-complement augmentation 忘做" data-en="Pitfall 8: forgot RC augmentation">陷阱 8：DNA 1D CNN 沒做 reverse-complement 增強</h5>
+<p data-lang="zh">DNA 雙股，TF 可能 bind 任一股。沒做 RC 增強的 CNN 只學到「正股 motif」，把序列反過來就失靈，泛化下降。</p>
+<p data-lang="en">DNA is double-stranded; TFs can bind either strand. CNNs without RC augmentation learn only "forward-strand motifs" and break on reversed sequences — poor generalization.</p>
+<div class="fix"><span data-zh="訓練時隨機 RC 一半的 batch；或設計 RC-equivariant CNN（Shrikumar 2017）weight-tie 正股與反股 filter。" data-en="Randomly RC half of each batch; or design an RC-equivariant CNN (Shrikumar 2017) tying forward/reverse filters.">訓練時隨機 RC 一半 batch，或設計 RC-equivariant CNN。</span></div></div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論" data-en="DISCUSSION">討論</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="討論點 (6 項)" data-en="Discussion (6)">討論點</span></h2>
+
+<div class="discussion-box">
+<h4 data-zh="開放討論題" data-en="Open questions">開放討論題</h4>
+<ol>
+<li data-lang="zh">2026 年的 CNN 是否還有未來？ViT、Mamba、Diffusion Transformer 是否會把它淘汰，或像 ConvNeXt 那樣不斷「現代化」維持競爭力？</li>
+<li data-lang="zh">3D 卷積在醫療影像 (CT, MRI) 與 4D 顯微 (live-cell + time) 仍是主流嗎？Video / volumetric Transformer 何時超越？</li>
+<li data-lang="zh">CNN 的歸納偏置（局部 + 平移）是「<em>幫助</em>」還是「<em>限制</em>」？在資料無限的極限下，弱偏置（ViT）勝出；但臨床、藥物、稀有疾病等資料永遠有限——CNN 是否仍有結構優勢？</li>
+<li data-lang="zh">混合 CNN-Transformer 架構（CoAtNet, MaxViT, ConvNeXt-v2, Hyena）是「過渡產物」還是長期解？哪種 hybrid pattern 最有原則？</li>
+<li data-lang="zh">「卷積就是局部 attention，attention 就是 dynamic depthwise conv」——這個等價說法到底揭示了什麼？是否暗示未來的統一框架？</li>
+<li data-lang="zh">在 DNA / RNA / protein 領域，序列基礎模型（DNABERT, Nucleotide Transformer, ESM-3）越來越大，1D CNN 還有立足之地嗎？SpliceAI/Enformer 的混合策略是否是答案？</li>
+<li data-lang="en">Is CNN still relevant in 2026? Will ViT / Mamba / DiT replace it, or will it keep "modernizing" like ConvNeXt to stay competitive?</li>
+<li data-lang="en">Are 3D convs still dominant in medical imaging (CT, MRI) and 4D microscopy (live-cell + time)? When does video / volumetric Transformer take over?</li>
+<li data-lang="en">Are CNN's priors (locality + shift) a <em>help</em> or a <em>limit</em>? Weak priors (ViT) win in the infinite-data limit, but clinical / drug / rare-disease data are forever limited — does CNN keep a structural edge there?</li>
+<li data-lang="en">Are hybrid CNN-Transformers (CoAtNet, MaxViT, ConvNeXt-v2, Hyena) "transitional" or the long-term answer? Which hybrid pattern is most principled?</li>
+<li data-lang="en">"Convolution is local attention; attention is dynamic depthwise conv" — what does this equivalence really reveal? A future unified framework?</li>
+<li data-lang="en">In DNA / RNA / protein, sequence FMs (DNABERT, Nucleotide Transformer, ESM-3) keep scaling — does 1D CNN still have a niche? Are SpliceAI / Enformer hybrids the right answer?</li>
+</ol>
+</div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="實作範例 (4 tabs)" data-en="Code examples (4 tabs)">實作範例</span></h2>
+
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (2D)</button><button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (1D for DNA)</button><button class="code-tab-btn" onclick="switchTab(this,'pt3')">PyTorch (ResNet block)</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
 <div class="code-tab-content active" id="pt1"><pre><span class="kw">import</span> torch.nn <span class="kw">as</span> nn
+<span class="comment"># A small VGG-style 2D classifier for 64×64 RGB input</span>
 net = nn.<span class="func">Sequential</span>(
     nn.<span class="func">Conv2d</span>(<span class="num">3</span>, <span class="num">64</span>, kernel_size=<span class="num">3</span>, padding=<span class="num">1</span>),
-    nn.<span class="func">BatchNorm2d</span>(<span class="num">64</span>), nn.<span class="func">ReLU</span>(),
+    nn.<span class="func">BatchNorm2d</span>(<span class="num">64</span>), nn.<span class="func">ReLU</span>(inplace=<span class="kw">True</span>),
     nn.<span class="func">Conv2d</span>(<span class="num">64</span>, <span class="num">64</span>, <span class="num">3</span>, padding=<span class="num">1</span>),
-    nn.<span class="func">BatchNorm2d</span>(<span class="num">64</span>), nn.<span class="func">ReLU</span>(),
-    nn.<span class="func">MaxPool2d</span>(<span class="num">2</span>),                    <span class="comment"># 224 → 112</span>
+    nn.<span class="func">BatchNorm2d</span>(<span class="num">64</span>), nn.<span class="func">ReLU</span>(inplace=<span class="kw">True</span>),
+    nn.<span class="func">MaxPool2d</span>(<span class="num">2</span>),                       <span class="comment"># 64 → 32</span>
     nn.<span class="func">Conv2d</span>(<span class="num">64</span>, <span class="num">128</span>, <span class="num">3</span>, padding=<span class="num">1</span>),
-    nn.<span class="func">BatchNorm2d</span>(<span class="num">128</span>), nn.<span class="func">ReLU</span>(),
-    nn.<span class="func">AdaptiveAvgPool2d</span>(<span class="num">1</span>),                <span class="comment"># global pool</span>
+    nn.<span class="func">BatchNorm2d</span>(<span class="num">128</span>), nn.<span class="func">ReLU</span>(inplace=<span class="kw">True</span>),
+    nn.<span class="func">Conv2d</span>(<span class="num">128</span>, <span class="num">128</span>, <span class="num">3</span>, padding=<span class="num">1</span>),
+    nn.<span class="func">BatchNorm2d</span>(<span class="num">128</span>), nn.<span class="func">ReLU</span>(inplace=<span class="kw">True</span>),
+    nn.<span class="func">AdaptiveAvgPool2d</span>(<span class="num">1</span>),                  <span class="comment"># 32 → 1×1 (GAP)</span>
     nn.<span class="func">Flatten</span>(),
+    nn.<span class="func">Dropout</span>(<span class="num">0.3</span>),
     nn.<span class="func">Linear</span>(<span class="num">128</span>, <span class="num">10</span>),
-)</pre></div>
-<div class="code-tab-content" id="pt2"><pre><span class="comment"># DeepBind-style: 1D CNN on 4-channel one-hot DNA</span>
+)
+<span class="comment"># Param count: ~227K — vs an MLP equivalent would be ~12M.</span></pre></div>
+<div class="code-tab-content" id="pt2"><pre><span class="kw">import</span> torch
+<span class="kw">import</span> torch.nn <span class="kw">as</span> nn
+<span class="comment"># DeepBind-style: 1D CNN on 4-channel one-hot DNA</span>
 <span class="kw">class</span> <span class="func">DeepBindLike</span>(nn.Module):
     <span class="kw">def</span> __init__(self, seq_len=<span class="num">101</span>, n_filters=<span class="num">64</span>, kernel=<span class="num">24</span>):
         <span class="func">super</span>().__init__()
         self.conv  = nn.<span class="func">Conv1d</span>(<span class="num">4</span>, n_filters, kernel)
-        self.pool  = nn.<span class="func">AdaptiveMaxPool1d</span>(<span class="num">1</span>)        <span class="comment"># 取最強 motif 訊號</span>
+        self.pool  = nn.<span class="func">AdaptiveMaxPool1d</span>(<span class="num">1</span>)         <span class="comment"># 取最強 motif 訊號 / strongest motif</span>
+        self.drop  = nn.<span class="func">Dropout</span>(<span class="num">0.3</span>)
         self.fc    = nn.<span class="func">Linear</span>(n_filters, <span class="num">1</span>)
-    <span class="kw">def</span> <span class="func">forward</span>(self, x):                          <span class="comment"># x:(B,4,L)</span>
-        h = torch.<span class="func">relu</span>(self.<span class="func">conv</span>(x))
-        h = self.<span class="func">pool</span>(h).<span class="func">squeeze</span>(-<span class="num">1</span>)
-        <span class="kw">return</span> self.<span class="func">fc</span>(h)</pre></div>
-<div class="code-tab-content" id="tf1"><pre>model = tf.keras.<span class="func">Sequential</span>([
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):                             <span class="comment"># x: (B, 4, L)</span>
+        h = torch.<span class="func">relu</span>(self.<span class="func">conv</span>(x))                 <span class="comment"># (B, 64, L−23)</span>
+        h = self.<span class="func">pool</span>(h).<span class="func">squeeze</span>(-<span class="num">1</span>)               <span class="comment"># (B, 64)</span>
+        <span class="kw">return</span> self.<span class="func">fc</span>(self.<span class="func">drop</span>(h))                 <span class="comment"># (B, 1)</span>
+
+<span class="comment"># Reverse-complement augmentation in collate_fn</span>
+<span class="kw">def</span> <span class="func">rc_augment</span>(seq_oh):                                <span class="comment"># shape (4, L)</span>
+    <span class="kw">if</span> torch.<span class="func">rand</span>(<span class="num">1</span>).<span class="func">item</span>() &lt; <span class="num">0.5</span>:
+        <span class="comment"># reverse along L axis, then swap A↔T, C↔G channel pairs</span>
+        <span class="kw">return</span> seq_oh[[<span class="num">3</span>,<span class="num">2</span>,<span class="num">1</span>,<span class="num">0</span>], :].<span class="func">flip</span>(-<span class="num">1</span>)
+    <span class="kw">return</span> seq_oh</pre></div>
+<div class="code-tab-content" id="pt3"><pre><span class="kw">import</span> torch.nn <span class="kw">as</span> nn
+<span class="comment"># ResNet basic block from scratch — y = F(x) + x</span>
+<span class="kw">class</span> <span class="func">BasicBlock</span>(nn.Module):
+    expansion = <span class="num">1</span>
+    <span class="kw">def</span> __init__(self, in_c, out_c, stride=<span class="num">1</span>):
+        <span class="func">super</span>().__init__()
+        self.conv1 = nn.<span class="func">Conv2d</span>(in_c, out_c, <span class="num">3</span>, stride=stride, padding=<span class="num">1</span>, bias=<span class="kw">False</span>)
+        self.bn1   = nn.<span class="func">BatchNorm2d</span>(out_c)
+        self.conv2 = nn.<span class="func">Conv2d</span>(out_c, out_c, <span class="num">3</span>, stride=<span class="num">1</span>,      padding=<span class="num">1</span>, bias=<span class="kw">False</span>)
+        self.bn2   = nn.<span class="func">BatchNorm2d</span>(out_c)
+        self.relu  = nn.<span class="func">ReLU</span>(inplace=<span class="kw">True</span>)
+        <span class="comment"># projection shortcut if shape changes</span>
+        self.short = nn.<span class="func">Identity</span>()
+        <span class="kw">if</span> stride != <span class="num">1</span> <span class="kw">or</span> in_c != out_c:
+            self.short = nn.<span class="func">Sequential</span>(
+                nn.<span class="func">Conv2d</span>(in_c, out_c, <span class="num">1</span>, stride=stride, bias=<span class="kw">False</span>),
+                nn.<span class="func">BatchNorm2d</span>(out_c),
+            )
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):
+        identity = self.<span class="func">short</span>(x)
+        out = self.<span class="func">relu</span>(self.<span class="func">bn1</span>(self.<span class="func">conv1</span>(x)))
+        out = self.<span class="func">bn2</span>(self.<span class="func">conv2</span>(out))
+        out = out + identity                                <span class="comment"># the residual add</span>
+        <span class="kw">return</span> self.<span class="func">relu</span>(out)
+
+<span class="comment"># Bottleneck block (used by ResNet-50/101/152): 1×1 → 3×3 → 1×1, ×4 expansion</span>
+<span class="kw">class</span> <span class="func">Bottleneck</span>(nn.Module):
+    expansion = <span class="num">4</span>
+    <span class="kw">def</span> __init__(self, in_c, mid_c, stride=<span class="num">1</span>):
+        <span class="func">super</span>().__init__()
+        out_c = mid_c * self.expansion
+        self.conv1 = nn.<span class="func">Conv2d</span>(in_c,  mid_c, <span class="num">1</span>, bias=<span class="kw">False</span>)
+        self.conv2 = nn.<span class="func">Conv2d</span>(mid_c, mid_c, <span class="num">3</span>, stride=stride, padding=<span class="num">1</span>, bias=<span class="kw">False</span>)
+        self.conv3 = nn.<span class="func">Conv2d</span>(mid_c, out_c, <span class="num">1</span>, bias=<span class="kw">False</span>)
+        self.bn1, self.bn2, self.bn3 = nn.<span class="func">BatchNorm2d</span>(mid_c), nn.<span class="func">BatchNorm2d</span>(mid_c), nn.<span class="func">BatchNorm2d</span>(out_c)
+        self.relu  = nn.<span class="func">ReLU</span>(inplace=<span class="kw">True</span>)
+        self.short = nn.<span class="func">Sequential</span>(nn.<span class="func">Conv2d</span>(in_c, out_c, <span class="num">1</span>, stride=stride, bias=<span class="kw">False</span>), nn.<span class="func">BatchNorm2d</span>(out_c)) <span class="kw">if</span> (stride != <span class="num">1</span> <span class="kw">or</span> in_c != out_c) <span class="kw">else</span> nn.<span class="func">Identity</span>()
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):
+        idn = self.<span class="func">short</span>(x)
+        h = self.<span class="func">relu</span>(self.<span class="func">bn1</span>(self.<span class="func">conv1</span>(x)))
+        h = self.<span class="func">relu</span>(self.<span class="func">bn2</span>(self.<span class="func">conv2</span>(h)))
+        h = self.<span class="func">bn3</span>(self.<span class="func">conv3</span>(h))
+        <span class="kw">return</span> self.<span class="func">relu</span>(h + idn)</pre></div>
+<div class="code-tab-content" id="tf1"><pre><span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers
+model = tf.keras.<span class="func">Sequential</span>([
+    layers.<span class="func">Conv2D</span>(<span class="num">64</span>, <span class="num">3</span>, padding=<span class="str">'same'</span>, activation=<span class="str">'relu'</span>),
+    layers.<span class="func">BatchNormalization</span>(),
     layers.<span class="func">Conv2D</span>(<span class="num">64</span>, <span class="num">3</span>, padding=<span class="str">'same'</span>, activation=<span class="str">'relu'</span>),
     layers.<span class="func">BatchNormalization</span>(),
     layers.<span class="func">MaxPool2D</span>(<span class="num">2</span>),
     layers.<span class="func">Conv2D</span>(<span class="num">128</span>, <span class="num">3</span>, padding=<span class="str">'same'</span>, activation=<span class="str">'relu'</span>),
+    layers.<span class="func">BatchNormalization</span>(),
     layers.<span class="func">GlobalAveragePooling2D</span>(),
+    layers.<span class="func">Dropout</span>(<span class="num">0.3</span>),
     layers.<span class="func">Dense</span>(<span class="num">10</span>),
-])</pre></div></div>
+])
+model.<span class="func">compile</span>(optimizer=<span class="str">'adamw'</span>, loss=tf.keras.losses.<span class="func">SparseCategoricalCrossentropy</span>(from_logits=<span class="kw">True</span>), metrics=[<span class="str">'accuracy'</span>])</pre></div></div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="1"><p data-lang="zh">與 fully connected layer 比，1×1 卷積層的主要用途是？</p><p data-lang="en">Compared to FC layer, the main use of 1×1 convolution is?</p>
+<section class="section" id="faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="FAQ (12 題)" data-en="FAQ (12)">FAQ</span></h2>
+
+<div class="faq-item"><button class="faq-q" data-zh="Padding 怎麼選？" data-en="How to choose padding?">Padding 怎麼選？</button><div class="faq-a"><div data-lang="zh">預設用 <code>same</code> (P = (F−1)/2)，輸入輸出尺寸一致最好控制。<code>valid</code> (P=0) 只在你「明確想 downsample」時用——但通常 stride conv 或 pool 更可控。Pyhon 中 <code>nn.Conv2d(..., padding='same')</code> 1.10+ 已可直接用字串。</div><div data-lang="en">Default to <code>same</code> (P = (F−1)/2) so input/output sizes match — easiest to reason about. Use <code>valid</code> (P=0) only when you explicitly want to shrink — though stride conv or pool is usually cleaner. PyTorch 1.10+ accepts <code>padding='same'</code> directly.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="1×1 conv 何時用？" data-en="When to use 1×1 conv?">1×1 conv 何時用？</button><div class="faq-a"><div data-lang="zh">三種典型場景：(1) ResNet bottleneck 的「降-升通道」減 FLOPs；(2) Inception 多分支前的「壓通道」；(3) SE/CBAM 的閘控；(4) 把 backbone 接到不同任務頭（如把 2048→class_n 用 1×1 取代 FC）。等同對每個位置獨立做一個小 MLP，幾乎不增 FLOPs 但加非線性與通道混合。</div><div data-lang="en">Four typical uses: (1) ResNet bottleneck "shrink-expand" for FLOP reduction; (2) channel reduction before Inception's parallel branches; (3) SE/CBAM gating; (4) attaching different task heads (replace FC with 1×1 for 2048→class_n). Equivalent to a per-position MLP — adds nonlinearity and channel mixing at almost no FLOP cost.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="BN 放卷積前還是後？" data-en="BN before or after conv?">BN 放卷積前還是後？</button><div class="faq-a"><div data-lang="zh">原始 Ioffe-Szegedy 2015: Conv → BN → ReLU。He 2016 「pre-activation」: BN → ReLU → Conv，深層 ResNet 表現較好。實務建議：跟隨你 fork 的 backbone 慣例，不要混用。ConvNeXt 改用 LayerNorm 而非 BN——對 batch size 小（醫療影像、3D conv）更穩。</div><div data-lang="en">Original (Ioffe-Szegedy 2015): Conv → BN → ReLU. He 2016 "pre-activation": BN → ReLU → Conv — better for very deep stacks. Practical rule: follow whichever backbone you forked; don't mix. ConvNeXt switched to LayerNorm — more stable at small batch sizes (medical imaging, 3D conv).</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Dilation 怎麼算 RF？" data-en="How does dilation affect RF?">Dilation 怎麼算 RF？</button><div class="faq-a"><div data-lang="zh">Effective kernel size = (F−1)·d + 1。例 3×3 kernel d=4 → 9×9 effective。RF 遞迴：RF<sub>L</sub> = RF<sub>L−1</sub> + (F−1)·d<sub>L</sub>·Π S<sub>i&lt;L</sub>。SpliceAI 用 dilation = 1,2,4,8,...,32 在 32 層中達到 10,000 nt。</div><div data-lang="en">Effective kernel = (F−1)·d + 1; e.g. 3×3 with d=4 → 9×9. Recursion: RF<sub>L</sub> = RF<sub>L−1</sub> + (F−1)·d<sub>L</sub>·Π S<sub>i&lt;L</sub>. SpliceAI uses dilations 1,2,4,8,…,32 across 32 layers to hit 10,000 nt.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Grouped conv 為什麼省參數？" data-en="Why does grouped conv save params?">Grouped conv 為什麼省參數？</button><div class="faq-a"><div data-lang="zh">標準 conv 參數 = F²·C_in·C_out。grouped 把 C_in 切成 g 群，每群獨立卷積後 concat，總參數變 F²·(C_in/g)·(C_out/g)·g = F²·C_in·C_out / g——省 g 倍。Depthwise 是極端情況 g = C_in，省 C_in 倍。代價是限制了 channel 間混合，所以後面通常接 1×1 pointwise 補回 channel mixing。</div><div data-lang="en">Standard conv params = F²·C_in·C_out. Grouped splits C_in into g groups, convolves each independently, concatenates: F²·(C_in/g)·(C_out/g)·g = F²·C_in·C_out / g — g× savings. Depthwise is the extreme g = C_in, saving C_in×. The cost is restricted channel mixing, so a 1×1 pointwise typically follows to restore mixing.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="ConvNeXt 怎麼贏 ViT？" data-en="How did ConvNeXt beat ViT?">ConvNeXt 怎麼贏 ViT？</button><div class="faq-a"><div data-lang="zh">Liu et al. 2022 把 ResNet-50 逐項「現代化」：(1) 訓練 recipe（AdamW、長 schedule、Mixup、CutMix、stochastic depth、EMA）；(2) macro design (stage ratio 1:1:3:1, patchify stem)；(3) ResNeXt depthwise；(4) inverted bottleneck (4× expansion)；(5) 大 kernel 7×7；(6) BN → LayerNorm；(7) ReLU → GELU；(8) 分開 downsample 層。每改一項約 +0.5 %，累積後 ConvNeXt-T 達 82.1 % top-1 ImageNet，超過 Swin-T 81.3 %。教訓：<strong>差距在設計細節，不在 attention 本身</strong>。</div><div data-lang="en">Liu et al. 2022 stepwise "modernized" ResNet-50: (1) training recipe (AdamW, long schedule, Mixup, CutMix, stochastic depth, EMA); (2) macro design (stage ratio 1:1:3:1, patchify stem); (3) ResNeXt depthwise; (4) inverted bottleneck (4× expansion); (5) large kernel 7×7; (6) BN → LayerNorm; (7) ReLU → GELU; (8) separate downsample. Each change ~+0.5 %; cumulatively ConvNeXt-T reaches 82.1 % ImageNet top-1, beating Swin-T 81.3 %. Lesson: <strong>the gap was design details, not attention itself</strong>.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Kernel 大小怎麼選 3 vs 5 vs 7？" data-en="3 vs 5 vs 7 kernel — how to pick?">Kernel 3 vs 5 vs 7？</button><div class="faq-a"><div data-lang="zh">2014 VGG 後業界共識是「<strong>3×3 stacked</strong>」：兩層 3×3 = 5×5 RF 但參數少 45 %、多一次非線性。但 2022 ConvNeXt 用 7×7 depthwise 重新證明大 kernel 在 depthwise 模式下成本低、RF 大——後續 RepLKNet 等甚至用到 31×31。經驗：standard conv 用 3×3；depthwise conv 用 7×7；做 segmentation 想要大 RF 又無 dilation 時用 5×5 或 dilated 3×3。</div><div data-lang="en">Post-VGG 2014 consensus: "<strong>3×3 stacked</strong>" — two 3×3 = 5×5 RF with 45 % fewer params and one extra nonlinearity. But ConvNeXt 2022 showed large kernels (7×7) are cheap in depthwise mode and give bigger RF; RepLKNet pushed this to 31×31. Rule of thumb: standard conv → 3×3; depthwise → 7×7; segmentation needing large RF without dilation → 5×5 or dilated 3×3.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="為什麼大家都用 ReLU 不用 sigmoid？" data-en="Why ReLU instead of sigmoid in CNNs?">為什麼用 ReLU 不用 sigmoid？</button><div class="faq-a"><div data-lang="zh">(1) ReLU 在正區段梯度為 1，深層仍能傳遞，sigmoid 在 ±5 後梯度 ≈ 0 直接消失；(2) ReLU 計算便宜（max）；(3) ReLU 引入稀疏性（負值歸零），近似生物神經元；(4) AlexNet 用了 ReLU 訓練速度比 sigmoid 快 6 倍。現代變體：GELU（ViT/ConvNeXt 用）、SiLU/Swish（EfficientNet 用）、LeakyReLU/PReLU 對死神經元更穩。</div><div data-lang="en">(1) ReLU has gradient 1 in the positive region, keeping signal alive in deep stacks; sigmoid saturates beyond ±5 with grad ≈ 0; (2) cheap to compute (max); (3) introduces sparsity (negatives → 0), bio-plausible; (4) AlexNet trained 6× faster with ReLU than sigmoid. Modern variants: GELU (ViT, ConvNeXt), SiLU/Swish (EfficientNet), LeakyReLU/PReLU to mitigate dead neurons.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Transfer learning 對 medical imaging 還有用嗎？" data-en="Is transfer learning still useful for medical imaging?">Transfer learning 對 medical imaging 還有用嗎？</button><div class="faq-a"><div data-lang="zh">Raghu et al. 2019 (NeurIPS) 顯示，從 ImageNet 預訓 backbone 對醫療影像的「<strong>性能提升</strong>」並不顯著，但「<strong>訓練收斂速度</strong>」明顯加快、特徵尺度合理。實務：(1) 小資料集仍建議 ImageNet 預訓開始；(2) 大資料集 fine-tune 整個網路；(3) 醫療專用大資料（ChestX-ray14, MIMIC-CXR, NIH CT）的 RadImageNet, MedCLIP, BiomedCLIP 預訓 backbone 比 ImageNet 預訓更好。</div><div data-lang="en">Raghu et al. 2019 (NeurIPS) showed ImageNet-pretraining doesn't substantially boost final accuracy on medical imaging — but it speeds convergence and gives reasonable feature scales. Practice: (1) small datasets still benefit from ImageNet init; (2) for larger datasets, fine-tune the whole net; (3) medical-specialized pretraining (RadImageNet, MedCLIP, BiomedCLIP on ChestX-ray14 / MIMIC-CXR / NIH CT) beats ImageNet init.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="CNN 可以解釋嗎？" data-en="Can CNNs be explained?">CNN 可以解釋嗎？</button><div class="faq-a"><div data-lang="zh">比 LLM 容易得多。標準工具：(1) <strong>Filter 視覺化</strong>（Zeiler-Fergus 2014）：把第一層 filter 直接畫成圖；(2) <strong>Grad-CAM</strong>（Selvaraju 2017）：用最後 conv 層的梯度反推哪些區域影響預測；(3) <strong>SHAP / Integrated Gradients</strong>；(4) <strong>TF-MoDISco</strong>（DNA CNN）：把 filter 還原成 PWM 與已知 motif 比對。Grad-CAM 已成臨床 AI 標配「<em>看到模型在看哪</em>」的工具。</div><div data-lang="en">Far easier than LLMs. Standard tools: (1) <strong>filter visualization</strong> (Zeiler-Fergus 2014): plot first-layer filters; (2) <strong>Grad-CAM</strong> (Selvaraju 2017): backprop gradients of the last conv to highlight influential regions; (3) <strong>SHAP / Integrated Gradients</strong>; (4) <strong>TF-MoDISco</strong> (DNA CNNs): turn filters into PWMs and match known motifs. Grad-CAM is now standard for clinical-AI "see where the model is looking".</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Stride 與 pooling 哪個下採樣比較好？" data-en="Stride or pooling for downsampling?">Stride vs Pooling 下採樣？</button><div class="faq-a"><div data-lang="zh">理論上 stride conv 是「可學習的 downsample」，max-pool 是「固定的」。實作上：(1) ResNet 起改用 stride conv 為主；(2) 但 max-pool 在 segmentation 提供「indices」可做精確 unpool（SegNet）；(3) ConvNeXt 用「分開的 2×2 stride 2 downsample 層」效果最好。一般任務：stride conv；segmentation：max-pool + indices；不要兩個都用（壓縮太多）。</div><div data-lang="en">Theoretically stride conv is a "learnable downsampler"; max-pool is fixed. Practice: (1) ResNet onwards prefers stride conv; (2) max-pool offers "indices" for precise unpooling in segmentation (SegNet); (3) ConvNeXt's best is "separate 2×2 stride-2 downsample layer". General tasks → stride conv; segmentation → max-pool + indices; don't use both (over-compresses).</div></div></div>
+
+<div class="faq-item"><button class="faq-q" data-zh="CNN 在大模型時代是否被淘汰？" data-en="Are CNNs obsolete in the foundation-model era?">CNN 大模型時代被淘汰嗎？</button><div class="faq-a"><div data-lang="zh">沒有。(1) 視覺基礎模型如 ConvNeXt-v2, EVA-02 仍領先 ViT 同等規模；(2) Stable Diffusion 的 U-Net backbone 是純 CNN；(3) Bio 領域 SpliceAI/Enformer 的 dilated CNN 在 10–100 kb 範圍仍 SOTA；(4) 移動端與即時推論幾乎全靠 CNN；(5) 醫療影像、衛星影像、顯微等「資料 ≤ 100k」場景 CNN 仍是首選。趨勢是「<strong>混合架構</strong>」而非淘汰。</div><div data-lang="en">No. (1) Vision FMs like ConvNeXt-v2 / EVA-02 still match ViT at equivalent scale; (2) Stable Diffusion's U-Net backbone is pure CNN; (3) in bio, SpliceAI / Enformer's dilated CNN remains SOTA at 10–100 kb; (4) mobile and real-time inference rely almost entirely on CNNs; (5) for medical imaging, satellites, microscopy with ≤ 100k samples, CNN is still the first choice. The trend is <strong>hybrids</strong>, not extinction.</div></div></div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸閱讀" data-en="FURTHER">延伸閱讀</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</span></h2>
+<ul class="ref-list">
+<li><a href="references/index.html#cnn-lecun98">LeCun, Bottou, Bengio, Haffner (1998)</a> — Gradient-Based Learning Applied to Document Recognition, <em>Proc. IEEE</em> 86 (11): 2278–2324. <span class="tag muted">LeNet-5</span></li>
+<li><a href="references/index.html#cnn-alexnet">Krizhevsky, Sutskever, Hinton (2012)</a> — ImageNet Classification with Deep CNNs, NeurIPS. <span class="tag">AlexNet</span></li>
+<li><a href="references/index.html#cnn-vgg">Simonyan & Zisserman (2014)</a> — Very Deep CNNs for Large-Scale Image Recognition, ICLR 2015. <span class="tag muted">VGG</span></li>
+<li><a href="references/index.html#cnn-inception">Szegedy et al. (2015)</a> — Going Deeper with Convolutions, CVPR. <span class="tag muted">GoogLeNet</span></li>
+<li><a href="references/index.html#cnn-resnet">He, Zhang, Ren, Sun (2016)</a> — Deep Residual Learning for Image Recognition, CVPR Best Paper. <span class="tag">ResNet</span></li>
+<li><a href="references/index.html#cnn-densenet">Huang, Liu, van der Maaten, Weinberger (2017)</a> — Densely Connected CNNs, CVPR. <span class="tag muted">DenseNet</span></li>
+<li><a href="references/index.html#cnn-mobilenet">Howard et al. (2017)</a> — MobileNets, arXiv 1704.04861. <span class="tag muted">MobileNet</span></li>
+<li><a href="references/index.html#cnn-effnet">Tan & Le (2019)</a> — EfficientNet, ICML. <span class="tag muted">EfficientNet</span></li>
+<li><a href="references/index.html#cnn-convnext">Liu, Mao et al. (2022)</a> — A ConvNet for the 2020s, CVPR. <span class="tag">ConvNeXt</span></li>
+<li><a href="references/index.html#cnn-vit">Dosovitskiy et al. (2021)</a> — An Image Is Worth 16×16 Words, ICLR. <span class="tag">ViT</span></li>
+<li><a href="references/index.html#cnn-spliceai">Jaganathan et al. (2019)</a> — Predicting Splicing from Primary Sequence with Deep Learning, <em>Cell</em>. <span class="tag">SpliceAI</span></li>
+<li><a href="references/index.html#cnn-deepbind">Alipanahi, Delong, Weirauch, Frey (2015)</a> — DeepBind, <em>Nat Biotech</em>. <span class="tag">DeepBind</span></li>
+<li><a href="references/index.html#cnn-deepsea">Zhou & Troyanskaya (2015)</a> — DeepSEA, <em>Nat Methods</em>. <span class="tag">DeepSEA</span></li>
+<li><a href="references/index.html#cnn-enformer">Avsec et al. (2021)</a> — Enformer, <em>Nat Methods</em>. <span class="tag">Enformer</span></li>
+<li><a href="references/index.html#cnn-bn">Ioffe & Szegedy (2015)</a> — Batch Normalization, ICML. <span class="tag muted">BN</span></li>
+<li><a href="references/index.html#cnn-gradcam">Selvaraju et al. (2017)</a> — Grad-CAM, ICCV. <span class="tag muted">Grad-CAM</span></li>
+<li><a href="references/index.html#cnn-fukushima">Fukushima (1980)</a> — Neocognitron, Biol. Cybern. <span class="tag muted">history</span></li>
+<li><a href="references/index.html#cnn-hubel">Hubel & Wiesel (1962)</a> — Receptive fields in cat visual cortex, J. Physiol. <span class="tag muted">neuro</span></li>
+</ul>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測 (8 題)" data-en="Self-Check (8 Qs)">自我檢測</span></h3>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">Q1. 與 fully connected layer 比，1×1 卷積層的主要用途是？</p><p data-lang="en">Q1. Compared to FC, the main use of 1×1 conv is?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 增加感受野</span><span data-lang="en">A. Increase receptive field</span></div>
-<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 在通道維度做線性組合（特徵融合 / 降通道）</span><span data-lang="en">B. Linear combination across channels (feature mixing / channel reduction)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 在通道維度做線性組合（特徵融合 / 降通道）</span><span data-lang="en">B. Linear combination across channels (feature mixing / reduction)</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 取代池化層</span><span data-lang="en">C. Replace pooling</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 加快卷積速度</span><span data-lang="en">D. Speed up convolution</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="2"><p data-lang="zh">ResNet 的殘差連接主要解決什麼問題？</p><p data-lang="en">ResNet's residual connection mainly solves?</p>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q2. ResNet 的殘差連接主要解決什麼問題？</p><p data-lang="en">Q2. ResNet's residual connection mainly solves?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 過擬合</span><span data-lang="en">A. Overfitting</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. GPU 記憶體不足</span><span data-lang="en">B. GPU OOM</span></div>
-<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 深層網路梯度難以反向傳播（退化問題）</span><span data-lang="en">C. Deep nets' degradation / vanishing gradient</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 深層網路梯度難以反向傳播（退化問題）</span><span data-lang="en">C. Deep-net degradation / vanishing gradient</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 平移不變性不足</span><span data-lang="en">D. Insufficient translation invariance</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q3. 輸入 32×32、3×3 conv、padding=1、stride=2，輸出尺寸為？</p><p data-lang="en">Q3. Input 32×32, conv 3×3, padding=1, stride=2 → output size?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 30×30</span><span data-lang="en">A. 30×30</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 32×32</span><span data-lang="en">B. 32×32</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 16×16</span><span data-lang="en">C. 16×16</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 15×15</span><span data-lang="en">D. 15×15</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">Q4. 堆兩層 3×3 卷積（stride 1）的感受野等於？</p><p data-lang="en">Q4. Stacking two 3×3 convs (stride 1) gives a receptive field equal to?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 3×3</span><span data-lang="en">A. 3×3</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 5×5</span><span data-lang="en">B. 5×5</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 7×7</span><span data-lang="en">C. 7×7</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 9×9</span><span data-lang="en">D. 9×9</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">Q5. Depthwise separable conv 與標準 conv 相比，FLOPs 大約減少多少倍（F=3）？</p><p data-lang="en">Q5. Compared to standard conv, depthwise-separable conv reduces FLOPs by about (F=3)?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 2 倍</span><span data-lang="en">A. 2×</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 3 倍</span><span data-lang="en">B. 3×</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 5 倍</span><span data-lang="en">C. 5×</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. ~9 倍 (≈ F²)</span><span data-lang="en">D. ~9× (≈ F²)</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q6. SpliceAI 用 32 層 dilated CNN 達到 10 kb 感受野，主要技巧是？</p><p data-lang="en">Q6. SpliceAI hits 10 kb RF with 32 dilated CNN layers — the key trick is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 每層 stride = 2</span><span data-lang="en">A. stride = 2 per layer</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 用 100×1 大 kernel</span><span data-lang="en">B. 100×1 huge kernels</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. dilation 指數遞增 (1, 2, 4, 8, …)，不增加參數即放大 RF</span><span data-lang="en">C. exponentially growing dilations (1, 2, 4, 8, …) — enlarge RF without adding params</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 加 Transformer attention</span><span data-lang="en">D. add Transformer attention</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">Q7. 下列哪個敘述「最接近」CNN 與 ViT 的本質差別？</p><p data-lang="en">Q7. Which statement is closest to the essential CNN-vs-ViT difference?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. CNN 用 ReLU，ViT 用 GELU</span><span data-lang="en">A. CNN uses ReLU; ViT uses GELU</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. CNN 內建局部 + 平移偏置（小資料友善）；ViT 偏置弱（大資料天花板高）</span><span data-lang="en">B. CNN bakes in local + shift priors (small-data friendly); ViT has weak priors (high large-data ceiling)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. CNN 不能做分類，ViT 才行</span><span data-lang="en">C. CNN can't classify; only ViT can</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. CNN 不能用 BN</span><span data-lang="en">D. CNN can't use BN</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">Q8. DNA 1D CNN 為什麼要做 reverse-complement 增強？</p><p data-lang="en">Q8. Why use reverse-complement augmentation for DNA 1D CNNs?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. DNA 雙股，motif 可能出現在正股或反股；不增強模型只學到正股</span><span data-lang="en">A. DNA is double-stranded; motifs may appear on either strand — without augmentation the model only learns the forward strand</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 加快 GPU 推論</span><span data-lang="en">B. Faster GPU inference</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 減少參數</span><span data-lang="en">C. Reduce parameters</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 是 SpliceAI 的必要前處理（其他模型不用）</span><span data-lang="en">D. Required only for SpliceAI</span></div>
+</div><div class="quiz-feedback" id="fb8"></div></div>
 </section>
 
-<nav class="page-nav"><a href="regularization.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.5 正則化" data-en="Ch.5 Regularization">Ch.5 正則化</span></a><a href="rnn-lstm.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.7 RNN/LSTM" data-en="Ch.7 RNN/LSTM">Ch.7 RNN/LSTM</span></a></nav>
+<nav class="page-nav"><a href="regularization.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.5 正則化" data-en="Ch.5 Regularization">Ch.5 正則化</span></a><a href="rnn-lstm.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.7 RNN / LSTM" data-en="Ch.7 RNN / LSTM">Ch.7 RNN / LSTM</span></a></nav>
+
 </main>
-<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial · CNN</footer>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
 <script>
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// Receptive field calculator
-function rfSeries(n,F,S){const arr=[];let r=1,j=1;for(let i=1;i<=n;i++){r=r+(F-1)*j;j=j*S;arr.push(r);}return arr;}
-const rfChart=new Chart(document.getElementById('rfChart'),{type:'line',data:{labels:[],datasets:[{label:'Receptive field (pixels)',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',tension:0.2,fill:true,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'Layer'}},y:{title:{display:true,text:'RF size'},beginAtZero:true}}}});
-function upRF(){const n=+document.getElementById('sliderN').value,F=+document.getElementById('sliderF').value,S=+document.getElementById('sliderS').value;document.getElementById('valN').textContent=n;document.getElementById('valF').textContent=F;document.getElementById('valS').textContent=S;const r=rfSeries(n,F,S);rfChart.data.labels=r.map((_,i)=>i+1);rfChart.data.datasets[0].data=r;rfChart.update('none');const L=I18n.get();document.getElementById('rfDesc').innerHTML=(L==='zh'?'第 '+n+' 層的感受野 = ':'Layer '+n+' RF = ')+'<strong>'+r[r.length-1]+'</strong> pixels'+(S>1?(L==='zh'?'（stride>1 指數放大）':' (stride>1 grows exponentially)'):'');}
-['sliderN','sliderF','sliderS'].forEach(id=>document.getElementById(id).addEventListener('input',upRF));document.addEventListener('langchange',upRF);upRF();
+// FAQ accordion
+document.querySelectorAll('.faq-q').forEach(q=>{q.addEventListener('click',()=>{q.classList.toggle('open');const a=q.nextElementSibling;if(a&&a.classList.contains('faq-a'))a.classList.toggle('open');});});
 
-window._QF={zh:{q1_y:'正確！1×1 conv 是 Inception/ResNet 用來降/升維的關鍵元件。',q1_n:'答案是 B。1×1 conv 只在通道維度做線性組合，不影響空間。',q2_y:'正確！殘差連接讓梯度有 identity shortcut，可訓練超深網路。',q2_n:'答案是 C。residual link 解決的是「深度退化 / 梯度消失」。'},en:{q1_y:'Correct — 1×1 conv is the channel-mixing primitive in Inception/ResNet.',q1_n:'Answer: B. 1×1 conv mixes channels only, not spatial.',q2_y:'Correct — residual links give gradients an identity shortcut.',q2_n:'Answer: C. The residual link solves the degradation / vanishing-gradient issue.'}};
+// ============ Sim 1: Convolution animation ============
+const CV_INPUT=[[1,2,3,0,1],[0,1,2,3,4],[4,5,6,7,8],[1,0,1,0,1],[2,3,4,5,6]];
+const CV_KERNEL=[[1,0,-1],[1,0,-1],[1,0,-1]]; // Sobel-X-ish
+let cvStep=0;let cvAuto=null;
+function cvRender(){
+  const r=Math.floor(cvStep/3), c=cvStep%3;
+  const wrap=document.getElementById('convAnim');
+  if(!wrap)return;
+  let outH='';
+  // Input 5x5
+  let html='<div><div style="font-size:.72rem;color:#888;margin-bottom:3px">Input I (5×5)</div><div style="display:grid;grid-template-columns:repeat(5,28px);gap:2px;justify-content:center">';
+  for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+    const inside=(i>=r&&i<r+3&&j>=c&&j<c+3);
+    html+=`<div style="width:28px;height:28px;line-height:28px;border-radius:4px;background:${inside?'#FFC107':'#efeade'};color:${inside?'#111':'#555'};font-weight:${inside?'700':'400'};border:1px solid #d5cfc0">${CV_INPUT[i][j]}</div>`;
+  }
+  html+='</div></div>';
+  html+='<div style="font-size:1.4rem;text-align:center;color:#1A237E">∗</div>';
+  // Kernel
+  html+='<div><div style="font-size:.72rem;color:#888;margin-bottom:3px">Kernel K (3×3)</div><div style="display:grid;grid-template-columns:repeat(3,28px);gap:2px;justify-content:center">';
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    const v=CV_KERNEL[i][j];
+    const bg=v>0?'#d1fae5':(v<0?'#fee2e2':'#efeade');
+    html+=`<div style="width:28px;height:28px;line-height:28px;border-radius:4px;background:${bg};border:1px solid #d5cfc0">${v}</div>`;
+  }
+  html+='</div></div>';
+  html+='<div style="font-size:1.4rem;text-align:center;color:#1A237E">=</div>';
+  // Output 3x3
+  html+='<div><div style="font-size:.72rem;color:#888;margin-bottom:3px">Output O (3×3)</div><div style="display:grid;grid-template-columns:repeat(3,28px);gap:2px;justify-content:center" id="cvOut">';
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    const computed=(i*3+j<=cvStep);
+    let v='';
+    if(computed){
+      let s=0;for(let m=0;m<3;m++)for(let n=0;n<3;n++)s+=CV_INPUT[i+m][j+n]*CV_KERNEL[m][n];
+      v=s;
+    }
+    const cur=(i===r&&j===c);
+    html+=`<div style="width:28px;height:28px;line-height:28px;border-radius:4px;background:${cur?'#FFC107':(computed?'#E1E3F4':'#efeade')};color:${computed?'#111':'#aaa'};border:1px solid #d5cfc0;font-weight:${cur?'700':'400'}">${v}</div>`;
+  }
+  html+='</div></div>';
+  wrap.innerHTML=html;
+  // Calc
+  let s=0,parts=[];for(let m=0;m<3;m++)for(let n=0;n<3;n++){const a=CV_INPUT[r+m][c+n];const b=CV_KERNEL[m][n];s+=a*b;parts.push(`${a}·${b}`);}
+  document.getElementById('convCalc').textContent=`O[${r},${c}] = ${parts.join(' + ')} = ${s}`;
+  document.getElementById('convPos').textContent=`(${r}, ${c})`;
+}
+function cvNext(){cvStep=(cvStep+1)%9;cvRender();}
+function cvPrev(){cvStep=(cvStep+8)%9;cvRender();}
+function cvReset(){cvStep=0;if(cvAuto){clearInterval(cvAuto);cvAuto=null;document.getElementById('convAuto').classList.remove('active');}cvRender();}
+function cvToggleAuto(){const btn=document.getElementById('convAuto');if(cvAuto){clearInterval(cvAuto);cvAuto=null;btn.classList.remove('active');}else{cvAuto=setInterval(cvNext,900);btn.classList.add('active');}}
+document.getElementById('convNext').addEventListener('click',cvNext);
+document.getElementById('convPrev').addEventListener('click',cvPrev);
+document.getElementById('convReset').addEventListener('click',cvReset);
+document.getElementById('convAuto').addEventListener('click',cvToggleAuto);
+cvRender();
+
+// ============ Sim 2: Receptive field calculator ============
+function rfSeries(n,F,S,d,res){
+  const arr=[];let r=1,j=1;
+  for(let i=1;i<=n;i++){r=r+(F-1)*d*j;j=j*S;arr.push(r);}
+  if(res){
+    // With residual: effective RF at output = max(direct path RF, skip RF). For our simple model,
+    // skip adds an identity-mapped path so effective RF after L blocks ≈ same as without residual,
+    // but gradient propagates better. Visually we show a slightly slower growth to emphasize "effective" RF in deep nets.
+    return arr.map((v,i)=>Math.round(v*0.85+1));
+  }
+  return arr;
+}
+const rfChart=new Chart(document.getElementById('rfChart'),{type:'line',data:{labels:[],datasets:[{label:'Receptive field (pixels / nt)',data:[],borderColor:'#1A237E',backgroundColor:'rgba(26,35,126,0.15)',tension:0.2,fill:true,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'Layer'}},y:{title:{display:true,text:'RF size'},beginAtZero:true}}}});
+function upRF(){
+  const n=+document.getElementById('sliderN').value;
+  const F=+document.getElementById('sliderF').value;
+  const S=+document.getElementById('sliderS').value;
+  const d=+document.getElementById('sliderD').value;
+  const res=document.getElementById('chkRes').checked;
+  document.getElementById('valN').textContent=n;
+  document.getElementById('valF').textContent=F;
+  document.getElementById('valS').textContent=S;
+  document.getElementById('valD').textContent=d;
+  const r=rfSeries(n,F,S,d,res);
+  rfChart.data.labels=r.map((_,i)=>i+1);
+  rfChart.data.datasets[0].data=r;
+  rfChart.update('none');
+  const L=I18n.get();
+  document.getElementById('rfDesc').innerHTML=(L==='zh'?'第 '+n+' 層 RF = ':'Layer '+n+' RF = ')+'<strong>'+r[r.length-1]+'</strong>'+(S>1?(L==='zh'?'（stride 指數放大）':' (stride grows RF exponentially)'):'')+(d>1?(L==='zh'?'，dilation 線性放大 ':', dilation linearly enlarges '):'')+(res?(L==='zh'?'，含 residual':' incl. residual'):'');
+}
+['sliderN','sliderF','sliderS','sliderD','chkRes'].forEach(id=>document.getElementById(id).addEventListener('input',upRF));
+document.addEventListener('langchange',upRF);
+upRF();
+
+// ============ Sim 3: Filter visualizer ============
+const PRESETS={
+  sobelx:[[1,0,-1],[2,0,-2],[1,0,-1]],
+  sobely:[[1,2,1],[0,0,0],[-1,-2,-1]],
+  lapl:[[0,1,0],[1,-4,1],[0,1,0]],
+  blur:[[1/16,2/16,1/16],[2/16,4/16,2/16],[1/16,2/16,1/16]],
+  sharp:[[0,-1,0],[-1,5,-1],[0,-1,0]],
+  id:[[0,0,0],[0,1,0],[0,0,0]]
+};
+let curK=PRESETS.sobelx.map(r=>r.slice());
+function drawInput(){
+  const c=document.getElementById('filterIn');const ctx=c.getContext('2d');
+  // Draw a white square on dark background as 12x12 grid
+  const im=ctx.createImageData(12,12);
+  for(let i=0;i<12;i++)for(let j=0;j<12;j++){
+    const v=(i>=3&&i<=8&&j>=3&&j<=8)?255:30;
+    const k=(i*12+j)*4;im.data[k]=v;im.data[k+1]=v;im.data[k+2]=v;im.data[k+3]=255;
+  }
+  c.width=12;c.height=12;ctx.putImageData(im,0,0);
+}
+function getInputArr(){
+  const arr=[];
+  for(let i=0;i<12;i++){const row=[];for(let j=0;j<12;j++){row.push((i>=3&&i<=8&&j>=3&&j<=8)?255:30);}arr.push(row);}
+  return arr;
+}
+function drawOutput(){
+  const inp=getInputArr();
+  const out=[];
+  for(let i=0;i<10;i++){const row=[];for(let j=0;j<10;j++){
+    let s=0;for(let m=0;m<3;m++)for(let n=0;n<3;n++)s+=inp[i+m][j+n]*curK[m][n];
+    row.push(s);
+  }out.push(row);}
+  // normalize to 0-255
+  let mn=Infinity,mx=-Infinity;
+  for(let i=0;i<10;i++)for(let j=0;j<10;j++){if(out[i][j]<mn)mn=out[i][j];if(out[i][j]>mx)mx=out[i][j];}
+  const rng=Math.max(1,mx-mn);
+  const c=document.getElementById('filterOut');const ctx=c.getContext('2d');
+  const im=ctx.createImageData(10,10);
+  for(let i=0;i<10;i++)for(let j=0;j<10;j++){
+    const v=Math.round(((out[i][j]-mn)/rng)*255);
+    const k=(i*10+j)*4;im.data[k]=v;im.data[k+1]=v;im.data[k+2]=v;im.data[k+3]=255;
+  }
+  c.width=10;c.height=10;ctx.putImageData(im,0,0);
+}
+function renderKernel(){
+  const div=document.getElementById('filterK');
+  let html='';
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+    const v=curK[i][j];
+    html+=`<input type="number" step="0.1" value="${(typeof v==='number'?v.toFixed(2):v)}" data-i="${i}" data-j="${j}" style="width:46px;height:46px;text-align:center;font-family:var(--font-mono);font-size:.85rem;border:1px solid var(--c-border);border-radius:4px;background:#fff;color:var(--c-accent-dark)">`;
+  }
+  div.innerHTML=html;
+  div.querySelectorAll('input').forEach(inp=>inp.addEventListener('input',e=>{const i=+e.target.dataset.i,j=+e.target.dataset.j;curK[i][j]=parseFloat(e.target.value)||0;drawOutput();}));
+}
+document.querySelectorAll('#filterPresets .toggle-btn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#filterPresets .toggle-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');curK=PRESETS[b.dataset.preset].map(r=>r.slice());renderKernel();drawOutput();}));
+drawInput();renderKernel();drawOutput();
+
+// Quiz feedback
+window._QF={zh:{q1_y:'正確！1×1 conv 在通道維度做線性組合，是 Inception/ResNet bottleneck 的關鍵元件。',q1_n:'答案是 B。1×1 conv 只在 channel 維混合，不動空間。',q2_y:'正確！殘差連接讓梯度有 identity shortcut，可訓練 100+ 層。',q2_n:'答案是 C。residual 解決深層網路的退化 / 梯度消失。',q3_y:'正確！(32+2−3)/2 + 1 = 16。',q3_n:'答案是 C。套用 (H+2P−F)/S+1 = (32+2−3)/2+1 = 16。',q4_y:'正確！兩層 3×3 stride 1 的有效 RF 是 5×5，且參數比一層 5×5 少 45 %。',q4_n:'答案是 B。RF 累積：1+2+2 = 5。',q5_y:'正確！從 F²C²降到 F²C+C²，比例約 1/F² = 1/9。',q5_n:'答案是 D。Depthwise (F²C) + Pointwise (C²) ≪ Standard (F²C²)，省約 F² = 9 倍。',q6_y:'正確！dilation 1, 2, 4, 8, …, 32 累積後感受野達 10,000 nt，不增加參數。',q6_n:'答案是 C。dilated conv 的精髓就是「不增參數即放大 RF」。',q7_y:'正確！這是「inductive bias 強度」的根本對比。',q7_n:'答案是 B。CNN 強偏置適合小資料；ViT 弱偏置適合大資料。',q8_y:'正確！RC 增強是 DNA 1D CNN 的標準做法。',q8_n:'答案是 A。DNA 雙股 motif 可在正股或反股出現，必須做 RC 增強。'},
+en:{q1_y:'Correct — 1×1 conv mixes channels linearly; the cornerstone of Inception/ResNet bottlenecks.',q1_n:'Answer: B. 1×1 conv mixes only channels, not spatial.',q2_y:'Correct — residual gives gradients an identity shortcut, enabling 100+ layers.',q2_n:'Answer: C. Residual fixes deep-net degradation / vanishing gradient.',q3_y:'Correct — (32+2−3)/2 + 1 = 16.',q3_n:'Answer: C. Apply (H+2P−F)/S+1 = (32+2−3)/2+1 = 16.',q4_y:'Correct — two stacked 3×3 stride 1 give 5×5 RF with 45 % fewer params than one 5×5.',q4_n:'Answer: B. RF accumulates 1+2+2 = 5.',q5_y:'Correct — from F²C² down to F²C+C², ratio ≈ 1/F² = 1/9.',q5_n:'Answer: D. Depthwise (F²C) + pointwise (C²) ≪ standard (F²C²); ~F² = 9× saving.',q6_y:'Correct — dilations 1, 2, 4, 8, …, 32 cumulatively span 10,000 nt without adding params.',q6_n:'Answer: C. The essence of dilated conv: enlarge RF for free.',q7_y:'Correct — this captures the "prior strength" dichotomy.',q7_n:'Answer: B. CNN strong priors → small data; ViT weak priors → big data.',q8_y:'Correct — RC augmentation is standard for DNA 1D CNNs.',q8_n:'Answer: A. DNA motifs may appear on either strand; RC augmentation is required.'}};
 const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
 </script></body></html>

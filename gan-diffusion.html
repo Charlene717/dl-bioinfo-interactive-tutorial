@@ -3,149 +3,886 @@
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 10 / 14</div><h1 data-zh="GAN 與 Diffusion 模型" data-en="GAN & Diffusion Models">GAN 與 Diffusion</h1><p class="subtitle" data-lang="zh">兩種主流生成範式——對抗博弈 vs. 漸進去噪。</p><p class="subtitle" data-lang="en">Two flagship generative paradigms — adversarial play vs. iterative denoising.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 10 / 14</div><h1 data-zh="GAN 與 Diffusion 模型" data-en="GAN & Diffusion Models">GAN 與 Diffusion</h1><p class="subtitle" data-lang="zh">兩種主流生成範式——對抗博弈 vs. 漸進去噪；從 Goodfellow 2014 到 AlphaFold 3 / RFdiffusion。</p><p class="subtitle" data-lang="en">Two flagship generative paradigms — adversarial play vs. iterative denoising; from Goodfellow 2014 to AlphaFold 3 / RFdiffusion.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="GAN" data-en="GAN">GAN</div><h2 data-zh="生成對抗網路 (GAN)" data-en="Generative Adversarial Networks">GAN</h2>
-<div data-lang="zh"><p>Goodfellow et al. 2014 提出 GAN：<strong>生成器 G</strong> 從噪聲 z 生成假樣本 G(z)；<strong>判別器 D</strong> 區分真實 x 與假樣本。兩者在 minimax 博弈中互相提升。</p></div>
-<div data-lang="en"><p>Goodfellow et al. 2014: a <strong>generator G</strong> maps noise z to fake samples G(z); a <strong>discriminator D</strong> distinguishes real x from fake. Both improve through a minimax game.</p></div>
 
-<div class="math-block"><span class="math-label">EQ 10.1 · GAN minimax objective</span>
-<div style="font-size:1rem;text-align:center;padding:8px 0;line-height:1.8">
-min<sub>G</sub> max<sub>D</sub> V(D,G) = E<sub>x~p<sub>data</sub></sub>[log D(x)] + E<sub>z~p<sub>z</sub></sub>[log(1 − D(G(z)))]
-</div>
-<div class="math-note" data-lang="zh">D 想把 log D(x) 拉到 1、log(1−D(G(z))) 拉到 1（即 D(G(z))→0）；G 想騙過 D，把 log(1−D(G(z))) 拉到 0（即 D(G(z))→1）。理論上的納許均衡是 p<sub>G</sub> = p<sub>data</sub>。</div>
-<div class="math-note" data-lang="en">D wants both terms → 1; G fools D so D(G(z))→1. The Nash equilibrium is p<sub>G</sub> = p<sub>data</sub>.</div>
-</div>
-
-<h3 data-zh="實戰陷阱" data-en="Training Pitfalls">實戰陷阱</h3>
-<ul style="margin-left:24px">
-<li data-lang="zh"><strong>模式坍塌 (mode collapse)：</strong>G 只學會生成少數樣本騙過 D。解法：WGAN-GP、Spectral Norm、minibatch discrimination。</li>
-<li data-lang="en"><strong>Mode collapse:</strong> G generates only a few modes to fool D. Fixes: WGAN-GP, spectral norm, minibatch discrimination.</li>
-<li data-lang="zh"><strong>梯度消失：</strong>D 太強時 log(1−D(G(z))) 飽和；改用 non-saturating loss −log D(G(z))。</li>
-<li data-lang="en"><strong>Vanishing gradient:</strong> when D is too strong, log(1−D(G(z))) saturates; use non-saturating −log D(G(z)).</li>
-<li data-lang="zh"><strong>訓練不穩：</strong>兩個網路同時更新，平衡敏感；常用 TTUR（不同 lr）。</li>
-<li data-lang="en"><strong>Instability:</strong> two networks update simultaneously — sensitive to balance; TTUR (different lrs) helps.</li>
-</ul>
-
-<h3>WGAN, StyleGAN, BigGAN, Conditional GAN</h3>
-<div data-lang="zh"><p><strong>WGAN (2017)</strong> 用 Wasserstein 距離取代 JS 散度，理論更穩；<strong>WGAN-GP</strong> 加梯度懲罰；<strong>StyleGAN (2018-2020)</strong> 引入 AdaIN style modulation，產生高解析人臉；<strong>cGAN</strong> 在 G/D 都加入條件 c（類別、文字、影像）。</p></div>
-<div data-lang="en"><p><strong>WGAN (2017)</strong> replaces JS divergence with Wasserstein; <strong>WGAN-GP</strong> adds gradient penalty; <strong>StyleGAN (2018-2020)</strong> uses AdaIN style modulation for high-res faces; <strong>cGAN</strong> conditions G/D on c (class/text/image).</p></div>
-</section>
-
-<section class="section"><div class="section-label" data-zh="Diffusion" data-en="DIFFUSION">Diffusion</div><h2 data-zh="擴散模型 (Diffusion Models)" data-en="Diffusion Models">擴散模型</h2>
-<div data-lang="zh"><p>從 Ho et al. 2020 的 DDPM 開始，diffusion 成為新的生成霸主（DALL-E 2, Stable Diffusion, AlphaFold 3）。核心想法：</p>
-<ol style="margin-left:24px">
-<li><strong>Forward process：</strong>固定的 Markov 鏈，把資料 x₀ 漸進加高斯噪聲到 x_T ≈ N(0, I)。</li>
-<li><strong>Reverse process：</strong>學一個神經網路反轉這個過程，從噪聲 x_T 一步步去噪到 x₀。</li>
-</ol></div>
-<div data-lang="en"><p>Starting from Ho et al. 2020's DDPM, diffusion became the dominant generative paradigm (DALL-E 2, Stable Diffusion, AlphaFold 3). Core idea:</p>
-<ol style="margin-left:24px">
-<li><strong>Forward:</strong> fixed Markov chain progressively adds Gaussian noise to x₀, reaching x_T ≈ N(0, I).</li>
-<li><strong>Reverse:</strong> learn a neural network that inverts the chain, denoising x_T back to x₀.</li>
-</ol></div>
-
-<div class="math-block"><span class="math-label">EQ 10.2 · DDPM forward & reverse</span>
-<div style="font-size:.98rem;text-align:left;padding:8px 0;line-height:1.95;font-family:var(--font-mono)">
-<strong>Forward:</strong> q(x<sub>t</sub>|x<sub>t−1</sub>) = N(x<sub>t</sub>; √(1−β<sub>t</sub>) x<sub>t−1</sub>, β<sub>t</sub> I)<br>
-<strong>Closed-form:</strong> q(x<sub>t</sub>|x<sub>0</sub>) = N(x<sub>t</sub>; √ᾱ<sub>t</sub> x<sub>0</sub>, (1−ᾱ<sub>t</sub>) I) , ᾱ<sub>t</sub> = ∏<sub>s≤t</sub>(1−β<sub>s</sub>)<br>
-<strong>Reverse:</strong> p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>) = N(x<sub>t−1</sub>; μ<sub>θ</sub>(x<sub>t</sub>, t), Σ<sub>θ</sub>(x<sub>t</sub>, t))
-</div>
-<div class="math-note" data-lang="zh"><strong>關鍵：</strong>forward 有 closed-form，所以可以在任意 t 直接從 x₀ 取樣 x_t 來訓練，無需逐步模擬。</div>
-<div class="math-note" data-lang="en"><strong>Key:</strong> forward has closed-form, so we can sample x_t directly from x₀ for any t — no stepwise simulation needed during training.</div>
+<div class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="概覽：兩種生成模型範式" data-en="Overview: two generative paradigms">概覽：兩種生成模型範式</a></li>
+<li><a href="#timeline" data-zh="歷史脈絡（2014→2024）" data-en="Historical context (2014→2024)">歷史脈絡</a></li>
+<li><a href="#gan-math" data-zh="GAN minimax 博弈" data-en="GAN minimax game">GAN minimax 博弈</a></li>
+<li><a href="#interact1" data-zh="互動 1：GAN 訓練動態" data-en="Interactive 1: GAN training dynamics">互動 1：GAN 訓練動態</a></li>
+<li><a href="#gan-traps" data-zh="GAN 訓練陷阱深入" data-en="GAN training pitfalls">GAN 訓練陷阱</a></li>
+<li><a href="#gan-evolve" data-zh="GAN 演進（DCGAN→StyleGAN）" data-en="GAN evolution">GAN 演進</a></li>
+<li><a href="#diff-core" data-zh="Diffusion 核心想法" data-en="Diffusion core idea">Diffusion 核心</a></li>
+<li><a href="#diff-math" data-zh="DDPM 數學完整推導" data-en="DDPM full derivation">數學完整推導</a></li>
+<li><a href="#interact2" data-zh="互動 2：forward / reverse process" data-en="Interactive 2: forward / reverse">互動 2：forward/reverse</a></li>
+<li><a href="#interact3" data-zh="互動 3：β schedule 比較" data-en="Interactive 3: β schedule">互動 3：β schedule</a></li>
+<li><a href="#score" data-zh="Score-based 視角" data-en="Score-based view">Score-based 視角</a></li>
+<li><a href="#sampling" data-zh="Sampling 加速（DDIM / DPM-Solver / EDM）" data-en="Sampling acceleration">Sampling 加速</a></li>
+<li><a href="#cfg" data-zh="Classifier(-free) Guidance" data-en="Classifier(-free) guidance">Classifier guidance</a></li>
+<li><a href="#latent" data-zh="Latent Diffusion / Stable Diffusion" data-en="Latent / Stable Diffusion">Latent Diffusion</a></li>
+<li><a href="#compare" data-zh="GAN vs VAE vs Diffusion 完整對比" data-en="GAN vs VAE vs Diffusion">三巨頭對比</a></li>
+<li><a href="#glossary" data-zh="核心專有名詞 16+" data-en="Core terminology 16+">核心專有名詞</a></li>
+<li><a href="#pitfalls" data-zh="常見陷阱 7+" data-en="Common pitfalls 7+">常見陷阱</a></li>
+<li><a href="#bio" data-zh="生物應用深入" data-en="Bio applications">生物應用</a></li>
+<li><a href="#discussion" data-zh="討論點" data-en="Discussion">討論點</a></li>
+<li><a href="#code" data-zh="程式碼" data-en="Code">程式碼</a></li>
+<li><a href="#faq" data-zh="FAQ" data-en="FAQ">FAQ</a></li>
+<li><a href="#further" data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</a></li>
+<li><a href="#quiz" data-zh="自我檢測" data-en="Self-check">自我檢測</a></li>
+</ol>
 </div>
 
-<div class="math-block"><span class="math-label">EQ 10.3 · Simplified DDPM training loss</span>
-<div style="font-size:1.05rem;text-align:center;padding:8px 0;">
-L<sub>simple</sub> = E<sub>t, x<sub>0</sub>, ε</sub> ‖ ε − ε<sub>θ</sub>( √ᾱ<sub>t</sub> x<sub>0</sub> + √(1−ᾱ<sub>t</sub>) ε , t ) ‖²
+<section class="section" id="overview"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="兩種生成模型範式：對抗 vs 漸進去噪" data-en="Two generative paradigms: adversarial vs iterative denoising">兩種生成模型範式</span></h2>
+<div data-lang="zh"><p>2014 至 2020 年，<strong>GAN (Generative Adversarial Networks)</strong> 由 Goodfellow 等人提出後，幾乎獨霸了影像生成領域六年。從手寫數字、人臉、藝術風格遷移到 deepfake，GAN 以「一張前向通過就能生成」的速度優勢統治了所有生成任務。然而它有一個眾所周知的代價：訓練極度不穩定，模式坍塌（mode collapse）幾乎是研究生第一次 train GAN 必踩的坑。</p><p>2020 年，Ho 等人發表 <strong>DDPM (Denoising Diffusion Probabilistic Model)</strong>，引爆了 <strong>Diffusion</strong> 革命。從 DALL-E 2、Stable Diffusion、Sora，到 <strong>AlphaFold 3</strong>（用 diffusion head 取代 IPA 直接生成原子座標）、<strong>RFdiffusion</strong>（Baker lab 的 de novo 蛋白質設計）、<strong>DiffDock</strong>（等變 diffusion 做 docking），整個生成 AI 的版圖被改寫。</p><p>這一章我們同時看完兩個範式——它們的數學、實作、優缺點，以及在生物資訊上的具體應用。</p></div>
+<div data-lang="en"><p>From 2014 to 2020, <strong>GANs (Generative Adversarial Networks)</strong>, introduced by Goodfellow et al., almost single-handedly dominated image generation for six years. From MNIST digits to faces, style transfer, and deepfakes, GANs ruled every generative task via the speed advantage of "one forward pass = one sample". The cost was infamous: training is notoriously unstable, and mode collapse is the rite-of-passage every grad student hits the first time they train a GAN.</p><p>In 2020, Ho et al. published <strong>DDPM (Denoising Diffusion Probabilistic Model)</strong>, igniting the <strong>Diffusion</strong> revolution. From DALL-E 2, Stable Diffusion, and Sora, to <strong>AlphaFold 3</strong> (a diffusion head replacing IPA to generate atom coordinates), <strong>RFdiffusion</strong> (Baker lab's de novo protein design), and <strong>DiffDock</strong> (SE(3)-equivariant diffusion for docking), the entire landscape of generative AI was rewritten.</p><p>This chapter covers both paradigms — math, implementation, trade-offs, and concrete bioinformatics applications.</p></div>
+
+<div class="analogy-box">
+<h4>🎯 辯論 vs 雕塑 / Debate vs Sculpture</h4>
+<p data-lang="zh"><strong>GAN 像辯論</strong>——生成器 G 是「造假者」，判別器 D 是「鑑識專家」；G 不斷拋出假樣本想騙過 D，D 不斷學新特徵想抓出 G 的破綻。兩者在 minimax 博弈中互相挑戰、共同進化——直到 D 無法再分辨真假（理論上 D(x)=0.5 對任何 x）。<br><br><strong>Diffusion 像雕塑家</strong>——從一塊純噪聲（大理石），一刀一刀慢慢雕琢，每一步只去除一點點隨機性，最終浮現出清晰的雕像（影像、分子、蛋白）。它不是博弈，而是把「反向過程」分解成幾百個小的去噪步驟，每一步用 MSE loss 學一個簡單的問題：「這張圖裡有多少噪聲？」</p>
+<p data-lang="en"><strong>GAN is like a debate</strong> — the generator G is the "forger", the discriminator D is the "forensic expert"; G keeps producing fakes to fool D, while D learns new features to spot G's flaws. Both improve through a minimax game until D can no longer distinguish real from fake (theoretically D(x)=0.5 for any x).<br><br><strong>Diffusion is like a sculptor</strong> — starting from pure noise (marble), it carves away little by little, each step removing a small amount of randomness, until a clear statue (image, molecule, protein) emerges. It is not a game but a decomposition of the reverse process into hundreds of small denoising steps, each trained with a simple MSE loss: "How much noise is in this image?"</p>
 </div>
-<div class="math-note" data-lang="zh">把 reverse 化簡為：<strong>讓網路 ε<sub>θ</sub> 預測「加進去的噪聲」</strong>。這就是 DDPM 訓練全部——一個 MSE loss。</div>
-<div class="math-note" data-lang="en">Simplifies to: <strong>train ε<sub>θ</sub> to predict the noise that was added</strong>. That's all DDPM training is — a single MSE loss.</div>
-</div>
 
-<h3 data-zh="Score-based 視角" data-en="Score-based View">Score-based 視角</h3>
-<div data-lang="zh"><p>Song & Ermon (2019, 2020) 證明：DDPM 等價於用 SDE 學習 <strong>score function</strong> ∇<sub>x</sub> log p(x)。從噪聲走回資料就是 Langevin 動力學/逆向 SDE：dx = [f(x,t) − g(t)² ∇log p<sub>t</sub>(x)] dt + g(t) dw̄。</p>
-<p>這個觀點統一了 DDPM、score matching、SMLD，並導出更快的 sampler（DPM-Solver, EDM）。</p></div>
-<div data-lang="en"><p>Song & Ermon (2019, 2020) showed DDPM ≡ SDE learning the <strong>score function</strong> ∇<sub>x</sub> log p(x). Sampling = Langevin dynamics / reverse SDE: dx = [f(x,t) − g(t)² ∇log p<sub>t</sub>(x)] dt + g(t) dw̄.</p>
-<p>This unifies DDPM, score matching, SMLD, and motivates faster samplers (DPM-Solver, EDM).</p></div>
-</section>
-
-<section class="section"><div class="section-label" data-zh="比較" data-en="COMPARISON">比較</div><h2 data-zh="GAN vs. VAE vs. Diffusion" data-en="GAN vs. VAE vs. Diffusion">三巨頭比較</h2>
-<table class="comp-table">
-<thead><tr><th>Model</th><th data-zh="樣本品質" data-en="Sample Quality">樣本品質</th><th data-zh="訓練穩定" data-en="Training">訓練穩定</th><th data-zh="採樣速度" data-en="Sampling Speed">採樣速度</th><th data-zh="可控/編輯" data-en="Controllability">可控/編輯</th></tr></thead>
-<tbody>
-<tr><td>GAN</td><td>★★★★</td><td>★★</td><td>★★★★★ (1-step)</td><td>★★★</td></tr>
-<tr><td>VAE</td><td>★★ (blurry)</td><td>★★★★</td><td>★★★★★</td><td>★★★★ (smooth latent)</td></tr>
-<tr><td>Diffusion</td><td>★★★★★</td><td>★★★★★</td><td>★★ (~50 steps)</td><td>★★★★★ (classifier guidance, ControlNet)</td></tr>
-</tbody></table>
-</section>
-
-<section class="section"><div class="section-label" data-zh="生物應用" data-en="BIO">生物應用</div><h2 data-zh="生成模型在生物學的應用" data-en="Generative Models in Biology">生物學應用</h2>
-<div class="card-grid cols-2">
-<div class="card"><div class="card-icon">🧬</div><h4>AlphaFold 3 (2024)</h4><p data-lang="zh">用 diffusion 直接生成原子座標雲，搭配 Pairformer 取代 Evoformer——蛋白-小分子-核酸複合物 SOTA。</p><p data-lang="en">Diffusion generates atom coordinates directly, Pairformer replaces Evoformer — SOTA on protein-ligand-nucleic complexes.</p></div>
-<div class="card"><div class="card-icon">💊</div><h4>RFdiffusion (2023)</h4><p data-lang="zh">Baker lab 把 RoseTTAFold 改造成 diffusion，用於從頭蛋白質設計（de novo binder design）。</p><p data-lang="en">Baker lab adapts RoseTTAFold as diffusion for de novo binder design.</p></div>
-<div class="card"><div class="card-icon">🔬</div><h4>scDiffusion / GeneDiff</h4><p data-lang="zh">diffusion 用於 scRNA-seq counts 生成、批次校正、擾動模擬。</p><p data-lang="en">Diffusion for scRNA-seq counts generation, batch correction, perturbation simulation.</p></div>
-<div class="card"><div class="card-icon">🧪</div><h4>分子 Diffusion</h4><p data-lang="zh">EDM, MiDi 等 equivariant diffusion 用於 3D 分子生成，比 GAN 更穩定。</p><p data-lang="en">Equivariant diffusion (EDM, MiDi) for 3D molecule generation — more stable than GAN.</p></div>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">2014</span><span class="kpi-label" data-zh="GAN 誕生（Goodfellow）" data-en="GAN born (Goodfellow)">GAN 誕生</span></div>
+<div class="kpi-card"><span class="kpi-val">2020</span><span class="kpi-label" data-zh="DDPM 引爆 diffusion 革命" data-en="DDPM ignites diffusion">DDPM 發表</span></div>
+<div class="kpi-card"><span class="kpi-val">FID 2.27</span><span class="kpi-label" data-zh="StyleGAN2 FFHQ 1024" data-en="StyleGAN2 FFHQ 1024">StyleGAN2 SOTA</span></div>
+<div class="kpi-card warn"><span class="kpi-val">~50</span><span class="kpi-label" data-zh="現代 diffusion 採樣步數" data-en="Modern diffusion steps">現代採樣步數</span></div>
+<div class="kpi-card"><span class="kpi-val">AlphaFold 3</span><span class="kpi-label" data-zh="2024 用 diffusion 取代 IPA" data-en="Diffusion replaces IPA">生物 SOTA</span></div>
 </div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="Diffusion 加噪/去噪過程" data-en="Diffusion Forward / Reverse">Diffusion 過程</h2>
-<div data-lang="zh"><p>調整時間步 t 看 ᾱ_t 與訊號-雜訊比 (SNR) 的變化曲線。</p></div>
-<div data-lang="en"><p>Adjust timestep t to see ᾱ_t and signal-to-noise ratio curves.</p></div>
+<section class="section" id="timeline"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="歷史脈絡 2014 → 2024" data-en="Historical context 2014 → 2024">歷史脈絡 2014 → 2024</span></h2>
+<div class="timeline">
+<div class="tl-event milestone"><span class="tl-year">2014</span><h4 data-zh="Goodfellow 等人提出 GAN" data-en="Goodfellow et al. propose GAN">GAN 誕生</h4><p data-lang="zh">Ian Goodfellow 在 NeurIPS 2014 提出 GAN——「兩個網路 minimax 對抗」。一開始模型只能生成 28×28 MNIST 數字，但已展示「神經網路可以生成」這個革命性概念；論文被引超過 6 萬次。</p><p data-lang="en">Ian Goodfellow proposed GAN at NeurIPS 2014 — "two networks in a minimax game". Early models only produced 28×28 MNIST digits, but the revolutionary concept "neural networks can <em>generate</em>" was born; paper cited 60k+ times.</p></div>
+<div class="tl-event"><span class="tl-year">2015</span><h4 data-zh="DCGAN：把 CNN 注入 GAN" data-en="DCGAN: convolutions for GAN">DCGAN (Radford)</h4><p data-lang="zh">Radford, Metz, Chintala (ICLR 2016) 提出 DCGAN——用轉置卷積 + BN + LeakyReLU，把 GAN 從 MLP 升級到 CNN，第一次穩定生成 64×64 室內場景與人臉；同時提出 latent space 算術（國王−男人+女人=皇后）。</p><p data-lang="en">Radford, Metz, Chintala (ICLR 2016) introduced DCGAN — transposed conv + BN + LeakyReLU, upgrading GAN from MLPs to CNNs; first stable 64×64 bedroom / face generation, and latent-space arithmetic (king − man + woman = queen).</p></div>
+<div class="tl-event"><span class="tl-year">2015</span><h4 data-zh="Sohl-Dickstein：早期 diffusion 雛形" data-en="Sohl-Dickstein: early diffusion">Sohl-Dickstein 早期 diffusion</h4><p data-lang="zh">Sohl-Dickstein, Weiss, Maheswaranathan, Ganguli (ICML 2015) 首次把「非平衡熱力學擴散」的概念帶進深度學習，提出 forward/reverse Markov chain 框架——但當時樣本品質仍不及 GAN，論文被冷落 5 年。</p><p data-lang="en">Sohl-Dickstein, Weiss, Maheswaranathan, Ganguli (ICML 2015) first brought "nonequilibrium thermodynamic diffusion" into deep learning, proposing the forward/reverse Markov-chain framework. Sample quality lagged GAN, and the paper sat unnoticed for 5 years.</p></div>
+<div class="tl-event"><span class="tl-year">2017</span><h4 data-zh="WGAN / WGAN-GP" data-en="WGAN / WGAN-GP">WGAN / WGAN-GP</h4><p data-lang="zh">Arjovsky, Chintala, Bottou 提出 WGAN（Wasserstein 距離）；Gulrajani 等人加上 gradient penalty (WGAN-GP)。理論優勢：JS 散度在 p_G 與 p_data 不重疊時提供無意義梯度，Wasserstein 距離仍提供有用方向。</p><p data-lang="en">Arjovsky, Chintala, Bottou introduced WGAN (Wasserstein distance); Gulrajani et al. added a gradient penalty (WGAN-GP). Theoretical edge: when p_G and p_data have disjoint supports, JS divergence gives meaningless gradients, but Wasserstein still provides useful directions.</p></div>
+<div class="tl-event"><span class="tl-year">2018</span><h4 data-zh="Progressive GAN / StyleGAN" data-en="Progressive GAN / StyleGAN">StyleGAN (Karras)</h4><p data-lang="zh">Karras, Aila, Laine, Lehtinen 在 NVIDIA 提出 Progressive GAN（漸進式從 4×4 訓到 1024×1024）；隨後 StyleGAN（2019）引入 AdaIN style modulation，徹底解決高解析人臉生成；StyleGAN2 (2020) 在 FFHQ-1024 達 FID 2.27——人類肉眼幾乎無法分辨真假。</p><p data-lang="en">Karras, Aila, Laine, Lehtinen at NVIDIA introduced Progressive GAN (grow from 4×4 to 1024×1024); StyleGAN (2019) added AdaIN style modulation, solving high-resolution face generation; StyleGAN2 (2020) reached FID 2.27 on FFHQ-1024 — almost indistinguishable to the naked eye.</p></div>
+<div class="tl-event"><span class="tl-year">2019</span><h4 data-zh="Song & Ermon：score-based generative model" data-en="Song & Ermon: score-based">Score-based generative</h4><p data-lang="zh">Song & Ermon 在 NeurIPS 2019 提出 NCSN——學 score function ∇log p(x)，用 Langevin 動力學取樣；這個視角後來被證明與 DDPM 等價，並導出更快的 sampler。</p><p data-lang="en">Song & Ermon at NeurIPS 2019 introduced NCSN — learn the score ∇log p(x), sample via Langevin dynamics. This view was later proved equivalent to DDPM and led to faster samplers.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2020</span><h4 data-zh="DDPM 引爆 diffusion 革命" data-en="DDPM ignites diffusion">DDPM (Ho, Jain, Abbeel)</h4><p data-lang="zh">Ho, Jain, Abbeel (NeurIPS 2020) 把 Sohl-Dickstein 2015 的框架簡化為「預測噪聲 ε」，並用 U-Net 架構達到比 BigGAN 更好的 FID。論文被 OpenAI/Google 大量複現後，diffusion 正式取代 GAN 成為影像生成主流。</p><p data-lang="en">Ho, Jain, Abbeel (NeurIPS 2020) simplified Sohl-Dickstein 2015 to "predict noise ε", and combined with a U-Net to beat BigGAN's FID. After heavy replication by OpenAI/Google, diffusion formally displaced GAN as the dominant image-generation paradigm.</p></div>
+<div class="tl-event"><span class="tl-year">2021</span><h4 data-zh="Score SDE 統一框架" data-en="Score SDE unified framework">Score SDE (Song et al.)</h4><p data-lang="zh">Song, Sohl-Dickstein, Kingma, Kumar, Ermon, Poole (ICLR 2021) 提出 SDE 視角：DDPM 是「VP-SDE」、SMLD 是「VE-SDE」，皆可以連續時間的 reverse SDE 統一寫成 dx = [f − g²∇log p_t] dt + g dw̄；同時提出 probability-flow ODE，後成為 DDIM/EDM 等加速器的基礎。</p><p data-lang="en">Song, Sohl-Dickstein, Kingma, Kumar, Ermon, Poole (ICLR 2021) introduced the SDE view: DDPM = "VP-SDE", SMLD = "VE-SDE", unified by the reverse SDE dx = [f − g²∇log p_t] dt + g dw̄; also proposed the probability-flow ODE, the foundation of later accelerators like DDIM/EDM.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2022</span><h4 data-zh="Latent Diffusion / Stable Diffusion" data-en="Latent Diffusion / Stable Diffusion">Stable Diffusion (Rombach)</h4><p data-lang="zh">Rombach, Blattmann, Lorenz, Esser, Ommer (CVPR 2022) 提出 latent diffusion——把 diffusion 從 512×512×3 pixel 搬到 64×64×4 latent，VAE 編解碼器把感知壓縮和生成解耦；Stability AI 開源後一夜爆紅，成為當代生成式 AI 的代名詞。</p><p data-lang="en">Rombach, Blattmann, Lorenz, Esser, Ommer (CVPR 2022) introduced latent diffusion — move diffusion from 512×512×3 pixels to 64×64×4 latent, with a VAE encoder/decoder decoupling perceptual compression from generation; after Stability AI's open-source release, "Stable Diffusion" became synonymous with generative AI.</p></div>
+<div class="tl-event"><span class="tl-year">2022</span><h4 data-zh="ImageGen / DALL-E 2 + EDM (Karras)" data-en="ImageGen / DALL-E 2 + EDM (Karras)">ImageGen / DALL-E 2 / EDM</h4><p data-lang="zh">Google ImageGen（Saharia 2022, NeurIPS）與 OpenAI DALL-E 2（Ramesh 2022）兩款 text-to-image 模型同年發布，FID 與人類偏好評估雙雙打破紀錄；同年 Karras 等人提出 EDM (Elucidating the Design Space of Diffusion-Based Generative Models, NeurIPS)，把訓練/採樣的 noise schedule、preconditioning、sampler 全部重新設計，提供現代 diffusion 的最佳實踐 baseline。</p><p data-lang="en">Google ImageGen (Saharia 2022, NeurIPS) and OpenAI DALL-E 2 (Ramesh 2022) — two text-to-image models — both released the same year, breaking FID and human-preference benchmarks; the same year, Karras et al. proposed EDM (NeurIPS), redesigning training/sampling, noise schedule, preconditioning, and sampler, becoming the modern diffusion best-practice baseline.</p></div>
+<div class="tl-event"><span class="tl-year">2023</span><h4 data-zh="ControlNet 與條件控制" data-en="ControlNet & conditional control">ControlNet (Zhang)</h4><p data-lang="zh">Zhang, Rao, Agrawala (ICCV 2023) 提出 ControlNet——在 Stable Diffusion 上加可訓練的 conditioning encoder（接 edge map、姿勢、depth、segmentation），不破壞原模型即可任意控制生成；解決了 diffusion「不易精準控制」的痛點，是 2023 最具影響力的應用層創新。</p><p data-lang="en">Zhang, Rao, Agrawala (ICCV 2023) introduced ControlNet — attach a trainable conditioning encoder (edge, pose, depth, segmentation) to Stable Diffusion without modifying the original weights, enabling arbitrary control. Solved diffusion's "hard to control precisely" pain point, the most impactful application-layer innovation of 2023.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2024</span><h4 data-zh="AlphaFold 3 / RFdiffusion：生物 diffusion 落地" data-en="AlphaFold 3 / RFdiffusion: diffusion in biology">AlphaFold 3 + RFdiffusion</h4><p data-lang="zh">Abramson 等人 AlphaFold 3 (Nature 2024) 把 IPA 結構模組換成 diffusion head，直接生成所有原子座標雲，並支援蛋白-DNA-RNA-小分子複合預測。同年 Watson, Juergens, Bennett 等 Baker lab RFdiffusion (Nature 2023) 用 frame-diffusion 做 de novo binder design——實驗室實際合成驗證 binding，AI 設計蛋白進入濕實驗時代。</p><p data-lang="en">Abramson et al.'s AlphaFold 3 (Nature 2024) replaced the IPA structure module with a diffusion head that directly generates an atom-coordinate cloud, supporting protein-DNA-RNA-ligand co-prediction. The same year, Watson, Juergens, Bennett et al. (Baker lab) released RFdiffusion (Nature 2023), using frame diffusion for de novo binder design — experimentally synthesized and validated, ushering in the era of AI-designed proteins in the wet lab.</p></div>
+</div>
+</section>
+
+<section class="section" id="gan-math"><div class="section-label" data-zh="GAN 數學" data-en="GAN MATH">GAN 數學</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="GAN minimax 博弈：從目標到 Nash 均衡" data-en="GAN minimax game: from objective to Nash equilibrium">GAN minimax 博弈</span></h2>
+<div data-lang="zh"><p>整個 GAN 的核心就是一條 minimax 目標。理解這條式子的兩面性，是理解後續所有變體（WGAN、StyleGAN、cGAN）的前提。</p></div>
+<div data-lang="en"><p>The whole of GAN sits in one minimax objective. Reading both sides of this equation is the prerequisite for every later variant (WGAN, StyleGAN, cGAN).</p></div>
+
+<div class="math-block"><span class="math-label">EQ 10.1 · GAN minimax objective (Goodfellow 2014)</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;line-height:1.9">
+min<sub>G</sub> max<sub>D</sub> V(D, G) = E<sub>x ~ p<sub>data</sub></sub>[log D(x)] + E<sub>z ~ p<sub>z</sub></sub>[log(1 − D(G(z)))]
+</div>
+<div class="math-note" data-lang="zh"><strong>左項：</strong>D 在真實樣本 x 上想輸出 1（log D(x) ↑）。<strong>右項：</strong>D 在假樣本 G(z) 上想輸出 0（log(1−D(G(z))) ↑，即 D(G(z))→0）。G 想反過來——讓 D 在假樣本上輸出 1，因此最小化整條 V（只能影響右項）。</div>
+<div class="math-note" data-lang="en"><strong>Left term:</strong> D wants D(x)→1 on real (log D(x) ↑). <strong>Right term:</strong> D wants D(G(z))→0 on fake (log(1−D(G(z))) ↑). G inverts this — wants D(G(z))→1, minimizing the whole V (only the right term depends on G).</div>
+</div>
+
+<h3 data-zh="推導：為何 Nash 均衡是 p_G = p_data" data-en="Derivation: why Nash equilibrium is p_G = p_data">推導：為何 Nash 均衡是 p<sub>G</sub> = p<sub>data</sub></h3>
+
+<div class="math-block"><span class="math-label">DERIVATION · 最優判別器與 JS 散度</span>
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh">把右項變數從 z 換成 x = G(z)，並以 p<sub>G</sub> 表示 G 誘導出的分布：<br>V(D,G) = ∫ [p<sub>data</sub>(x) log D(x) + p<sub>G</sub>(x) log(1 − D(x))] dx。</div><div class="ds-body" data-lang="en">Change variables x = G(z), let p<sub>G</sub> be the distribution induced by G:<br>V(D,G) = ∫ [p<sub>data</sub>(x) log D(x) + p<sub>G</sub>(x) log(1 − D(x))] dx.</div></div>
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh">固定 G，對 D(x) 微分並令其為 0：<br>∂/∂D = p<sub>data</sub>/D − p<sub>G</sub>/(1−D) = 0 ⇒ <strong>D*(x) = p<sub>data</sub>(x) / (p<sub>data</sub>(x) + p<sub>G</sub>(x))</strong>。<br>這就是「最優判別器」的 closed-form 解：相對機率比。</div><div class="ds-body" data-lang="en">Hold G fixed, differentiate w.r.t. D(x) and set to 0:<br>∂/∂D = p<sub>data</sub>/D − p<sub>G</sub>/(1−D) = 0 ⇒ <strong>D*(x) = p<sub>data</sub>(x) / (p<sub>data</sub>(x) + p<sub>G</sub>(x))</strong>.<br>This is the closed-form "optimal discriminator": a posterior-odds ratio.</div></div>
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh">把 D* 代回 V：<br>V(D*, G) = E<sub>p<sub>data</sub></sub>[log(p<sub>data</sub>/(p<sub>data</sub>+p<sub>G</sub>))] + E<sub>p<sub>G</sub></sub>[log(p<sub>G</sub>/(p<sub>data</sub>+p<sub>G</sub>))]<br>= −log 4 + 2 · JS(p<sub>data</sub> ‖ p<sub>G</sub>)，其中 JS 是 Jensen–Shannon 散度。</div><div class="ds-body" data-lang="en">Substitute D* back into V:<br>V(D*, G) = E<sub>p<sub>data</sub></sub>[log(p<sub>data</sub>/(p<sub>data</sub>+p<sub>G</sub>))] + E<sub>p<sub>G</sub></sub>[log(p<sub>G</sub>/(p<sub>data</sub>+p<sub>G</sub>))]<br>= −log 4 + 2 · JS(p<sub>data</sub> ‖ p<sub>G</sub>), where JS is Jensen–Shannon divergence.</div></div>
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh">G 要最小化 V(D*, G) 等同最小化 JS(p<sub>data</sub>‖p<sub>G</sub>)。JS ≥ 0，<strong>當且僅當 p<sub>G</sub> = p<sub>data</sub> 時 JS = 0</strong>。此時 D*(x) = 1/2，D 變成「拋硬幣」——這就是 Nash 均衡。</div><div class="ds-body" data-lang="en">G minimizing V(D*, G) is equivalent to minimizing JS(p<sub>data</sub>‖p<sub>G</sub>). Since JS ≥ 0 and <strong>JS = 0 iff p<sub>G</sub> = p<sub>data</sub></strong>, at the optimum D*(x) = 1/2 — D becomes "a coin flip". This is the Nash equilibrium.</div></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>關鍵洞見：</strong>GAN 不是直接最小化 KL 散度，而是經由 D 隱含地最小化 JS 散度。這也是 WGAN 想改成 Wasserstein 距離的原因——JS 在 p<sub>G</sub> 與 p<sub>data</sub> 「不重疊」時提供無意義的常數梯度，Wasserstein 距離仍提供有意義的方向。</div><div data-lang="en"><strong>Key insight:</strong> GAN doesn't minimize KL directly; via D it implicitly minimizes JS divergence. This is why WGAN switched to Wasserstein distance — when p<sub>G</sub> and p<sub>data</sub> have disjoint supports, JS yields a constant useless gradient; Wasserstein still gives a meaningful direction.</div></div>
+
+<h3 data-zh="Non-saturating loss：實務上 G 怎麼訓" data-en="Non-saturating loss: how G is trained in practice">Non-saturating loss：實務上 G 怎麼訓</h3>
+<div class="math-block"><span class="math-label">EQ 10.2 · Saturating vs Non-saturating</span>
+<div style="font-size:1rem;text-align:left;padding:8px 0;line-height:1.9;font-family:var(--font-mono)">
+<strong>Saturating（原始）：</strong> L<sub>G</sub><sup>sat</sup> = E<sub>z</sub>[log(1 − D(G(z)))]，G 想最小化此項<br>
+<strong>Non-saturating（實務）：</strong> L<sub>G</sub><sup>ns</sup> = −E<sub>z</sub>[log D(G(z))]，G 想最小化此項
+</div>
+<div class="math-note" data-lang="zh">訓練初期 D 很容易把 G(z) 認為假（D(G(z)) ≈ 0），log(1−D)≈log 1=0，梯度 ∂L/∂G 飽和接近 0；改用 −log D(G(z))，D(G(z))≈0 時梯度爆增（−log 0 = ∞）反而給 G 強訊號。<strong>幾乎所有現代 GAN 都用 non-saturating</strong>。</div>
+<div class="math-note" data-lang="en">Early in training D easily marks G(z) as fake (D(G(z)) ≈ 0); log(1−D) ≈ log 1 = 0, so ∂L/∂G saturates at 0. Using −log D(G(z)) instead, gradient explodes as D(G(z))→0 (−log 0 = ∞), giving G a strong signal. <strong>Virtually every modern GAN uses non-saturating</strong>.</div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>min-max vs max-min ≠ 同一件事：</strong>理論寫的 min<sub>G</sub> max<sub>D</sub>，但實務交替更新更像 max<sub>D</sub>(min<sub>G</sub> + min<sub>G</sub> + …)。Nagarajan & Kolter 2017 證明簡單的 simultaneous gradient descent 在 GAN 上不收斂——這是 GAN 不穩定的根本理論原因。</div><div data-lang="en"><strong>min-max ≠ max-min:</strong> The theory writes min<sub>G</sub> max<sub>D</sub>, but alternating updates in practice behave more like max<sub>D</sub>(min<sub>G</sub> · min<sub>G</sub> · ⋯). Nagarajan & Kolter 2017 proved simple simultaneous gradient descent does not converge for GANs — the root theoretical cause of GAN instability.</div></div>
+</section>
+
+<section class="section" id="interact1"><div class="section-label" data-zh="互動模擬 1" data-en="INTERACTIVE 1">互動模擬 1</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="GAN 訓練動態（1D 分布學習）" data-en="GAN training dynamics (1D distribution learning)">互動 1：GAN 訓練動態</span></h2>
+<div data-lang="zh"><p>下方是一個 1D 的 GAN：真實分布是兩個高斯峰的混合（雙峰），G 從均勻噪聲生成假樣本，D 區分真假。藍色柱是真實分布、橘色柱是 G 學出的分布、紫色線是 D 的判別機率（=1 認為真，=0 認為假）。<br>調整 <strong>G updates per D update</strong> 控制博弈節奏：D 太強 → G 飽和；D 太弱 → G 模式坍塌只覆蓋一個峰。按「Step」單步推進或「Run」連續訓練 200 步。</p></div>
+<div data-lang="en"><p>Below is a 1D GAN: true distribution = mixture of two Gaussians (bimodal); G maps uniform noise to fake samples; D classifies real vs fake. Blue = real distribution, orange = G's distribution, purple = D probability (=1 real, =0 fake).<br>Adjust <strong>G updates per D update</strong> to control the cadence: too-strong D → G saturates; too-weak D → G mode-collapses to one peak. Press "Step" for a single update, "Run" to train 200 steps.</p></div>
 <div class="interactive-panel">
-<div class="slider-group"><label>timestep t <span id="valT">500</span></label><input type="range" id="sliderT" min="0" max="1000" value="500" step="10"></div>
-<div id="diffDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
-<div class="chart-container" style="height:280px;"><canvas id="diffChart"></canvas></div>
+<div class="slider-group"><label>G updates per D update <span id="valGdPerD">1</span></label><input type="range" id="sliderGdPerD" min="1" max="5" value="1" step="1"></div>
+<div class="slider-group"><label>learning rate × 1000 <span id="valGanLr">5</span></label><input type="range" id="sliderGanLr" min="1" max="20" value="5" step="1"></div>
+<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="toggle-btn" id="btnGanStep" type="button">Step ×1</button><button class="toggle-btn" id="btnGanRun" type="button" data-zh="Run 200 步" data-en="Run 200 steps">Run 200 steps</button><button class="toggle-btn" id="btnGanReset" type="button" data-zh="重置" data-en="Reset">Reset</button><span class="sim-stat pass" id="ganStepInfo">step 0</span></div>
+<div id="ganDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px"></div>
+<div class="chart-container" style="height:300px"><canvas id="ganChart"></canvas></div>
 </div></section>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (DDPM)</button><button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (GAN)</button></div>
-<div class="code-tab-content active" id="pt1"><pre><span class="comment"># DDPM training loop 簡化版</span>
-betas = torch.<span class="func">linspace</span>(<span class="num">1e-4</span>, <span class="num">0.02</span>, T)             <span class="comment"># T=1000</span>
-alphas = <span class="num">1.0</span> - betas
-alpha_bar = torch.<span class="func">cumprod</span>(alphas, <span class="num">0</span>)
+<section class="section" id="gan-traps"><div class="section-label" data-zh="GAN 陷阱" data-en="GAN PITFALLS">GAN 陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="GAN 訓練陷阱深入" data-en="GAN training pitfalls in depth">GAN 訓練陷阱深入</span></h2>
+<div data-lang="zh"><p>GAN 「能訓練到能跑」很容易，但「能訓得穩定收斂」需要對下面四個陷阱有清晰認知：</p></div>
+<div data-lang="en"><p>Getting a GAN to "run" is easy; making it converge stably requires clear awareness of these four pitfalls:</p></div>
 
-<span class="kw">def</span> <span class="func">q_sample</span>(x0, t, noise):
-    ab = alpha_bar[t][:, <span class="kw">None</span>, <span class="kw">None</span>, <span class="kw">None</span>]
-    <span class="kw">return</span> ab.<span class="func">sqrt</span>()*x0 + (<span class="num">1</span>-ab).<span class="func">sqrt</span>()*noise
+<div class="pitfall-card"><h5 data-zh="陷阱 1：Mode collapse（模式坍塌）" data-en="Pitfall 1: Mode collapse">陷阱 1：Mode collapse</h5>
+<p data-lang="zh">G 發現只要生成「某幾個 D 認為很真」的樣本即可騙過 D，就停止探索其他模式。最極端的例子是 G 只輸出一張固定的人臉，FID 卻仍不差，但多樣性歸零。原因：minimax 目標只懲罰「真假分類錯」，不懲罰「多樣性損失」。</p>
+<p data-lang="en">G discovers it suffices to output a few "very real-looking" samples to fool D, stopping exploration of other modes. The extreme case is G outputting a single fixed face with decent FID but zero diversity. Cause: the minimax objective penalizes "real/fake misclassification", not "diversity loss".</p>
+<div class="fix" data-lang="zh">解法：(a) 改用 WGAN-GP 替代 JS；(b) minibatch discrimination（D 看一批樣本內的多樣性）；(c) Unrolled GAN（G 看 D 未來幾步反應）；(d) PacGAN（D 一次看 k 個樣本）。</div>
+<div class="fix" data-lang="en">Fixes: (a) use WGAN-GP instead of JS; (b) minibatch discrimination (D sees diversity within a batch); (c) Unrolled GAN (G anticipates D's future steps); (d) PacGAN (D sees k samples at once).</div>
+</div>
 
-<span class="kw">for</span> x0 <span class="kw">in</span> loader:
-    t = torch.<span class="func">randint</span>(<span class="num">0</span>, T, (x0.<span class="func">size</span>(<span class="num">0</span>),))
-    noise = torch.<span class="func">randn_like</span>(x0)
-    xt = <span class="func">q_sample</span>(x0, t, noise)
-    pred = unet(xt, t)                          <span class="comment"># 預測噪聲</span>
-    loss = F.<span class="func">mse_loss</span>(pred, noise)             <span class="comment"># L_simple</span>
-    loss.<span class="func">backward</span>(); opt.<span class="func">step</span>(); opt.<span class="func">zero_grad</span>()</pre></div>
-<div class="code-tab-content" id="pt2"><pre><span class="comment"># GAN 訓練（Non-saturating loss）</span>
-<span class="kw">for</span> real <span class="kw">in</span> loader:
-    <span class="comment"># 1) 更新 D</span>
-    z = torch.<span class="func">randn</span>(B, z_dim)
-    fake = G(z).<span class="func">detach</span>()
-    loss_D = -(torch.<span class="func">log</span>(D(real)+<span class="num">1e-8</span>) + torch.<span class="func">log</span>(<span class="num">1</span>-D(fake)+<span class="num">1e-8</span>)).<span class="func">mean</span>()
-    opt_D.<span class="func">zero_grad</span>(); loss_D.<span class="func">backward</span>(); opt_D.<span class="func">step</span>()
+<div class="pitfall-card"><h5 data-zh="陷阱 2：Vanishing gradient（D 太強）" data-en="Pitfall 2: Vanishing gradient (D too strong)">陷阱 2：Vanishing gradient（D 太強）</h5>
+<p data-lang="zh">如果 D 訓得太好（D(real)≈1, D(fake)≈0），log(1−D(G(z))) → log 1 = 0，∂L/∂G ≈ 0；G 收不到梯度，停滯不前。WGAN 的論文一開頭就論證這個現象。</p>
+<p data-lang="en">If D is trained too well (D(real)≈1, D(fake)≈0), log(1−D(G(z))) → log 1 = 0, ∂L/∂G ≈ 0; G receives no gradient and stalls. The WGAN paper opens with this exact argument.</p>
+<div class="fix" data-lang="zh">解法：(a) 用 non-saturating loss −log D(G(z))；(b) WGAN/WGAN-GP 提供無飽和的線性距離；(c) TTUR（D 用較小 lr）；(d) 不要更新 D 太多次（k_D 一般 1-2）。</div>
+<div class="fix" data-lang="en">Fixes: (a) non-saturating loss −log D(G(z)); (b) WGAN/WGAN-GP gives unsaturating linear distance; (c) TTUR (D uses smaller lr); (d) don't update D too often (k_D usually 1-2).</div>
+</div>
 
-    <span class="comment"># 2) 更新 G（non-saturating）</span>
-    z = torch.<span class="func">randn</span>(B, z_dim)
-    loss_G = -torch.<span class="func">log</span>(D(G(z))+<span class="num">1e-8</span>).<span class="func">mean</span>()
-    opt_G.<span class="func">zero_grad</span>(); loss_G.<span class="func">backward</span>(); opt_G.<span class="func">step</span>()</pre></div></div>
+<div class="pitfall-card"><h5 data-zh="陷阱 3：訓練不平衡（D 與 G 失衡）" data-en="Pitfall 3: Training imbalance">陷阱 3：訓練不平衡</h5>
+<p data-lang="zh">D 太強 → G 飽和（陷阱 2）；D 太弱 → 給的「真假訊號」太隨機，G 學到沒意義的方向，最終全部生成噪聲。實務上需要持續監控 D loss、G loss、D(real)、D(fake) 四個曲線——D loss 在 0.5-0.7 通常算「健康」。</p>
+<p data-lang="en">D too strong → G saturates (pitfall 2); D too weak → the "real/fake signal" becomes random, G learns meaningless directions and eventually only produces noise. In practice you must monitor four curves: D loss, G loss, D(real), D(fake) — D loss ≈ 0.5-0.7 is typically "healthy".</p>
+<div class="fix" data-lang="zh">解法：(a) TTUR (Heusel 2017) 用不同 lr（典型 D=1e-4, G=4e-4）；(b) spectral norm (Miyato 2018) 自動限制 D 的 Lipschitz 常數；(c) two-step training（每 k_D 次 D 更新搭配一次 G 更新，k_D=1 或 5）。</div>
+<div class="fix" data-lang="en">Fixes: (a) TTUR (Heusel 2017) — different lr (typical D=1e-4, G=4e-4); (b) spectral norm (Miyato 2018) automatically caps D's Lipschitz constant; (c) two-step training (k_D D-updates per G-update, k_D=1 or 5).</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 4：min-max ≠ 交替梯度下降" data-en="Pitfall 4: min-max ≠ alternating gradient descent">陷阱 4：min-max ≠ 交替梯度下降</h5>
+<p data-lang="zh">理論寫的 min<sub>G</sub> max<sub>D</sub>，但實際是交替的小步更新——這在數學上沒有收斂保證（Nagarajan & Kolter 2017）。即使 D 達到「當前最優」也只是 G 當下的最佳判別器，G 一更新 D 就過時了。GAN 訓練收斂時的「均衡」是動態均衡（rotating dynamics），而不是固定點。</p>
+<p data-lang="en">Theory writes min<sub>G</sub> max<sub>D</sub>, but practice uses alternating small steps — no convergence guarantee (Nagarajan & Kolter 2017). Even if D reaches "current optimum", it is only optimal for current G; once G updates, D is obsolete. Convergence in GAN training is a "rotating dynamic equilibrium", not a fixed point.</p>
+<div class="fix" data-lang="zh">解法：consensus optimization (Mescheder 2017)、Crossing-the-Curl regularization、改用 EMA G（取最近 10k 步 G 的指數平均做為部署模型）。</div>
+<div class="fix" data-lang="en">Fixes: consensus optimization (Mescheder 2017), crossing-the-curl regularization, use EMA G (an exponential average of recent 10k G weights as the deployment model).</div>
+</div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="2"><p data-lang="zh">DDPM 訓練時，神經網路實際上學的是什麼？</p><p data-lang="en">During DDPM training, what does the network actually learn?</p>
+<section class="section" id="gan-evolve"><div class="section-label" data-zh="GAN 演進" data-en="GAN EVOLUTION">GAN 演進</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="GAN 演進：DCGAN → WGAN → StyleGAN → cGAN" data-en="GAN evolution: DCGAN → WGAN → StyleGAN → cGAN">GAN 演進</span></h2>
+<div data-lang="zh"><p>GAN 從 2014 到 2022 的演化幾乎都圍繞兩個主題：「<strong>架構升級</strong>」與「<strong>訓練穩定化</strong>」。下面是 5 個里程碑：</p></div>
+<div data-lang="en"><p>GAN evolution from 2014 to 2022 centers on two themes: <strong>architecture upgrades</strong> and <strong>training stabilization</strong>. Five milestones:</p></div>
+
+<div class="term-glossary">
+<h5 data-zh="GAN 五大演進" data-en="Five GAN milestones">五大演進</h5>
+<dl>
+<dt>DCGAN (Radford 2015) — Convolutions for GAN</dt>
+<dd data-lang="zh">用 strided/transposed conv 取代 MLP，用 BatchNorm + LeakyReLU 穩定訓練。第一次穩定生成 64×64 真實影像。設計原則：(a) 全 conv（no pooling）、(b) BN 加在 G 與 D（除最後一層）、(c) G 用 ReLU、D 用 LeakyReLU、(d) 移除 fully connected。</dd>
+<dd data-lang="en">Replace MLPs with strided/transposed convolutions; stabilize via BatchNorm + LeakyReLU. First stable 64×64 photorealistic generation. Design rules: (a) all-conv (no pooling), (b) BN in G and D (except last layer), (c) ReLU in G, LeakyReLU in D, (d) remove fully connected layers.</dd>
+<dt>WGAN (Arjovsky 2017) — Wasserstein distance</dt>
+<dd data-lang="zh">把 JS 散度換成 Wasserstein-1 距離 W(p<sub>data</sub>, p<sub>G</sub>) = sup<sub>‖f‖<sub>L</sub>≤1</sub> E<sub>p<sub>data</sub></sub>[f] − E<sub>p<sub>G</sub></sub>[f]。D 改稱「critic」，輸出實數而非機率，並透過 weight clipping (|w|<0.01) 強制 1-Lipschitz。優點：JS 在 disjoint support 時失效，Wasserstein 仍有梯度；loss 與樣本品質有正相關（可監控訓練）。缺點：weight clipping 粗暴。</dd>
+<dd data-lang="en">Replace JS with Wasserstein-1 distance W(p<sub>data</sub>, p<sub>G</sub>) = sup<sub>‖f‖<sub>L</sub>≤1</sub> E<sub>p<sub>data</sub></sub>[f] − E<sub>p<sub>G</sub></sub>[f]. D becomes a "critic" outputting a real value (not probability) and enforces 1-Lipschitz via weight clipping (|w|<0.01). Pros: JS fails on disjoint supports but Wasserstein still has gradients; loss correlates with sample quality (can monitor training). Cons: weight clipping is crude.</dd>
+<dt>WGAN-GP (Gulrajani 2017) — Gradient penalty</dt>
+<dd data-lang="zh">把 weight clipping 改成「梯度懲罰」：L<sub>D</sub><sup>GP</sup> = L<sub>D</sub><sup>WGAN</sup> + λ · E<sub>x̂</sub>[(‖∇<sub>x̂</sub> D(x̂)‖<sub>2</sub> − 1)²]，其中 x̂ 是 real 與 fake 的線性插值。比 weight clipping 更平滑、更穩定，是目前最廣為使用的 GAN 損失。λ 典型=10。</dd>
+<dd data-lang="en">Replace weight clipping with a gradient penalty: L<sub>D</sub><sup>GP</sup> = L<sub>D</sub><sup>WGAN</sup> + λ · E<sub>x̂</sub>[(‖∇<sub>x̂</sub> D(x̂)‖<sub>2</sub> − 1)²], where x̂ is a linear interpolation of real and fake. Smoother and more stable than clipping; the most widely used GAN loss today. Typical λ=10.</dd>
+<dt>Progressive GAN + StyleGAN (Karras 2018-2020) — AdaIN style modulation</dt>
+<dd data-lang="zh">Progressive GAN：從 4×4 漸進長到 1024×1024（每 600k 步加一層），避免直接訓高解析失敗。StyleGAN：把 latent z 經 mapping network f: z → w；w 透過 AdaIN(x, w) = γ(w) · (x − μ)/σ + β(w) 注入每層 conv，從而實現「coarse → fine」風格分層控制。StyleGAN2 (2020) 移除 progressive growing 改用 skip connection 與 weight demodulation，FID 在 FFHQ-1024 達 2.27。</dd>
+<dd data-lang="en">Progressive GAN: grow from 4×4 to 1024×1024 (add one layer every 600k steps), avoiding the failure of training directly at high resolution. StyleGAN: pass latent z through mapping net f: z → w; inject w into every conv layer via AdaIN(x, w) = γ(w) · (x − μ)/σ + β(w), enabling coarse-to-fine style control. StyleGAN2 (2020) replaced progressive growing with skip connections + weight demodulation, hitting FID 2.27 on FFHQ-1024.</dd>
+<dt>Conditional GAN (Mirza & Osindero 2014; Mirza 2016) — Class/text conditioning</dt>
+<dd data-lang="zh">在 G 與 D 都加入條件 c（類別 label、文字 caption、影像）：G(z, c) → x, D(x, c) → real/fake。實作上 c 可以 concat 到 z 或 inject 到每層 conv。BigGAN (Brock 2018) 用 class-conditional BatchNorm 在 ImageNet-128 達 IS 166；pix2pix (Isola 2017)、CycleGAN (Zhu 2017) 是 image-to-image cGAN 的代表。</dd>
+<dd data-lang="en">Add condition c to both G and D (class label, text caption, image): G(z, c) → x, D(x, c) → real/fake. c can be concatenated with z or injected at every conv layer. BigGAN (Brock 2018) used class-conditional BatchNorm to reach IS 166 on ImageNet-128; pix2pix (Isola 2017) and CycleGAN (Zhu 2017) are seminal image-to-image cGANs.</dd>
+</dl>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>選哪個？</strong>影像研究通常從 <strong>StyleGAN2-ADA</strong>（小資料友善）或 <strong>StyleGAN3</strong>（消除 alias）起手；要穩定的 baseline 用 <strong>WGAN-GP</strong> + spectral norm；要可控生成用 <strong>cGAN + projection discriminator</strong>。生物應用（分子、scRNA-seq）多直接用 WGAN-GP 或 spectral norm + DCGAN backbone。</div><div data-lang="en"><strong>Which one?</strong> For images, start from <strong>StyleGAN2-ADA</strong> (small-data friendly) or <strong>StyleGAN3</strong> (alias-free); for a stable baseline, <strong>WGAN-GP</strong> + spectral norm; for controllable generation, <strong>cGAN + projection discriminator</strong>. Bio applications (molecules, scRNA-seq) usually use WGAN-GP or spectral norm + DCGAN backbone.</div></div>
+</section>
+
+<section class="section" id="diff-core"><div class="section-label" data-zh="Diffusion 核心" data-en="DIFFUSION CORE">Diffusion 核心</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="Diffusion 核心想法：加噪與去噪" data-en="Diffusion core idea: add noise & denoise">Diffusion 核心想法</span></h2>
+<div data-lang="zh"><p>Diffusion 的核心是一個出奇簡單的想法：<strong>把生成問題反過來想——如果我能逐步把資料「破壞成噪聲」（forward），那只要學會「逆轉」這個破壞過程（reverse），就能從噪聲生成資料。</strong>關鍵在於：forward 是預先設計好（沒有可學參數）的固定 Markov chain；只有 reverse 需要學一個神經網路 ε<sub>θ</sub>。</p>
+<ol style="margin-left:24px">
+<li><strong>Forward process q：</strong>固定 Markov 鏈，把資料 x₀ 漸進加高斯噪聲到 x_T ≈ N(0, I)。沒有參數，沒有訓練。</li>
+<li><strong>Reverse process p<sub>θ</sub>：</strong>學一個神經網路反轉此過程，從噪聲 x_T 一步步去噪到 x₀。整個訓練即此。</li>
+</ol></div>
+<div data-lang="en"><p>Diffusion's core idea is surprisingly simple: <strong>flip the generation problem — if I can gradually destroy data into noise (forward), then learning to reverse this destruction (reverse) gives me a sampler that produces data from noise.</strong> Crucially, forward is a pre-designed fixed Markov chain (no learnable parameters); only reverse needs a neural network ε<sub>θ</sub>.</p>
+<ol style="margin-left:24px">
+<li><strong>Forward q:</strong> fixed Markov chain progressively adds Gaussian noise to x₀, ending at x_T ≈ N(0, I). No parameters, no training.</li>
+<li><strong>Reverse p<sub>θ</sub>:</strong> learn a neural network that inverts the chain, denoising x_T back to x₀. That is the entire training.</li>
+</ol></div>
+
+<div class="analogy-box">
+<h4>🎯 模糊與雕塑 / Blur and sculpt</h4>
+<p data-lang="zh">想像把一張清晰照片漸漸模糊到變成電視雪花畫面——這就是 forward；然後學會「從雪花反推回清晰照片」——這就是 reverse。比 GAN 容易學的原因：每一步只需要「去除一點點噪聲」（局部問題），不需要一步生成整張圖；訓練時也只是 MSE loss（穩定）。</p>
+<p data-lang="en">Imagine gradually blurring a clear photo until it's TV static — that's forward. Now learn to "reverse static back to photo" — that's reverse. Why it's easier than GAN: each step only needs to "remove a tiny bit of noise" (local problem), not generate a whole image in one shot; training is just MSE loss (stable).</p>
+</div>
+</section>
+
+<section class="section" id="diff-math"><div class="section-label" data-zh="數學推導" data-en="MATH DERIVATION">數學推導</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="DDPM 完整數學推導" data-en="DDPM full mathematical derivation">DDPM 完整數學推導</span></h2>
+
+<div class="math-block"><span class="math-label">EQ 10.3 · Forward process — 1 步 Markov 轉移</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;line-height:1.9;font-family:var(--font-mono)">
+q(x<sub>t</sub> | x<sub>t−1</sub>) = N(x<sub>t</sub>; √(1 − β<sub>t</sub>) x<sub>t−1</sub>, β<sub>t</sub> I)
+</div>
+<div class="math-note" data-lang="zh">β<sub>t</sub> 是預先設計的「noise schedule」（例如 linear: β<sub>1</sub>=1e-4 → β<sub>T</sub>=0.02）。每一步：先乘 √(1−β<sub>t</sub>) 收縮訊號，再加變異數 β<sub>t</sub> 的高斯噪聲。T 步之後 x_T 幾乎完全是 N(0, I)。</div>
+<div class="math-note" data-lang="en">β<sub>t</sub> is a pre-designed "noise schedule" (e.g. linear: β<sub>1</sub>=1e-4 → β<sub>T</sub>=0.02). Each step: scale by √(1−β<sub>t</sub>), then add Gaussian noise of variance β<sub>t</sub>. After T steps x_T is essentially N(0, I).</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 10.4 · Closed-form forward — 直接從 x₀ 跳到 x_t</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;line-height:1.9;font-family:var(--font-mono)">
+q(x<sub>t</sub> | x<sub>0</sub>) = N(x<sub>t</sub>; √ᾱ<sub>t</sub> x<sub>0</sub>, (1 − ᾱ<sub>t</sub>) I)<br>
+其中 α<sub>t</sub> = 1 − β<sub>t</sub>, ᾱ<sub>t</sub> = ∏<sub>s=1</sub><sup>t</sup> α<sub>s</sub>
+</div>
+<div class="math-note" data-lang="zh"><strong>這是 DDPM 整個訓練可行的關鍵：</strong>可以從 x₀ 一次跳到任意 x<sub>t</sub>，不必逐步模擬。Reparameterization：x<sub>t</sub> = √ᾱ<sub>t</sub> x₀ + √(1−ᾱ<sub>t</sub>) ε，ε ~ N(0, I)。訓練時隨機抽 t、抽 ε，計算 x<sub>t</sub>，網路只需「猜出 ε」。</div>
+<div class="math-note" data-lang="en"><strong>This is the key that makes DDPM training feasible:</strong> jump from x₀ to any x<sub>t</sub> in one step without stepwise simulation. Reparameterization: x<sub>t</sub> = √ᾱ<sub>t</sub> x₀ + √(1−ᾱ<sub>t</sub>) ε, ε ~ N(0, I). Training samples random t and random ε, computes x<sub>t</sub>, asks the network to "guess ε".</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 10.5 · Reverse process — 學習的 Markov 鏈</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;line-height:1.9;font-family:var(--font-mono)">
+p<sub>θ</sub>(x<sub>t−1</sub> | x<sub>t</sub>) = N(x<sub>t−1</sub>; μ<sub>θ</sub>(x<sub>t</sub>, t), Σ<sub>θ</sub>(x<sub>t</sub>, t))<br>
+p<sub>θ</sub>(x<sub>0:T</sub>) = p(x<sub>T</sub>) · ∏<sub>t=1</sub><sup>T</sup> p<sub>θ</sub>(x<sub>t−1</sub> | x<sub>t</sub>)
+</div>
+<div class="math-note" data-lang="zh">這是要學的生成 Markov 鏈，由神經網路參數化。當 β<sub>t</sub> 夠小時，可以證明 reverse 也是近似高斯（Sohl-Dickstein 2015）。DDPM 把 Σ<sub>θ</sub> 固定為 σ<sub>t</sub><sup>2</sup> I（不學變異數），只學 μ<sub>θ</sub>。</div>
+<div class="math-note" data-lang="en">This is the generative Markov chain to be learned, parameterized by a neural network. When β<sub>t</sub> is small enough, reverse is also approximately Gaussian (Sohl-Dickstein 2015). DDPM fixes Σ<sub>θ</sub> = σ<sub>t</sub><sup>2</sup> I (variance not learned) and only learns μ<sub>θ</sub>.</div>
+</div>
+
+<h3 data-zh="從 ELBO 到 L_simple" data-en="From ELBO to L_simple">從 ELBO 推導到 L<sub>simple</sub></h3>
+<div class="math-block"><span class="math-label">DERIVATION · Variational bound → simplified loss</span>
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh"><strong>變分下界 (ELBO)：</strong>對 log p<sub>θ</sub>(x<sub>0</sub>) 取 Jensen → 與 VAE 同樣的 ELBO 結構：<br>−log p<sub>θ</sub>(x<sub>0</sub>) ≤ E<sub>q</sub>[−log p(x<sub>T</sub>) − Σ<sub>t≥1</sub> log p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>) / q(x<sub>t</sub>|x<sub>t−1</sub>)]。</div><div class="ds-body" data-lang="en"><strong>Variational lower bound (ELBO):</strong> apply Jensen to log p<sub>θ</sub>(x<sub>0</sub>) → same ELBO structure as VAE:<br>−log p<sub>θ</sub>(x<sub>0</sub>) ≤ E<sub>q</sub>[−log p(x<sub>T</sub>) − Σ<sub>t≥1</sub> log p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>) / q(x<sub>t</sub>|x<sub>t−1</sub>)].</div></div>
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh"><strong>逐項展開：</strong>展開後成 L = L_T + Σ<sub>t&gt;1</sub> L<sub>t−1</sub> + L<sub>0</sub>，其中 L<sub>t−1</sub> = D<sub>KL</sub>(q(x<sub>t−1</sub>|x<sub>t</sub>, x<sub>0</sub>) ‖ p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>))。L_T 因 q 與 p 都接近 N(0, I)，幾乎為 0；L_0 是離散化最後一步。</div><div class="ds-body" data-lang="en"><strong>Per-term expansion:</strong> L = L_T + Σ<sub>t&gt;1</sub> L<sub>t−1</sub> + L<sub>0</sub>, where L<sub>t−1</sub> = D<sub>KL</sub>(q(x<sub>t−1</sub>|x<sub>t</sub>, x<sub>0</sub>) ‖ p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>)). L_T ≈ 0 since both ≈ N(0, I); L_0 handles the final discretization.</div></div>
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh"><strong>後驗 closed-form：</strong>用貝氏 + 高斯共軛，q(x<sub>t−1</sub>|x<sub>t</sub>, x<sub>0</sub>) = N(x<sub>t−1</sub>; μ̃<sub>t</sub>(x<sub>t</sub>, x<sub>0</sub>), β̃<sub>t</sub> I)，其中<br>μ̃<sub>t</sub>(x<sub>t</sub>, x<sub>0</sub>) = (√ᾱ<sub>t−1</sub> β<sub>t</sub>)/(1−ᾱ<sub>t</sub>) · x<sub>0</sub> + (√α<sub>t</sub>(1−ᾱ<sub>t−1</sub>))/(1−ᾱ<sub>t</sub>) · x<sub>t</sub>。</div><div class="ds-body" data-lang="en"><strong>Closed-form posterior:</strong> by Bayes + Gaussian conjugacy, q(x<sub>t−1</sub>|x<sub>t</sub>, x<sub>0</sub>) = N(x<sub>t−1</sub>; μ̃<sub>t</sub>(x<sub>t</sub>, x<sub>0</sub>), β̃<sub>t</sub> I), where μ̃<sub>t</sub>(x<sub>t</sub>, x<sub>0</sub>) = (√ᾱ<sub>t−1</sub> β<sub>t</sub>)/(1−ᾱ<sub>t</sub>) · x<sub>0</sub> + (√α<sub>t</sub>(1−ᾱ<sub>t−1</sub>))/(1−ᾱ<sub>t</sub>) · x<sub>t</sub>.</div></div>
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh"><strong>關鍵參數化：</strong>把 x<sub>0</sub> = (x<sub>t</sub> − √(1−ᾱ<sub>t</sub>) ε) / √ᾱ<sub>t</sub> 代回 μ̃，得：<br>μ<sub>θ</sub>(x<sub>t</sub>, t) = (1/√α<sub>t</sub>)(x<sub>t</sub> − β<sub>t</sub>/√(1−ᾱ<sub>t</sub>) · ε<sub>θ</sub>(x<sub>t</sub>, t))。<br>於是「學 μ<sub>θ</sub>」變成「學 ε<sub>θ</sub>」——這就是 Ho et al. 的關鍵 reparameterization！</div><div class="ds-body" data-lang="en"><strong>Key parameterization:</strong> substitute x<sub>0</sub> = (x<sub>t</sub> − √(1−ᾱ<sub>t</sub>) ε) / √ᾱ<sub>t</sub> into μ̃:<br>μ<sub>θ</sub>(x<sub>t</sub>, t) = (1/√α<sub>t</sub>)(x<sub>t</sub> − β<sub>t</sub>/√(1−ᾱ<sub>t</sub>) · ε<sub>θ</sub>(x<sub>t</sub>, t)).<br>"Learning μ<sub>θ</sub>" becomes "learning ε<sub>θ</sub>" — Ho et al.'s key reparameterization!</div></div>
+<div class="derive-step"><div class="ds-num">5</div><div class="ds-body" data-lang="zh"><strong>簡化 loss (L_simple)：</strong>把 L<sub>t−1</sub> 的 KL 化簡（兩個高斯 KL 變成均值差平方），並丟掉時間相依的權重係數，得到驚人簡潔的訓練目標：<br><span class="eq-inline">L<sub>simple</sub> = E<sub>t, x<sub>0</sub>, ε</sub> ‖ ε − ε<sub>θ</sub>(√ᾱ<sub>t</sub> x<sub>0</sub> + √(1−ᾱ<sub>t</sub>) ε, t) ‖²</span>。<br>即：<strong>網路 ε<sub>θ</sub> 是一個 noise predictor，輸入是 noisy image x<sub>t</sub> 與時間步 t，輸出是「加進去的噪聲」。</strong>整個 DDPM 訓練就是這條 MSE！</div><div class="ds-body" data-lang="en"><strong>Simplified loss (L_simple):</strong> reduce KL of two Gaussians to a squared difference of means, drop the time-dependent weight, get the remarkably clean training target:<br><span class="eq-inline">L<sub>simple</sub> = E<sub>t, x<sub>0</sub>, ε</sub> ‖ ε − ε<sub>θ</sub>(√ᾱ<sub>t</sub> x<sub>0</sub> + √(1−ᾱ<sub>t</sub>) ε, t) ‖²</span>.<br>I.e., <strong>ε<sub>θ</sub> is a noise predictor: input the noisy image x<sub>t</sub> and timestep t, output the noise that was added.</strong> Entire DDPM training is this MSE!</div></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>為什麼這比 GAN 容易訓？</strong>(1) 沒有對抗，loss 是純 MSE，永遠不會「模式坍塌」；(2) 訓練目標分解成幾百個小子問題（每個 t 一個 denoising 任務），網路只需學「局部訊號」；(3) 一個前向 + 一個 backward，沒有 G/D 平衡問題。代價是<strong>採樣慢</strong>——sample 需要 T 步順序執行。</div><div data-lang="en"><strong>Why is this easier to train than GAN?</strong> (1) No adversarial — loss is pure MSE, no "mode collapse"; (2) the target decomposes into hundreds of small subproblems (one denoising task per t), network only learns "local signal"; (3) one forward + one backward, no G/D balance. The cost is <strong>slow sampling</strong> — sample needs T sequential steps.</div></div>
+</section>
+
+<section class="section" id="interact2"><div class="section-label" data-zh="互動模擬 2" data-en="INTERACTIVE 2">互動模擬 2</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="Forward / Reverse 過程視覺化（2D Gaussian cluster）" data-en="Forward / reverse visualization (2D Gaussian cluster)">互動 2：Forward / Reverse 過程</span></h2>
+<div data-lang="zh"><p>下方左邊是一個由 4 個高斯叢組成的 2D 分布；拖動 t 滑桿可以看 forward process 如何漸進加噪、最終變成標準正態。藍點是原始資料，紅點是 x<sub>t</sub>，半透明灰圈是 N(0, I) 參考。<br>右邊：模擬 reverse process——從 N(0, I) 開始，使用「真實 score」（理論值，假設已完美學到）每步去除一點噪聲。觀察叢結構如何重新浮現。</p></div>
+<div data-lang="en"><p>The left chart shows a 2D distribution of 4 Gaussian clusters; drag t to see how the forward process adds noise progressively, eventually approaching standard Normal. Blue = original data, red = x<sub>t</sub>, semi-transparent grey ring = N(0, I) reference.<br>Right: simulated reverse — starting from N(0, I), use the "true score" (theoretical, assuming perfectly learned) to remove a bit of noise per step. Watch cluster structure re-emerge.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>timestep t (forward) <span id="valFwdT">0</span></label><input type="range" id="sliderFwdT" min="0" max="1000" value="0" step="10"></div>
+<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><button class="toggle-btn" id="btnRevStart" type="button" data-zh="▶ 開始 reverse" data-en="▶ Start reverse">▶ 開始 reverse</button><button class="toggle-btn" id="btnRevReset" type="button" data-zh="重置 reverse" data-en="Reset reverse">重置 reverse</button><span class="sim-stat pass" id="revInfo">reverse step 0 / 1000</span></div>
+<div id="fwdDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<div class="chart-container" style="height:260px"><canvas id="fwdChart"></canvas></div>
+<div class="chart-container" style="height:260px"><canvas id="revChart"></canvas></div>
+</div></div></section>
+
+<section class="section" id="interact3"><div class="section-label" data-zh="互動模擬 3" data-en="INTERACTIVE 3">互動模擬 3</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="β schedule 比較（linear / cosine / quadratic）+ ᾱ_t / SNR 曲線" data-en="β schedule comparison (linear/cosine/quadratic) + ᾱ_t / SNR">互動 3：β schedule 比較</span></h2>
+<div data-lang="zh"><p>noise schedule 是 diffusion 最重要的「超參數」之一。三種主流方案：(a) <strong>linear</strong> (DDPM 原始，1e-4 → 0.02)：簡單但前段噪聲增加太快、後段太慢；(b) <strong>cosine</strong> (Nichol & Dhariwal 2021, Improved DDPM)：用 cosine 函數讓 ᾱ_t 更平滑地下降，前段保留更多 signal；(c) <strong>quadratic</strong> (β ∝ t²)：噪聲增加更快，後段近全噪。下方圖比較三者的 ᾱ_t（signal weight）與 SNR = ᾱ_t / (1 − ᾱ_t)。<br><br><strong>實務啟示：</strong>cosine schedule 在小尺寸影像（CIFAR-10）上對 sample quality 影響大；高解析（256+）上差異變小。EDM (Karras 2022) 進一步用 log-SNR 對齊提出更好的 schedule。</p></div>
+<div data-lang="en"><p>Noise schedule is one of diffusion's most important "hyperparameters". Three mainstream choices: (a) <strong>linear</strong> (original DDPM, 1e-4 → 0.02): simple but adds noise too fast early, too slow late; (b) <strong>cosine</strong> (Nichol & Dhariwal 2021, Improved DDPM): cosine function lets ᾱ_t decay more smoothly, preserving more signal early; (c) <strong>quadratic</strong> (β ∝ t²): noise increases faster, late stages near pure noise. Compare ᾱ_t (signal weight) and SNR = ᾱ_t / (1 − ᾱ_t) below.<br><br><strong>Practical takeaway:</strong> cosine schedule strongly affects sample quality on small images (CIFAR-10); the gap shrinks for high-res (256+). EDM (Karras 2022) further proposed a better schedule via log-SNR alignment.</p></div>
+<div class="interactive-panel">
+<div class="toggle-row"><button class="toggle-btn active" data-sched="linear" type="button">Linear (DDPM)</button><button class="toggle-btn" data-sched="cosine" type="button">Cosine (Improved DDPM)</button><button class="toggle-btn" data-sched="quadratic" type="button">Quadratic</button></div>
+<div class="slider-group"><label>timestep t <span id="valSchT">500</span></label><input type="range" id="sliderSchT" min="0" max="1000" value="500" step="10"></div>
+<div id="schDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<div class="chart-container" style="height:260px"><canvas id="schAlphaChart"></canvas></div>
+<div class="chart-container" style="height:260px"><canvas id="schSnrChart"></canvas></div>
+</div></div></section>
+
+<section class="section" id="score"><div class="section-label" data-zh="Score-based" data-en="SCORE-BASED">Score-based</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="Score-based 視角：score function 與 SDE" data-en="Score-based view: score function & SDE">Score-based 視角</span></h2>
+<div data-lang="zh"><p>Song & Ermon 在 2019 年 (NeurIPS) 從完全不同的角度導出了類似 diffusion 的東西：直接學「<strong>score function</strong>」s<sub>θ</sub>(x) ≈ ∇<sub>x</sub> log p(x)——即「資料密度的對數梯度」。後續 Song et al. 2021 (ICLR) 把 DDPM 與 score-based 統一在 <strong>連續時間 SDE</strong> 框架中——這是當代 diffusion 理論的最高一層。</p></div>
+<div data-lang="en"><p>Song & Ermon (NeurIPS 2019) derived something diffusion-like from a different angle: learn the <strong>score function</strong> s<sub>θ</sub>(x) ≈ ∇<sub>x</sub> log p(x) directly — the gradient of the log data density. Song et al. 2021 (ICLR) later unified DDPM and score-based under the <strong>continuous-time SDE</strong> framework — the highest current layer of diffusion theory.</p></div>
+
+<h3 data-zh="Score 是什麼？為什麼學它？" data-en="What is score? Why learn it?">Score 是什麼？為什麼學它？</h3>
+<div class="math-block"><span class="math-label">EQ 10.6 · Score function</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;line-height:1.9;font-family:var(--font-mono)">
+s<sub>θ</sub>(x) := ∇<sub>x</sub> log p(x)
+</div>
+<div class="math-note" data-lang="zh"><strong>幾何直觀：</strong>score 是「指向高密度區域的向量場」。若把資料想成山脈，score 就是「上山方向」；只要會「往上爬」，加上一些隨機性，就能採樣到高密度區。<strong>不需要 partition function：</strong>p(x) = e<sup>−E(x)</sup>/Z 中的 Z 在取 log 後求梯度時消失，這是 score 比直接學 p(x) 容易許多的關鍵原因（避開了 intractable 的 Z）。</div>
+<div class="math-note" data-lang="en"><strong>Geometric intuition:</strong> score is "a vector field pointing toward high-density regions". If data is a mountain, score is "uphill direction"; climbing uphill with some randomness samples high-density regions. <strong>No partition function:</strong> in p(x) = e<sup>−E(x)</sup>/Z, the Z disappears after log+gradient — this is the key reason score is much easier than learning p(x) directly (sidesteps the intractable Z).</div>
+</div>
+
+<h3 data-zh="Langevin 動力學取樣" data-en="Langevin dynamics sampling">Langevin 動力學取樣</h3>
+<div class="math-block"><span class="math-label">EQ 10.7 · Langevin dynamics (annealed)</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;line-height:1.9;font-family:var(--font-mono)">
+x<sub>k+1</sub> = x<sub>k</sub> + (η/2) · s<sub>θ</sub>(x<sub>k</sub>) + √η · z<sub>k</sub>, z<sub>k</sub> ~ N(0, I)
+</div>
+<div class="math-note" data-lang="zh">η 是步長。當 k → ∞，x_k 的分布收斂到 p(x) ∝ e<sup>... 對 score 的積分</sup>（即 p）。SMLD (Song-Ermon 2019) 用「逐漸減少噪聲尺度」的 annealed Langevin 解決「低密度區 score 不準」的問題；DDPM reverse 其實是 annealed Langevin 的離散版本。</div>
+<div class="math-note" data-lang="en">η is step size. As k → ∞, x_k converges to p(x). SMLD (Song-Ermon 2019) used "annealed" Langevin (gradually decreasing noise scale) to address "score is inaccurate in low-density regions"; DDPM reverse is essentially a discretized annealed Langevin.</div>
+</div>
+
+<h3 data-zh="SDE 統一框架（Song 2021 ICLR）" data-en="SDE unified framework (Song 2021 ICLR)">SDE 統一框架</h3>
+<div class="math-block"><span class="math-label">EQ 10.8 · Forward / reverse SDE</span>
+<div style="font-size:1rem;text-align:left;padding:8px 0;line-height:1.95;font-family:var(--font-mono)">
+<strong>Forward SDE:</strong> dx = f(x, t) dt + g(t) dW (W = Wiener process)<br>
+<strong>Reverse SDE (Anderson 1982):</strong> dx = [f(x, t) − g(t)² ∇<sub>x</sub> log p<sub>t</sub>(x)] dt + g(t) dW̄<br>
+<strong>Probability-flow ODE:</strong> dx/dt = f(x, t) − (1/2) g(t)² ∇<sub>x</sub> log p<sub>t</sub>(x)
+</div>
+<div class="math-note" data-lang="zh"><strong>VP-SDE（DDPM）：</strong>f = −(1/2) β(t) x, g = √β(t)，「variance preserving」。<strong>VE-SDE（SMLD）：</strong>f = 0, g = √(dσ²/dt)，「variance exploding」。<strong>關鍵：</strong>只要學會 ∇log p<sub>t</sub>(x)（=「score model」），就可以用 reverse SDE 或 probability-flow ODE 取樣——後者是 deterministic ODE，採樣速度更快，是 DDIM 的理論基礎。</div>
+<div class="math-note" data-lang="en"><strong>VP-SDE (DDPM):</strong> f = −(1/2) β(t) x, g = √β(t) — "variance preserving". <strong>VE-SDE (SMLD):</strong> f = 0, g = √(dσ²/dt) — "variance exploding". <strong>Key:</strong> once you learn ∇log p<sub>t</sub>(x) (the "score model"), you can sample via reverse SDE or probability-flow ODE — the latter is deterministic, faster, and the theoretical basis of DDIM.</div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>DDPM ≡ Score-based？</strong>是的。DDPM 的 ε<sub>θ</sub>(x<sub>t</sub>, t) 經過數學換算就是 score：s<sub>θ</sub>(x<sub>t</sub>, t) = −ε<sub>θ</sub>(x<sub>t</sub>, t) / √(1−ᾱ<sub>t</sub>)。所以「預測噪聲」與「預測 score」在 VP-SDE 下完全等價——只是不同的參數化選擇。</div><div data-lang="en"><strong>DDPM ≡ Score-based?</strong> Yes. DDPM's ε<sub>θ</sub>(x<sub>t</sub>, t) is mathematically the score: s<sub>θ</sub>(x<sub>t</sub>, t) = −ε<sub>θ</sub>(x<sub>t</sub>, t) / √(1−ᾱ<sub>t</sub>). So "predicting noise" and "predicting score" are exactly equivalent under VP-SDE — just different parameterizations.</div></div>
+</section>
+
+<section class="section" id="sampling"><div class="section-label" data-zh="採樣加速" data-en="SAMPLING">採樣加速</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Sampling 加速：DDIM、DPM-Solver、EDM" data-en="Sampling acceleration: DDIM, DPM-Solver, EDM">Sampling 加速</span></h2>
+<div data-lang="zh"><p>原始 DDPM 採樣需 T=1000 步順序執行——產生 1 張 512×512 影像在 A100 上可能要 30 秒以上，遠不如 GAN 的 1 步前向。2021-2024 年三波關鍵突破把採樣壓縮到 20-50 步而幾乎不損品質：</p></div>
+<div data-lang="en"><p>Original DDPM sampling needs T=1000 sequential steps — producing a single 512×512 image on A100 may take 30+ seconds, far slower than GAN's single forward pass. Three waves of breakthroughs between 2021 and 2024 compressed sampling to 20-50 steps with negligible quality loss:</p></div>
+
+<div class="term-glossary">
+<h5 data-zh="採樣器三大突破" data-en="Three sampler breakthroughs">採樣器三大突破</h5>
+<dl>
+<dt>DDIM (Song, Meng, Ermon 2021 ICLR) — Implicit deterministic sampling</dt>
+<dd data-lang="zh">用「non-Markovian」的 forward 反推一個 deterministic reverse——對應 probability-flow ODE 的 1 階離散化。可在 50-100 步達到 DDPM 1000 步的品質，且不同步數共用同一個 ε<sub>θ</sub>（不需重訓）。同時提供「latent 一致性」——固定隨機種子，不同步數的採樣語意相同。<strong>DDIM 是現代 diffusion 採樣的基線。</strong></dd>
+<dd data-lang="en">Use "non-Markovian" forward to derive a deterministic reverse — corresponds to the 1st-order discretization of the probability-flow ODE. Reaches DDPM-1000-step quality in 50-100 steps and reuses the same ε<sub>θ</sub> (no retraining). Provides "latent consistency" — same seed yields semantically identical samples at different step counts. <strong>DDIM is the baseline of modern diffusion sampling.</strong></dd>
+<dt>DPM-Solver / DPM-Solver++ (Lu, Zhou, Bao, Chen, Li, Zhu 2022 NeurIPS)</dt>
+<dd data-lang="zh">把 reverse ODE 寫成 dx/dt = a(t) x + b(t) ε<sub>θ</sub>(x, t)（一階線性 ODE）然後用高階 ODE solver（Runge-Kutta 2/3 階）。<strong>10-20 步即可達到 DDIM 100 步品質。</strong>DPM-Solver++ 更穩定，是 Stable Diffusion 預設採樣器之一。</dd>
+<dd data-lang="en">Write reverse ODE as dx/dt = a(t) x + b(t) ε<sub>θ</sub>(x, t) (first-order linear ODE) then use a high-order ODE solver (Runge-Kutta 2/3). <strong>10-20 steps match DDIM-100.</strong> DPM-Solver++ is more stable and is one of Stable Diffusion's default samplers.</dd>
+<dt>EDM (Karras, Aittala, Aila, Laine 2022 NeurIPS)</dt>
+<dd data-lang="zh">"Elucidating the Design Space" 論文系統重新設計：(a) 用 σ 而非 t 作為「噪聲位準」（更直觀）；(b) preconditioning：把 ε<sub>θ</sub> 改寫成有預測尺度的形式，讓低噪聲區與高噪聲區共用同一個網路；(c) 2 階 Heun sampler；(d) churn（在 sampling 中加可控隨機性）。<strong>EDM 在 CIFAR-10 達 FID 1.97，35 步達到原 DDPM 1000 步品質。</strong></dd>
+<dd data-lang="en">"Elucidating the Design Space" systematically redesigns: (a) use σ instead of t as the "noise level" (more intuitive); (b) preconditioning: rewrite ε<sub>θ</sub> with a predicted scale so low- and high-noise regions share one network; (c) 2nd-order Heun sampler; (d) churn (controllable randomness during sampling). <strong>EDM hits FID 1.97 on CIFAR-10 and matches DDPM-1000 in 35 steps.</strong></dd>
+<dt>Consistency models (Song, Dhariwal, Chen, Sutskever 2023 ICML)</dt>
+<dd data-lang="zh">訓練時強制「同一條 ODE trajectory 的所有點映射到同一個 x<sub>0</sub>」，採樣時可一步完成。LCM (Latent Consistency Model, Luo 2023) 把 Stable Diffusion 壓到 2-4 步，幾乎與 GAN 等速；是 diffusion 與 GAN 速度差距正式抹平的里程碑。</dd>
+<dd data-lang="en">Train to enforce "all points on one ODE trajectory map to the same x<sub>0</sub>", so sampling can finish in one step. LCM (Latent Consistency Model, Luo 2023) compresses Stable Diffusion to 2-4 steps, nearly GAN-fast — the milestone that formally closed the diffusion-vs-GAN speed gap.</dd>
+</dl>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>「不需要 T=1000」的真相：</strong>訓練時仍用 T=1000 步的 schedule（讓 ε<sub>θ</sub> 學遍所有 noise level），只在<strong>採樣時</strong>用 DDIM/DPM-Solver/EDM 跳步。如果一開始就用 T=20 訓練，模型在中間 noise level 學不到——效果反而很差。訓練 vs 採樣分離，是 diffusion 工程實務的關鍵設計。</div><div data-lang="en"><strong>The truth about "no T=1000":</strong> training still uses a T=1000 schedule (so ε<sub>θ</sub> learns every noise level); only <strong>sampling</strong> uses DDIM/DPM-Solver/EDM to skip steps. Training with T=20 from scratch leaves the network ignorant of intermediate noise levels — quality drops sharply. Separating training and sampling is a key design pattern in diffusion engineering.</div></div>
+</section>
+
+<section class="section" id="cfg"><div class="section-label" data-zh="條件控制" data-en="GUIDANCE">條件控制</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Classifier(-free) Guidance — diffusion 怎麼「聽」prompt" data-en="Classifier(-free) Guidance — how diffusion 'listens' to a prompt">Classifier(-free) Guidance</span></h2>
+<div data-lang="zh"><p>到目前為止 diffusion 只能做「無條件生成」（任意樣本）。要做 text-to-image / class-conditional / image-to-image，需要某種「導引」機制把 ε<sub>θ</sub> 推往條件 c 的方向。兩波關鍵技術：</p></div>
+<div data-lang="en"><p>So far diffusion only does unconditional generation. For text-to-image / class-conditional / image-to-image, we need a "guidance" mechanism that pushes ε<sub>θ</sub> toward condition c. Two key techniques:</p></div>
+
+<h3 data-zh="Classifier Guidance (Dhariwal & Nichol 2021 NeurIPS)" data-en="Classifier Guidance (Dhariwal & Nichol 2021 NeurIPS)">Classifier Guidance</h3>
+<div class="math-block"><span class="math-label">EQ 10.9 · Classifier-guided score</span>
+<div style="font-size:1rem;text-align:center;padding:8px 0;line-height:1.9;font-family:var(--font-mono)">
+∇<sub>x</sub> log p(x | c) = ∇<sub>x</sub> log p(x) + ∇<sub>x</sub> log p(c | x)
+</div>
+<div class="math-note" data-lang="zh">用貝氏定理：p(x|c) ∝ p(x) p(c|x)，取 log 求梯度。<strong>第一項</strong>是無條件 score（diffusion 學到的）；<strong>第二項</strong>是「分類器在 noisy image 上的梯度」——需要額外訓練一個 noise-robust classifier p<sub>φ</sub>(c|x<sub>t</sub>, t)。採樣時：每步用 (ε<sub>θ</sub> − w · σ<sub>t</sub> · ∇<sub>x</sub> log p<sub>φ</sub>(c|x<sub>t</sub>, t)) 取代 ε<sub>θ</sub>。w 是 guidance scale，w=1 是貝氏正確值，w&gt;1 過度放大條件——影像更符合 c 但多樣性下降。Dhariwal-Nichol 用此打敗 BigGAN，diffusion 在條件生成上正式超越 GAN。</div>
+<div class="math-note" data-lang="en">By Bayes: p(x|c) ∝ p(x) p(c|x), log + gradient. <strong>First term</strong> = unconditional score (learned by diffusion); <strong>second term</strong> = "gradient of a classifier on noisy image" — requires training an extra noise-robust classifier p<sub>φ</sub>(c|x<sub>t</sub>, t). At sampling, replace ε<sub>θ</sub> with (ε<sub>θ</sub> − w · σ<sub>t</sub> · ∇<sub>x</sub> log p<sub>φ</sub>(c|x<sub>t</sub>, t)). w is the guidance scale; w=1 is Bayes-correct, w&gt;1 over-amplifies the condition — images match c more closely but diversity drops. Dhariwal-Nichol used this to beat BigGAN; diffusion formally surpassed GAN on conditional generation.</div>
+</div>
+
+<h3 data-zh="Classifier-Free Guidance (Ho & Salimans 2022)" data-en="Classifier-Free Guidance (Ho & Salimans 2022)">Classifier-Free Guidance (CFG)</h3>
+<div class="math-block"><span class="math-label">EQ 10.10 · Classifier-free guidance</span>
+<div style="font-size:1rem;text-align:center;padding:8px 0;line-height:1.9;font-family:var(--font-mono)">
+ε̂<sub>θ</sub>(x<sub>t</sub>, c, t) = (1 + w) · ε<sub>θ</sub>(x<sub>t</sub>, c, t) − w · ε<sub>θ</sub>(x<sub>t</sub>, ∅, t)
+</div>
+<div class="math-note" data-lang="zh"><strong>關鍵巧思：</strong>同一個 ε<sub>θ</sub> 訓練時隨機 10-20% 機率丟掉條件 c（換成 ∅ = null embedding），這樣模型同時學會 conditional 和 unconditional 兩種 mode。採樣時：把 conditional 的方向「放大」、把 unconditional 的方向「減去」，等效於把 ε<sub>θ</sub> 推往「最符合 c」的方向，且<strong>無需訓練額外分類器</strong>。w 典型 7.5（Stable Diffusion 預設），w&gt;15 會產生過飽和、artifacts。</div>
+<div class="math-note" data-lang="en"><strong>Key trick:</strong> the same ε<sub>θ</sub> drops the condition c with 10-20% probability during training (replaces with ∅ = null embedding), so the model learns both conditional and unconditional modes. At sampling, amplify the conditional direction and subtract the unconditional, pushing ε<sub>θ</sub> toward "best matches c", <strong>without training an extra classifier</strong>. Typical w=7.5 (Stable Diffusion default); w&gt;15 produces over-saturation and artifacts.</div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>為什麼 CFG 是革命？</strong>(1) 不需要額外的 noise-robust classifier（後者本身難訓）；(2) 同一個模型可以彈性切換條件強度；(3) 與任何條件類型（text、class、image）都相容；(4) 實作只需在訓練 batch 中對 c 做 random dropout。Stable Diffusion、DALL-E 2、ImageGen、SDXL 全部使用 CFG。</div><div data-lang="en"><strong>Why is CFG a revolution?</strong> (1) No extra noise-robust classifier needed (which is hard to train); (2) one model can flexibly trade off condition strength; (3) compatible with any conditioning type (text, class, image); (4) implementation is just random c-dropout in training batches. Stable Diffusion, DALL-E 2, ImageGen, SDXL all use CFG.</div></div>
+</section>
+
+<section class="section" id="latent"><div class="section-label" data-zh="Latent Diffusion" data-en="LATENT DIFFUSION">Latent Diffusion</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Latent Diffusion / Stable Diffusion 架構" data-en="Latent Diffusion / Stable Diffusion architecture">Latent Diffusion / Stable Diffusion</span></h2>
+<div data-lang="zh"><p>直接在 512×512×3 = 786432 維 pixel 空間做 diffusion 計算太貴（A100 訓一週也只能 64×64）。Rombach 等人 (CVPR 2022) 提出兩階段架構：先用 VAE 把影像壓縮到「感知上等價」的 64×64×4 = 16384 維 latent，再在 latent 上做 diffusion——<strong>計算量直接降 48 倍</strong>，且不損品質。這就是 Stable Diffusion 的核心。</p></div>
+<div data-lang="en"><p>Doing diffusion directly in 512×512×3 = 786,432-dim pixel space is too expensive (A100 takes a week and only reaches 64×64). Rombach et al. (CVPR 2022) proposed a two-stage architecture: first use a VAE to compress images into a "perceptually equivalent" 64×64×4 = 16,384-dim latent, then do diffusion in the latent — <strong>compute drops 48× with no quality loss</strong>. This is Stable Diffusion's core.</p></div>
+
+<div class="term-glossary">
+<h5 data-zh="Stable Diffusion 三大組件" data-en="Stable Diffusion three components">三大組件</h5>
+<dl>
+<dt>1. VAE Encoder/Decoder（感知壓縮）</dt>
+<dd data-lang="zh">先離線訓練一個 VAE：encoder E: x<sub>img</sub> → z (64×64×4)；decoder D: z → x<sub>img</sub>。<strong>關鍵：</strong>加 perceptual loss (LPIPS) + adversarial loss (PatchGAN) 確保解碼後不模糊；β-VAE 形式的 KL 規範 latent 接近單位高斯（方便 diffusion）。壓縮率約 48× (RGB 512×512 → 64×64×4)。</dd>
+<dd data-lang="en">Train a VAE offline: encoder E: x<sub>img</sub> → z (64×64×4); decoder D: z → x<sub>img</sub>. <strong>Key:</strong> add perceptual loss (LPIPS) + adversarial loss (PatchGAN) to prevent decoding blur; β-VAE-style KL regularizes latent to near unit Gaussian (friendly to diffusion). Compression ratio ~48× (RGB 512×512 → 64×64×4).</dd>
+<dt>2. U-Net Denoiser（diffusion 主體）</dt>
+<dd data-lang="zh">在 latent z 上做 DDPM，predict ε<sub>θ</sub>(z<sub>t</sub>, t, c)。架構是 U-Net + 自注意（在 8×8、16×16 等中層加 self-attention）+ cross-attention（接收 text embedding c）。<strong>cross-attention：</strong>Q = z<sub>t</sub>, K, V = text embedding（CLIP encoder 輸出）；每層 U-Net 對 text 條件做 cross-attention，這是 prompt 控制生成的物理機制。</dd>
+<dd data-lang="en">Do DDPM on latent z, predict ε<sub>θ</sub>(z<sub>t</sub>, t, c). Architecture = U-Net + self-attention (at 8×8, 16×16 mid layers) + cross-attention (text embedding c). <strong>Cross-attention:</strong> Q = z<sub>t</sub>, K, V = text embedding (CLIP encoder output); every U-Net layer cross-attends to the text condition — the physical mechanism for prompt control.</dd>
+<dt>3. Text Encoder (CLIP / T5)</dt>
+<dd data-lang="zh">把 prompt 編成 77×768 個 token embedding。Stable Diffusion 1.x 用 CLIP ViT-L/14；2.x 用 OpenCLIP-H；XL 同時用兩個（OpenCLIP-G + CLIP-L）；3.x 用 T5-XXL（強得多但更貴）。<strong>用 CLIP 的原因：</strong>它已經在 4 億「圖-文對」上學過視覺-語言對齊，是現成的「翻譯機」把文字翻成 U-Net 能聽懂的 embedding 空間。</dd>
+<dd data-lang="en">Encode prompt into 77×768 token embeddings. SD 1.x uses CLIP ViT-L/14; 2.x uses OpenCLIP-H; XL uses both (OpenCLIP-G + CLIP-L); 3.x uses T5-XXL (much stronger but pricier). <strong>Why CLIP:</strong> already trained on 400M image-text pairs for vision-language alignment — a ready-made "translator" mapping text into an embedding space U-Net understands.</dd>
+</dl>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>Latent vs Pixel diffusion 的 trade-off：</strong>latent 速度快、易訓練，但 VAE 壓縮會丟失細節（fine texture、tiny text）；DALL-E 3 / ImageGen 部分用 pixel diffusion 配合 super-resolution cascade。生物應用上：分子座標、scRNA-seq counts 通常維度低，多直接 pixel-level diffusion；高解析顯微影像則用 latent。</div><div data-lang="en"><strong>Trade-off:</strong> latent is fast and easy to train, but VAE compression loses detail (fine texture, tiny text); DALL-E 3 / ImageGen partly use pixel diffusion with a super-resolution cascade. Bio applications: molecule coordinates and scRNA-seq counts are usually low-dim, so direct pixel-level diffusion; high-resolution microscopy images use latent.</div></div>
+</section>
+
+<section class="section" id="compare"><div class="section-label" data-zh="三巨頭對比" data-en="COMPARISON">三巨頭對比</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="GAN vs VAE vs Diffusion 完整對比" data-en="GAN vs VAE vs Diffusion full comparison">三巨頭完整對比</span></h2>
+<table class="comp-table">
+<thead><tr><th data-zh="維度" data-en="Dimension">維度</th><th>GAN</th><th>VAE</th><th>Diffusion</th></tr></thead>
+<tbody>
+<tr><td data-zh="訓練穩定性" data-en="Training stability">訓練穩定性</td><td data-zh="★★（敏感、易模式坍塌）" data-en="★★ (sensitive, mode collapse)">★★</td><td data-zh="★★★★（穩定，純 ELBO）" data-en="★★★★ (stable, pure ELBO)">★★★★</td><td data-zh="★★★★★（最穩，純 MSE）" data-en="★★★★★ (most stable, pure MSE)">★★★★★</td></tr>
+<tr><td data-zh="樣本品質 (FID)" data-en="Sample quality (FID)">樣本品質</td><td data-zh="★★★★（StyleGAN2 FID 2.27）" data-en="★★★★ (StyleGAN2 FID 2.27)">★★★★</td><td data-zh="★★（典型偏模糊）" data-en="★★ (typically blurry)">★★</td><td data-zh="★★★★★（EDM CIFAR FID 1.97，SOTA）" data-en="★★★★★ (EDM CIFAR FID 1.97, SOTA)">★★★★★</td></tr>
+<tr><td data-zh="採樣速度" data-en="Sampling speed">採樣速度</td><td data-zh="★★★★★ (1 步前向)" data-en="★★★★★ (1 forward)">★★★★★</td><td data-zh="★★★★★ (1 步前向)" data-en="★★★★★ (1 forward)">★★★★★</td><td data-zh="★★ (20-50 步，LCM 已縮到 4 步)" data-en="★★ (20-50 steps; LCM 4 steps)">★★</td></tr>
+<tr><td data-zh="模式覆蓋 (mode coverage)" data-en="Mode coverage">模式覆蓋</td><td data-zh="★★（易 mode collapse）" data-en="★★ (mode collapse)">★★</td><td data-zh="★★★★（KL 強制覆蓋）" data-en="★★★★ (KL enforces coverage)">★★★★</td><td data-zh="★★★★★（明確最大概似目標）" data-en="★★★★★ (explicit likelihood-based)">★★★★★</td></tr>
+<tr><td data-zh="可控性 (controllability)" data-en="Controllability">可控性</td><td data-zh="★★★（cGAN, StyleGAN editing）" data-en="★★★ (cGAN, StyleGAN editing)">★★★</td><td data-zh="★★★★（連續 latent，interpolation）" data-en="★★★★ (continuous latent, interp.)">★★★★</td><td data-zh="★★★★★（classifier-free guidance、ControlNet）" data-en="★★★★★ (CFG, ControlNet)">★★★★★</td></tr>
+<tr><td data-zh="可估計 likelihood" data-en="Likelihood evaluation">可估計 likelihood</td><td data-zh="✗（無法直接估）" data-en="✗ (no direct estimate)">✗</td><td data-zh="✓ (ELBO 下界)" data-en="✓ (ELBO lower bound)">✓</td><td data-zh="✓ (probability-flow ODE 可精確估 NLL)" data-en="✓ (exact NLL via probability-flow ODE)">✓</td></tr>
+<tr><td data-zh="理論基礎" data-en="Theoretical foundation">理論基礎</td><td data-zh="JS divergence + game theory（無收斂保證）" data-en="JS divergence + game theory (no convergence)">JS + 博弈</td><td data-zh="ELBO + 變分推斷" data-en="ELBO + variational inference">變分推斷</td><td data-zh="SDE + score matching + denoising score" data-en="SDE + score matching + denoising score">SDE + score</td></tr>
+<tr><td data-zh="latent 空間語意" data-en="Latent space semantics">latent 空間語意</td><td data-zh="★★★★（StyleGAN W 空間有意義）" data-en="★★★★ (StyleGAN W is meaningful)">★★★★</td><td data-zh="★★★★★（明確的 Gaussian latent）" data-en="★★★★★ (explicit Gaussian latent)">★★★★★</td><td data-zh="★★★（latent = noise，需 inversion）" data-en="★★★ (latent = noise, needs inversion)">★★★</td></tr>
+<tr><td data-zh="當代代表" data-en="Current SOTA examples">當代代表</td><td>StyleGAN3, GigaGAN</td><td>VQ-VAE-2, NVAE</td><td>Stable Diffusion 3, SDXL, Sora, AlphaFold 3</td></tr>
+</tbody>
+</table>
+
+<div class="compare-twoside">
+<div class="cmp-pane"><h5 style="color:var(--c-accent-dark)" data-zh="什麼時候還用 GAN？" data-en="When still use GAN?">什麼時候還用 GAN？</h5>
+<ul><li data-lang="zh">即時生成（&lt;100ms）：StyleGAN、GigaGAN 仍是 1 步前向</li><li data-lang="en">Real-time (&lt;100ms): StyleGAN, GigaGAN remain 1-pass</li><li data-lang="zh">高解析人臉精修：StyleGAN W+ 空間語意非常豐富</li><li data-lang="en">High-res face editing: StyleGAN W+ space has rich semantics</li><li data-lang="zh">domain-specific 小資料（&lt;5k 樣本）：StyleGAN2-ADA 設計來處理小資料</li><li data-lang="en">Small-data domains (&lt;5k samples): StyleGAN2-ADA built for this</li><li data-lang="zh">video super-resolution、style transfer 仍多用 GAN</li><li data-lang="en">Video SR, style transfer still mostly GAN</li></ul>
+</div>
+<div class="cmp-pane"><h5 style="color:var(--c-accent-dark)" data-zh="什麼時候用 Diffusion？" data-en="When use Diffusion?">什麼時候用 Diffusion？</h5>
+<ul><li data-lang="zh">需要 SOTA 樣本品質 + 多樣性</li><li data-lang="en">Need SOTA quality + diversity</li><li data-lang="zh">text-to-image / multi-modal 條件控制</li><li data-lang="en">Text-to-image / multi-modal conditioning</li><li data-lang="zh">需要可估計 likelihood（科學、安全應用）</li><li data-lang="en">Need likelihood (scientific, safety apps)</li><li data-lang="zh">分子、蛋白、結構生成（SE(3) equivariant diffusion）</li><li data-lang="en">Molecule, protein, structure generation (SE(3) equivariant)</li></ul>
+</div>
+</div>
+</section>
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞表" data-en="GLOSSARY">名詞表</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="核心專有名詞 19+" data-en="Core terminology 19+">核心專有名詞 19+</span></h2>
+
+<div class="term-glossary">
+<h5 data-zh="GAN 構件" data-en="GAN building blocks">GAN 構件</h5>
+<dl>
+<dt>Generator (G)</dt><dd data-lang="zh">把噪聲 z 映射到資料空間：G: R<sup>d<sub>z</sub></sup> → R<sup>d<sub>x</sub></sup>。</dd><dd data-lang="en">Maps noise z to data space: G: R<sup>d<sub>z</sub></sup> → R<sup>d<sub>x</sub></sup>.</dd>
+<dt>Discriminator (D)</dt><dd data-lang="zh">把樣本映射到 [0, 1]：D(x) = 「x 是真」的機率。</dd><dd data-lang="en">Maps samples to [0, 1]: D(x) = probability that "x is real".</dd>
+<dt>Minimax game</dt><dd data-lang="zh">min<sub>G</sub> max<sub>D</sub> V(D, G)；理論最優 = Nash equilibrium @ p<sub>G</sub>=p<sub>data</sub>。</dd><dd data-lang="en">min<sub>G</sub> max<sub>D</sub> V(D, G); theoretical optimum = Nash equilibrium @ p<sub>G</sub>=p<sub>data</sub>.</dd>
+<dt>Mode collapse</dt><dd data-lang="zh">G 失去多樣性，只生成幾種固定樣本——GAN 最常見失敗模式。</dd><dd data-lang="en">G loses diversity, generating only a few fixed samples — the most common GAN failure mode.</dd>
+<dt>Nash equilibrium</dt><dd data-lang="zh">兩玩家博弈中，任一方單獨改變策略都無法改善——GAN 理論收斂點。</dd><dd data-lang="en">In two-player game theory, neither side improves by unilateral change — GAN's theoretical convergence point.</dd>
+<dt>Wasserstein distance (W₁)</dt><dd data-lang="zh">earth-mover's distance：把分布 p「搬到」分布 q 所需最少功；對 disjoint support 仍提供梯度。</dd><dd data-lang="en">Earth-mover's distance: minimum work to "transport" p to q; gives gradients even for disjoint supports.</dd>
+<dt>Lipschitz constraint</dt><dd data-lang="zh">‖f(x) − f(y)‖ ≤ K‖x − y‖；WGAN 要求 D 為 1-Lipschitz，由 weight clipping / gradient penalty / spectral norm 強制。</dd><dd data-lang="en">‖f(x) − f(y)‖ ≤ K‖x − y‖; WGAN forces D to be 1-Lipschitz via weight clipping, gradient penalty, or spectral norm.</dd>
+</dl>
+</div>
+
+<div class="term-glossary">
+<h5 data-zh="Diffusion 構件" data-en="Diffusion building blocks">Diffusion 構件</h5>
+<dl>
+<dt>Forward process (q)</dt><dd data-lang="zh">固定無參的 Markov 鏈，把 x₀ 加噪到 x_T ≈ N(0, I)；不需訓練。</dd><dd data-lang="en">Fixed parameter-free Markov chain noising x₀ to x_T ≈ N(0, I); no training.</dd>
+<dt>Reverse process (p<sub>θ</sub>)</dt><dd data-lang="zh">學習的 Markov 鏈，從 x_T 去噪回 x₀；由神經網路 ε<sub>θ</sub> 參數化。</dd><dd data-lang="en">Learned Markov chain denoising x_T back to x₀; parameterized by network ε<sub>θ</sub>.</dd>
+<dt>β schedule / ᾱ_t</dt><dd data-lang="zh">β<sub>t</sub> 是每步噪聲尺度（linear/cosine/quadratic）；ᾱ<sub>t</sub> = ∏(1−β<sub>s</sub>) 是 t 步累積 signal weight。</dd><dd data-lang="en">β<sub>t</sub> is per-step noise scale (linear/cosine/quadratic); ᾱ<sub>t</sub> = ∏(1−β<sub>s</sub>) is cumulative signal weight at step t.</dd>
+<dt>Score function</dt><dd data-lang="zh">∇<sub>x</sub> log p(x)；「指向高密度區域的向量場」；diffusion 與 score-based 模型實際學的對象。</dd><dd data-lang="en">∇<sub>x</sub> log p(x); "vector field pointing to high-density regions"; what diffusion / score-based models actually learn.</dd>
+<dt>Langevin dynamics</dt><dd data-lang="zh">x ← x + (η/2) ∇log p(x) + √η · z；用 score 取樣的 SDE 離散化。</dd><dd data-lang="en">x ← x + (η/2) ∇log p(x) + √η · z; an SDE discretization for score-based sampling.</dd>
+<dt>Denoising / ε prediction</dt><dd data-lang="zh">DDPM 的 reparameterization：學「加進去的噪聲 ε」而非直接學 x₀ 或 μ<sub>θ</sub>。</dd><dd data-lang="en">DDPM's reparameterization: learn "added noise ε" instead of x₀ or μ<sub>θ</sub> directly.</dd>
+<dt>U-Net (in diffusion)</dt><dd data-lang="zh">DDPM 標準 backbone：encoder-bottleneck-decoder + skip connection + time embedding；中層加 self/cross-attention。</dd><dd data-lang="en">DDPM's standard backbone: encoder-bottleneck-decoder + skip connections + time embedding; mid layers add self/cross-attention.</dd>
+</dl>
+</div>
+
+<div class="term-glossary">
+<h5 data-zh="採樣與控制" data-en="Sampling & control">採樣與控制</h5>
+<dl>
+<dt>Classifier-free guidance (CFG)</dt><dd data-lang="zh">ε̂ = (1+w) ε<sub>θ</sub>(x, c) − w ε<sub>θ</sub>(x, ∅)；訓練時隨機丟條件，採樣時放大條件方向。Stable Diffusion 預設 w=7.5。</dd><dd data-lang="en">ε̂ = (1+w) ε<sub>θ</sub>(x, c) − w ε<sub>θ</sub>(x, ∅); randomly drop condition in training, amplify conditional direction at sampling. Stable Diffusion default w=7.5.</dd>
+<dt>DDIM</dt><dd data-lang="zh">Song-Meng-Ermon 2021；deterministic non-Markovian sampler，可在 50-100 步達 DDPM 1000 步品質。</dd><dd data-lang="en">Song-Meng-Ermon 2021; deterministic non-Markovian sampler reaching DDPM-1000 quality in 50-100 steps.</dd>
+<dt>EDM (Karras 2022)</dt><dd data-lang="zh">"Elucidating the Design Space"——重新設計 noise schedule + preconditioning + Heun sampler；現代 diffusion 工程基線。</dd><dd data-lang="en">"Elucidating the Design Space" — redesigned noise schedule + preconditioning + Heun sampler; modern diffusion engineering baseline.</dd>
+<dt>Latent diffusion</dt><dd data-lang="zh">在 VAE 壓縮的低維 latent 上做 diffusion；計算降 48×。Stable Diffusion 的核心架構。</dd><dd data-lang="en">Run diffusion in low-dim latent compressed by VAE; 48× less compute. Core of Stable Diffusion.</dd>
+<dt>Prompt embedding / text encoder</dt><dd data-lang="zh">用 CLIP / T5 把 prompt 編成 token embedding，再以 cross-attention 注入 U-Net 每層。</dd><dd data-lang="en">Encode prompt via CLIP / T5 into token embeddings; inject into every U-Net layer via cross-attention.</dd>
+</dl>
+</div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="常見陷阱 8+（GAN + Diffusion）" data-en="Common pitfalls 8+ (GAN + Diffusion)">常見陷阱 8+</span></h2>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 1 [GAN]：Mode collapse" data-en="Pitfall 1 [GAN]: Mode collapse">陷阱 1：Mode collapse</h5>
+<p data-lang="zh">G 只覆蓋部分模式（例如只生成黑髮男性）。徵兆：FID 不差但 visual diversity 低；多次 sample 同一 z 結果重複。</p>
+<p data-lang="en">G covers only some modes (e.g., only black-haired males). Signs: FID OK but visual diversity low; repeated samples from the same z look identical.</p>
+<div class="fix" data-lang="zh">解：WGAN-GP、minibatch discrimination、PacGAN（D 一次看 k 樣本）、unrolled GAN。</div>
+<div class="fix" data-lang="en">Fix: WGAN-GP, minibatch discrimination, PacGAN (D sees k samples at once), unrolled GAN.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 2 [GAN]：D 學太快 → G 飽和" data-en="Pitfall 2 [GAN]: D too fast → G saturates">陷阱 2：D 學太快</h5>
+<p data-lang="zh">D loss → 0 過早，G 收不到有用梯度，loss 平台。徵兆：D(real)≈1, D(fake)≈0.01 在第 100 epoch 之前。</p>
+<p data-lang="en">D loss → 0 too soon, G stops receiving useful gradients, loss plateaus. Signs: D(real)≈1, D(fake)≈0.01 before epoch 100.</p>
+<div class="fix" data-lang="zh">解：TTUR (D lr 比 G 小 4×)；改用 non-saturating loss；D 加 dropout / spectral norm 削弱。</div>
+<div class="fix" data-lang="en">Fix: TTUR (D lr 4× smaller than G); non-saturating loss; add dropout / spectral norm to D.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 3 [GAN]：沒用 spectral norm / 1-Lipschitz" data-en="Pitfall 3 [GAN]: No spectral norm / 1-Lipschitz">陷阱 3：沒 spectral norm</h5>
+<p data-lang="zh">D 的 Lipschitz 常數不受控，loss 變動劇烈、訓練爆炸。Miyato 2018 證明 spectral norm 是最簡單最有效的穩定化方法。</p>
+<p data-lang="en">D's Lipschitz constant is uncontrolled, loss oscillates wildly, training explodes. Miyato 2018 proved spectral norm is the simplest and most effective stabilizer.</p>
+<div class="fix" data-lang="zh">解：在 D 所有 conv/linear 層加 SN（torch.nn.utils.spectral_norm）；無額外計算成本。</div>
+<div class="fix" data-lang="en">Fix: wrap all D conv/linear in SN (torch.nn.utils.spectral_norm); no extra compute cost.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 4 [Diffusion]：T 太小（訓練 T=50）→ 品質差" data-en="Pitfall 4 [Diffusion]: T too small (T=50 training) → poor quality">陷阱 4：訓練 T 太小</h5>
+<p data-lang="zh">「採樣 T=50 不錯，那我訓練也用 T=50 吧」——錯！訓練 T=50 時，β 跳得太大，相鄰 noise level 差距大，ε<sub>θ</sub> 學不到平滑插值；採樣時崩潰。</p>
+<p data-lang="en">"Sampling T=50 works, so let me train with T=50" — wrong! Training T=50 makes β jump too large, adjacent noise levels too far apart, ε<sub>θ</sub> fails to interpolate smoothly; sampling collapses.</p>
+<div class="fix" data-lang="zh">解：訓練永遠用 T=1000（cover 所有 noise level）；採樣才用 DDIM/DPM-Solver 跳到 20-50 步。</div>
+<div class="fix" data-lang="en">Fix: always train with T=1000 (covers all noise levels); only use DDIM/DPM-Solver to skip to 20-50 steps at sampling.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 5 [Diffusion]：忘了噪聲變異數 scaling" data-en="Pitfall 5 [Diffusion]: forgot Gaussian noise variance scaling">陷阱 5：噪聲 scaling 錯誤</h5>
+<p data-lang="zh">手刻 forward process 時若忘了 q(x<sub>t</sub>|x<sub>0</sub>) = N(√ᾱ<sub>t</sub> x₀, (1−ᾱ<sub>t</sub>) I) 的 √ᾱ<sub>t</sub> 縮放——只加 noise 沒縮 x₀——整條 chain 變成「越來越大的隨機遊走」而非「signal-to-noise 漸進降」。網路幾乎學不到東西。</p>
+<p data-lang="en">When hand-rolling forward process, forgetting the √ᾱ<sub>t</sub> rescaling in q(x<sub>t</sub>|x<sub>0</sub>) = N(√ᾱ<sub>t</sub> x₀, (1−ᾱ<sub>t</sub>) I) — only adding noise without shrinking x₀ — turns the chain into an "ever-growing random walk" rather than "gradual signal-to-noise decay". Network learns almost nothing.</p>
+<div class="fix" data-lang="zh">解：嚴格用 x<sub>t</sub> = √ᾱ<sub>t</sub> x₀ + √(1−ᾱ<sub>t</sub>) ε；對 x₀ 也要做 [-1, 1] normalize 避免變異數爆掉。</div>
+<div class="fix" data-lang="en">Fix: strictly use x<sub>t</sub> = √ᾱ<sub>t</sub> x₀ + √(1−ᾱ<sub>t</sub>) ε; also normalize x₀ to [-1, 1] to prevent variance blow-up.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 6 [Diffusion]：用錯 noise schedule" data-en="Pitfall 6 [Diffusion]: wrong noise schedule">陷阱 6：用錯 noise schedule</h5>
+<p data-lang="zh">在 64×64 以下小尺寸用 linear schedule（DDPM 預設）會在 t 中段提供太多噪聲，模型在中等 noise level 上學得不充分；ᾱ_t 過早歸零。</p>
+<p data-lang="en">For images ≤64×64, linear schedule (DDPM default) injects too much noise mid-t, the model under-learns mid-noise levels; ᾱ_t reaches near-zero too early.</p>
+<div class="fix" data-lang="zh">解：小尺寸用 cosine schedule (Improved DDPM, Nichol 2021)：β<sub>t</sub> = 1 − ᾱ<sub>t</sub>/ᾱ<sub>t−1</sub>，ᾱ<sub>t</sub> = cos²((t/T+s)/(1+s) · π/2)，s=0.008。高解析（256+）linear 也 OK。</div>
+<div class="fix" data-lang="en">Fix: small images use cosine schedule (Improved DDPM, Nichol 2021): β<sub>t</sub> = 1 − ᾱ<sub>t</sub>/ᾱ<sub>t−1</sub>, ᾱ<sub>t</sub> = cos²((t/T+s)/(1+s) · π/2), s=0.008. High-res (256+) linear is fine.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 7 [Diffusion]：CFG scale 過高 → artifacts" data-en="Pitfall 7 [Diffusion]: CFG scale too high → artifacts">陷阱 7：CFG scale 過高</h5>
+<p data-lang="zh">把 w 拉到 20+ 想「更聽 prompt」，結果產生過飽和顏色、紋理破碎、人臉變形——因為 ε̂ 跑出了 ε<sub>θ</sub> 訓練分布的範圍。</p>
+<p data-lang="en">Pushing w to 20+ to "follow prompt more closely" yields over-saturated colors, broken textures, deformed faces — ε̂ goes off the training distribution of ε<sub>θ</sub>.</p>
+<div class="fix" data-lang="zh">解：Stable Diffusion 1.x 用 w=7.5、SDXL 用 w=5.0；要更強條件用 dynamic thresholding (Imagen) 或 rescale-CFG (Lin 2024) 而非單純拉高 w。</div>
+<div class="fix" data-lang="en">Fix: SD 1.x uses w=7.5, SDXL uses w=5.0; for stronger conditioning use dynamic thresholding (Imagen) or rescale-CFG (Lin 2024) rather than just raising w.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 8 [Diffusion]：忘了 time embedding" data-en="Pitfall 8 [Diffusion]: forgot time embedding">陷阱 8：忘了 time embedding</h5>
+<p data-lang="zh">ε<sub>θ</sub>(x<sub>t</sub>, t) 必須吃 t 作為輸入（否則網路無法區分不同 noise level，全部當「中等 noise」處理）。常見錯誤是在 forward 時 t 被丟掉、或 sinusoidal embedding 沒 add 到中間 channel。</p>
+<p data-lang="en">ε<sub>θ</sub>(x<sub>t</sub>, t) must take t as input (otherwise network can't distinguish noise levels, treats everything as "medium noise"). Common bug: t dropped in forward, or sinusoidal embedding not added to intermediate channels.</p>
+<div class="fix" data-lang="zh">解：用 sinusoidal embedding sin/cos(t · ω_k)，過 MLP，加到每個 ResBlock 的 channel；驗證 forward 時對不同 t 輸出明顯不同。</div>
+<div class="fix" data-lang="en">Fix: sinusoidal embedding sin/cos(t · ω_k), pass through MLP, add to every ResBlock channel; verify forward yields visibly different outputs for different t.</div>
+</div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物應用" data-en="BIO APPS">生物應用</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="生物應用深入：AlphaFold 3 / RFdiffusion / DiffDock / scDiffusion" data-en="Bio applications: AlphaFold 3, RFdiffusion, DiffDock, scDiffusion">生物應用深入</span></h2>
+
+<div class="case-study"><h4 data-zh="案例 1：AlphaFold 3 — diffusion 取代 IPA" data-en="Case 1: AlphaFold 3 — diffusion replaces IPA">AlphaFold 3 (Abramson 2024 Nature)</h4>
+<div class="case-meta"><span>Nature 2024</span><span>DeepMind / Isomorphic Labs</span><span>diffusion decoder</span><span>protein-DNA-RNA-ligand</span></div>
+<div data-lang="zh"><p><strong>架構創新：</strong>AlphaFold 2 的結構模組 Invariant Point Attention (IPA) 在 AF3 被替換為「<strong>diffusion module</strong>」——直接生成所有原子座標的點雲 x ∈ R<sup>N×3</sup>。輸入是 Pairformer（取代 Evoformer）輸出的 pair representation 與 single representation，作為 cross-attention 的條件 c。Forward process 在 3D 座標上加各向同性高斯噪聲；reverse 是條件擴散 ε<sub>θ</sub>(x<sub>t</sub>, t, c)。</p><p><strong>關鍵設計：</strong>(1) 不需要 IPA 的 frame-by-frame 構建，直接 end-to-end 座標生成；(2) 同一架構支援 protein、DNA、RNA、ligand 與離子（多模 token），這是 AF2 無法做到的；(3) 採樣只需 200 步（不是 1000），每次採樣產生略不同 conformation（採樣 5 次取最佳 pLDDT）。</p><p><strong>意義：</strong>diffusion 第一次取代了專業領域長期使用的「物理結構模組」，證明 generative + 條件式 diffusion 可以承擔 deterministic 結構預測——這是 diffusion 從 image domain 進入科學計算的標誌性論文。</p></div>
+<div data-lang="en"><p><strong>Architectural innovation:</strong> AlphaFold 2's IPA (Invariant Point Attention) structure module is replaced in AF3 by a <strong>diffusion module</strong> that directly generates the atom-coordinate cloud x ∈ R<sup>N×3</sup>. Input = Pairformer (replaces Evoformer) outputs (pair + single representation) as cross-attention condition c. Forward = isotropic Gaussian noise on 3D coordinates; reverse = conditional diffusion ε<sub>θ</sub>(x<sub>t</sub>, t, c).</p><p><strong>Key design:</strong> (1) end-to-end coordinate generation without IPA's frame-by-frame construction; (2) single architecture supports protein, DNA, RNA, ligand, ions (multi-modal tokens) — impossible in AF2; (3) sampling needs only 200 steps (not 1000), each sample yields slightly different conformation (sample 5× and pick best pLDDT).</p><p><strong>Significance:</strong> diffusion replaced a long-used "physics-based structure module" in a mature scientific domain, proving generative + conditional diffusion can do deterministic structure prediction — the landmark paper of diffusion moving from image domain into scientific computation.</p></div>
+</div>
+
+<div class="case-study"><h4 data-zh="案例 2：RFdiffusion — Baker lab de novo 蛋白設計" data-en="Case 2: RFdiffusion — Baker lab de novo protein design">RFdiffusion (Watson et al. 2023 Nature)</h4>
+<div class="case-meta"><span>Nature 2023</span><span>Baker Lab, UW</span><span>frame diffusion</span><span>de novo binder design</span></div>
+<div data-lang="zh"><p><strong>核心想法：</strong>把 RoseTTAFold（蛋白結構預測器）的權重作為 ε<sub>θ</sub> 的初始化，用 diffusion 在「殘基 frame」（每個殘基的 SE(3) 變換）上做 generation。Frame diffusion 比 atom-cloud diffusion 更高效，因為利用了蛋白「rigid body 鏈」的結構先驗。</p><p><strong>應用：</strong>(a) de novo monomer design（給拓撲，生成序列+結構）；(b) <strong>binder design</strong>——給 target protein，生成能結合的 partner（最受矚目）；(c) symmetric oligomer、enzyme active site scaffolding。論文中合成 78 個 binder 候選，47 個在實驗中真實 bind（命中率 60%）——遠高於傳統 Rosetta 的 1-10%。</p><p><strong>後續：</strong>2024 年 RFdiffusion All-Atom (Krishna et al. 2024 Science) 把 sidechain 與 ligand 也納入 diffusion；Chroma (Ingraham 2023 Nature) 是同期的競爭方法。「AI-designed proteins 進入濕實驗」已成為現實，被視為 2023-2024 年生物科技最重大進展之一。</p></div>
+<div data-lang="en"><p><strong>Core idea:</strong> initialize ε<sub>θ</sub> with RoseTTAFold (a protein structure predictor) weights, do diffusion on "residue frames" (per-residue SE(3) transforms). Frame diffusion is more efficient than atom-cloud diffusion because it exploits the "rigid-body chain" prior of proteins.</p><p><strong>Applications:</strong> (a) de novo monomer design (given topology, generate sequence + structure); (b) <strong>binder design</strong> — given target protein, generate a binding partner (most celebrated); (c) symmetric oligomers, enzyme active-site scaffolding. Paper synthesized 78 binder candidates; 47 actually bound experimentally (60% hit rate) — vastly higher than the 1-10% of classical Rosetta.</p><p><strong>Follow-up:</strong> 2024's RFdiffusion All-Atom (Krishna et al. 2024 Science) extended diffusion to sidechains and ligands; Chroma (Ingraham 2023 Nature) is a concurrent competitor. "AI-designed proteins entering the wet lab" is now reality, widely viewed as one of 2023-2024's biggest biotech advances.</p></div>
+</div>
+
+<div class="case-study"><h4 data-zh="案例 3：DiffDock — SE(3) equivariant diffusion 做 docking" data-en="Case 3: DiffDock — SE(3) equivariant diffusion for docking">DiffDock (Corso et al. 2023 ICLR)</h4>
+<div class="case-meta"><span>ICLR 2023</span><span>MIT</span><span>SE(3) equivariant</span><span>molecular docking</span></div>
+<div data-lang="zh"><p><strong>問題：</strong>分子對接 (docking) 預測小分子 ligand 在 target protein 結合位上的姿勢，是藥物設計核心。傳統方法（AutoDock Vina, Glide）依賴 scoring function + 隨機搜索，慢且常陷局部最小。</p><p><strong>方法：</strong>把 docking 視為「在 ligand 姿勢空間（translation × rotation × torsion）上做 diffusion」。<strong>SE(3) equivariance：</strong>網路對輸入 protein 的旋轉/平移保持等變（旋轉輸入 → 旋轉輸出），這是物理正確性的要求。Forward process 在每個自由度（平移、旋轉、扭轉角）上獨立加噪；reverse 用 score 預測「正確姿勢方向」。</p><p><strong>結果：</strong>在 PDBBind 上，top-1 RMSD &lt;2Å 率為 38%（Vina 為 19%），且採樣 40 個候選 + top-1 RMSD &lt;5Å 達 71%——多樣性大幅提升。<strong>同類後續：</strong>EquiBind, DiffSBDD, NeuralPLexer，全部走 SE(3) equivariant diffusion 路線。</p></div>
+<div data-lang="en"><p><strong>Problem:</strong> Molecular docking predicts the binding pose of a small-molecule ligand on a target protein's binding site, core to drug design. Classical methods (AutoDock Vina, Glide) rely on scoring function + stochastic search, slow and often stuck in local minima.</p><p><strong>Method:</strong> view docking as "diffusion on the ligand pose space (translation × rotation × torsion)". <strong>SE(3) equivariance:</strong> network is equivariant w.r.t. rotation/translation of input protein (rotate input → rotate output), required for physical correctness. Forward = independent noise on each DoF (translation, rotation, torsion); reverse = score predicting "correct-pose direction".</p><p><strong>Results:</strong> on PDBBind, top-1 RMSD &lt;2Å reaches 38% (Vina = 19%); sampling 40 candidates + top-1 RMSD &lt;5Å reaches 71% — large diversity gain. <strong>Successors:</strong> EquiBind, DiffSBDD, NeuralPLexer all follow the SE(3) equivariant diffusion line.</p></div>
+</div>
+
+<div class="case-study"><h4 data-zh="案例 4：scDiffusion / GeneDiff — scRNA-seq counts 生成" data-en="Case 4: scDiffusion / GeneDiff — scRNA-seq counts generation">scDiffusion / GeneDiff</h4>
+<div class="case-meta"><span>Luo et al. 2024 Bioinformatics</span><span>scRNA-seq</span><span>counts simulation</span><span>perturbation</span></div>
+<div data-lang="zh"><p><strong>動機：</strong>scRNA-seq 資料常受 sparsity（70-90% dropout zero）、batch effect 困擾；傳統 simulator (Splatter, ZINB-VAE) 假設過於簡化。Diffusion 提供高保真 count 生成方案。</p><p><strong>方法：</strong>(a) 把 log1p-normalized expression 投入 latent 後做 diffusion，conditioning on cell type 與 perturbation；(b) Trapnell lab 的 scDiffusion (Luo 2024 Bioinformatics) 在 10× tabula sapiens 60 萬細胞上訓練，可生成新細胞型 conditional samples。<strong>應用：</strong>(1) data augmentation 補罕見細胞型；(2) <strong>in silico perturbation 預測</strong>——給定 wild-type + perturbation embedding 預測 perturbed expression（與 Geneformer 等 foundation model 結合）；(3) 模擬 dropout pattern 評估 imputation 演算法。</p><p><strong>挑戰：</strong>scRNA-seq counts 是離散整數（不是連續高斯），需要 categorical diffusion 或 Gaussian + Poisson decoding；目前仍是活躍研究方向。</p></div>
+<div data-lang="en"><p><strong>Motivation:</strong> scRNA-seq data suffers from sparsity (70-90% dropout zeros) and batch effects; classical simulators (Splatter, ZINB-VAE) make oversimplified assumptions. Diffusion offers a high-fidelity count generation approach.</p><p><strong>Method:</strong> (a) put log1p-normalized expression into a latent and do diffusion conditioned on cell type and perturbation; (b) Trapnell lab's scDiffusion (Luo 2024 Bioinformatics) trained on 10× Tabula Sapiens 600k cells; generates new cell-type conditional samples. <strong>Applications:</strong> (1) data augmentation for rare cell types; (2) <strong>in silico perturbation prediction</strong> — given wild-type + perturbation embedding, predict perturbed expression (combined with Geneformer-style foundation models); (3) simulate dropout patterns to benchmark imputation algorithms.</p><p><strong>Challenges:</strong> scRNA-seq counts are discrete integers (not continuous Gaussian), needing categorical diffusion or Gaussian + Poisson decoding; an active research direction.</p></div>
+</div>
+
+<div class="case-study"><h4 data-zh="案例 5：分子 Diffusion（EDM, MiDi, GeoLDM）" data-en="Case 5: Molecular Diffusion (EDM, MiDi, GeoLDM)">EDM / MiDi / GeoLDM — 3D 分子生成</h4>
+<div class="case-meta"><span>Hoogeboom 2022 ICML</span><span>Vignac 2023 LoG</span><span>Xu 2023 ICML</span></div>
+<div data-lang="zh"><p>3D 分子設計（藥物候選、催化劑）要求生成有效化學結構（鍵長、鍵角、原子類型）。Hoogeboom 等人 EDM (Equivariant Diffusion Model, ICML 2022) 在原子座標 + 元素類型聯合 diffusion，用 EGNN (Satorras 2021) 確保 E(3) 等變；MiDi (Vignac 2023) 同時 diffuse 連續座標和離散原子/鍵類型；GeoLDM (Xu 2023) 在 geometric latent 上做 diffusion，更高效。在 QM9、GEOM-Drugs 上樣本有效率（valid molecule rate）達 95%+，遠超 G-SchNet (CharGen) 的 75%。比 GAN 顯著穩定，且符合對稱性物理原理。</p></div>
+<div data-lang="en"><p>3D molecular design (drug candidates, catalysts) requires generating valid chemistry (bond lengths/angles, atom types). Hoogeboom et al.'s EDM (Equivariant Diffusion Model, ICML 2022) jointly diffuses atom coordinates + element types using EGNN (Satorras 2021) for E(3) equivariance; MiDi (Vignac 2023) diffuses continuous coordinates and discrete atom/bond types simultaneously; GeoLDM (Xu 2023) diffuses in a geometric latent for efficiency. Validity rates 95%+ on QM9 and GEOM-Drugs, far above G-SchNet (CharGen)'s 75%. Significantly more stable than GAN and physically symmetry-aware.</p></div>
+</div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論" data-en="DISCUSSION">討論</div><h2><span class="level-tag adv" data-zh="研究級" data-en="ADV">研究級</span><span data-zh="討論點 6" data-en="6 discussion points">討論點 6</span></h2>
+<div class="discussion-box">
+<ol style="margin-left:20px;line-height:1.8">
+<li data-lang="zh"><strong>為什麼 diffusion 取代了 GAN？</strong>是因為更好（樣本、穩定、可控）還是因為更易訓（學界資源傾向）？如果 GAN 從一開始就有 spectral norm + WGAN-GP 這些穩定化技術，會不會還是它霸主？</li>
+<li data-lang="en"><strong>Why did diffusion replace GAN?</strong> Is it because it's better (samples, stability, control) or because it's easier to train (drawing community resources)? If GAN had had spectral norm + WGAN-GP from day one, would it still be the king?</li>
+<li data-lang="zh"><strong>GAN 真的「死」了嗎？</strong>StyleGAN3、GigaGAN (Kang 2023) 都在持續推進；即時生成、video super-resolution、style transfer 領域 GAN 仍是最佳選擇。或許未來是「diffusion train → GAN distill」的 hybrid？</li>
+<li data-lang="en"><strong>Is GAN really "dead"?</strong> StyleGAN3, GigaGAN (Kang 2023) keep progressing; for real-time generation, video super-resolution, and style transfer, GAN is still the best choice. Maybe the future is a hybrid: "diffusion train → GAN distill"?</li>
+<li data-lang="zh"><strong>Diffusion 的理論優勢真的存在嗎？</strong>有人說 diffusion 提供 likelihood、explicit density——但實務上幾乎沒人真的算這個。或許 diffusion 的優勢純粹是「容易訓 + 容易加條件」的工程性，而非理論性？</li>
+<li data-lang="en"><strong>Do diffusion's theoretical advantages really matter?</strong> People cite likelihood and explicit density — but in practice almost no one computes them. Perhaps diffusion's advantage is purely engineering ("easy to train + easy to condition"), not theoretical?</li>
+<li data-lang="zh"><strong>Latent vs pixel diffusion？</strong>latent 快但丟細節（fine text、small faces）；pixel 慢但全保留。DALL-E 3、ImageGen 仍部分用 pixel + super-res cascade。在科學應用（生物座標、晶格）上，latent 是否丟失關鍵物理資訊？</li>
+<li data-lang="en"><strong>Latent vs pixel diffusion?</strong> Latent is fast but loses detail (fine text, small faces); pixel is slow but lossless. DALL-E 3 and ImageGen still partly use pixel + super-res cascade. In scientific applications (bio coordinates, lattices), does latent lose key physical information?</li>
+<li data-lang="zh"><strong>Score-based 與 DDPM 真的等價嗎？</strong>數學上 VP-SDE 統一了兩者，但訓練 / 採樣的最佳實踐（noise schedule、preconditioning、sampler）至今仍有差異。EDM 試圖打通兩者，但仍非「真正同一個東西」。</strong></li>
+<li data-lang="en"><strong>Are score-based and DDPM truly equivalent?</strong> Mathematically VP-SDE unifies them, but best practices for training/sampling (schedule, preconditioning, sampler) still differ. EDM tried to bridge them, but they remain not "really the same thing".</li>
+<li data-lang="zh"><strong>Flow Matching、Consistency Models、Mamba 會取代 diffusion 嗎？</strong>Flow Matching (Lipman 2023) 提供更簡潔的訓練；Consistency Models (Song 2023) 可一步採樣；Mamba-based diffusion 可能解決長 sequence 採樣慢的問題。下一輪典範轉移會在何時、什麼方向？</li>
+<li data-lang="en"><strong>Will Flow Matching, Consistency Models, or Mamba replace diffusion?</strong> Flow Matching (Lipman 2023) offers cleaner training; Consistency Models (Song 2023) enable one-step sampling; Mamba-based diffusion may address slow long-sequence sampling. When and in what direction is the next paradigm shift?</li>
+</ol>
+</div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="實作範例（4 個版本）" data-en="Code examples (4 versions)">實作範例</span></h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch GAN (Non-sat.)</button><button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch DDPM training</button><button class="code-tab-btn" onclick="switchTab(this,'pt3')">PyTorch DDIM sampling</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow GAN</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="comment"># GAN training with non-saturating loss + spectral norm on D</span>
+<span class="kw">import</span> torch, torch.nn <span class="kw">as</span> nn
+<span class="kw">from</span> torch.nn.utils <span class="kw">import</span> spectral_norm
+
+<span class="kw">class</span> <span class="func">G</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, z_dim=<span class="num">128</span>, img_ch=<span class="num">3</span>):
+        <span class="func">super</span>().__init__()
+        <span class="comment"># Transposed conv stack: z (B, 128, 1, 1) -> image (B, 3, 64, 64)</span>
+        self.net = nn.<span class="func">Sequential</span>(
+            nn.<span class="func">ConvTranspose2d</span>(z_dim, <span class="num">512</span>, <span class="num">4</span>, <span class="num">1</span>, <span class="num">0</span>), nn.<span class="func">BatchNorm2d</span>(<span class="num">512</span>), nn.<span class="func">ReLU</span>(<span class="kw">True</span>),
+            nn.<span class="func">ConvTranspose2d</span>(<span class="num">512</span>, <span class="num">256</span>, <span class="num">4</span>, <span class="num">2</span>, <span class="num">1</span>),  nn.<span class="func">BatchNorm2d</span>(<span class="num">256</span>), nn.<span class="func">ReLU</span>(<span class="kw">True</span>),
+            nn.<span class="func">ConvTranspose2d</span>(<span class="num">256</span>, <span class="num">128</span>, <span class="num">4</span>, <span class="num">2</span>, <span class="num">1</span>),  nn.<span class="func">BatchNorm2d</span>(<span class="num">128</span>), nn.<span class="func">ReLU</span>(<span class="kw">True</span>),
+            nn.<span class="func">ConvTranspose2d</span>(<span class="num">128</span>, <span class="num">64</span>,  <span class="num">4</span>, <span class="num">2</span>, <span class="num">1</span>),  nn.<span class="func">BatchNorm2d</span>(<span class="num">64</span>),  nn.<span class="func">ReLU</span>(<span class="kw">True</span>),
+            nn.<span class="func">ConvTranspose2d</span>(<span class="num">64</span>, img_ch, <span class="num">4</span>, <span class="num">2</span>, <span class="num">1</span>),                          nn.<span class="func">Tanh</span>())
+    <span class="kw">def</span> <span class="func">forward</span>(self, z): <span class="kw">return</span> self.<span class="func">net</span>(z)
+
+<span class="kw">class</span> <span class="func">D</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, img_ch=<span class="num">3</span>):
+        <span class="func">super</span>().__init__()
+        sn = spectral_norm                              <span class="comment"># spectral norm on every conv</span>
+        self.net = nn.<span class="func">Sequential</span>(
+            <span class="func">sn</span>(nn.<span class="func">Conv2d</span>(img_ch, <span class="num">64</span>, <span class="num">4</span>, <span class="num">2</span>, <span class="num">1</span>)), nn.<span class="func">LeakyReLU</span>(<span class="num">0.2</span>, <span class="kw">True</span>),
+            <span class="func">sn</span>(nn.<span class="func">Conv2d</span>(<span class="num">64</span>, <span class="num">128</span>, <span class="num">4</span>, <span class="num">2</span>, <span class="num">1</span>)), nn.<span class="func">LeakyReLU</span>(<span class="num">0.2</span>, <span class="kw">True</span>),
+            <span class="func">sn</span>(nn.<span class="func">Conv2d</span>(<span class="num">128</span>, <span class="num">256</span>, <span class="num">4</span>, <span class="num">2</span>, <span class="num">1</span>)), nn.<span class="func">LeakyReLU</span>(<span class="num">0.2</span>, <span class="kw">True</span>),
+            <span class="func">sn</span>(nn.<span class="func">Conv2d</span>(<span class="num">256</span>, <span class="num">512</span>, <span class="num">4</span>, <span class="num">2</span>, <span class="num">1</span>)), nn.<span class="func">LeakyReLU</span>(<span class="num">0.2</span>, <span class="kw">True</span>),
+            <span class="func">sn</span>(nn.<span class="func">Conv2d</span>(<span class="num">512</span>, <span class="num">1</span>,  <span class="num">4</span>, <span class="num">1</span>, <span class="num">0</span>)))
+    <span class="kw">def</span> <span class="func">forward</span>(self, x): <span class="kw">return</span> self.<span class="func">net</span>(x).<span class="func">view</span>(-<span class="num">1</span>)
+
+G_net, D_net = <span class="func">G</span>().<span class="func">cuda</span>(), <span class="func">D</span>().<span class="func">cuda</span>()
+optG = torch.optim.<span class="func">Adam</span>(G_net.<span class="func">parameters</span>(), lr=<span class="num">4e-4</span>, betas=(<span class="num">0.0</span>, <span class="num">0.9</span>))   <span class="comment"># TTUR</span>
+optD = torch.optim.<span class="func">Adam</span>(D_net.<span class="func">parameters</span>(), lr=<span class="num">1e-4</span>, betas=(<span class="num">0.0</span>, <span class="num">0.9</span>))   <span class="comment"># lower lr</span>
+bce  = nn.<span class="func">BCEWithLogitsLoss</span>()
+
+<span class="kw">for</span> real <span class="kw">in</span> loader:
+    real = real.<span class="func">cuda</span>(); B = real.<span class="func">size</span>(<span class="num">0</span>)
+    <span class="comment"># 1) Update D once</span>
+    z = torch.<span class="func">randn</span>(B, <span class="num">128</span>, <span class="num">1</span>, <span class="num">1</span>, device=<span class="str">'cuda'</span>)
+    fake = G_net(z).<span class="func">detach</span>()
+    d_real = D_net(real); d_fake = D_net(fake)
+    loss_D = <span class="func">bce</span>(d_real, torch.<span class="func">ones_like</span>(d_real)) + <span class="func">bce</span>(d_fake, torch.<span class="func">zeros_like</span>(d_fake))
+    optD.<span class="func">zero_grad</span>(); loss_D.<span class="func">backward</span>(); optD.<span class="func">step</span>()
+    <span class="comment"># 2) Update G with non-saturating loss: -log D(G(z))</span>
+    z = torch.<span class="func">randn</span>(B, <span class="num">128</span>, <span class="num">1</span>, <span class="num">1</span>, device=<span class="str">'cuda'</span>)
+    d_fake = D_net(G_net(z))
+    loss_G = <span class="func">bce</span>(d_fake, torch.<span class="func">ones_like</span>(d_fake))           <span class="comment"># non-saturating</span>
+    optG.<span class="func">zero_grad</span>(); loss_G.<span class="func">backward</span>(); optG.<span class="func">step</span>()</pre></div>
+<div class="code-tab-content" id="pt2"><pre><span class="comment"># DDPM training loop (with cosine schedule, EMA, time embedding)</span>
+<span class="kw">import</span> torch, torch.nn.functional <span class="kw">as</span> F
+<span class="kw">import</span> math
+
+T = <span class="num">1000</span>
+<span class="kw">def</span> <span class="func">cosine_schedule</span>(T, s=<span class="num">0.008</span>):
+    <span class="comment"># Nichol &amp; Dhariwal 2021 (Improved DDPM)</span>
+    t = torch.<span class="func">arange</span>(T + <span class="num">1</span>) / T
+    f = torch.<span class="func">cos</span>((t + s)/(1 + s) * math.pi/<span class="num">2</span>) ** <span class="num">2</span>
+    a_bar = f / f[<span class="num">0</span>]                                            <span class="comment"># normalize</span>
+    betas = (<span class="num">1</span> - a_bar[<span class="num">1</span>:] / a_bar[:-<span class="num">1</span>]).<span class="func">clamp</span>(max=<span class="num">0.999</span>)
+    <span class="kw">return</span> betas
+
+betas      = <span class="func">cosine_schedule</span>(T).<span class="func">cuda</span>()
+alphas     = <span class="num">1.0</span> - betas
+alpha_bar  = torch.<span class="func">cumprod</span>(alphas, dim=<span class="num">0</span>)
+
+<span class="kw">def</span> <span class="func">q_sample</span>(x0, t, noise):
+    <span class="comment"># Forward: x_t = sqrt(a_bar_t)*x0 + sqrt(1-a_bar_t)*noise</span>
+    ab = alpha_bar[t].<span class="func">view</span>(-<span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>)
+    <span class="kw">return</span> ab.<span class="func">sqrt</span>() * x0 + (<span class="num">1</span> - ab).<span class="func">sqrt</span>() * noise
+
+<span class="kw">class</span> <span class="func">SinusoidalTimeEmbed</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, dim=<span class="num">128</span>):
+        <span class="func">super</span>().__init__(); self.dim = dim
+    <span class="kw">def</span> <span class="func">forward</span>(self, t):
+        half = self.dim // <span class="num">2</span>
+        freq = torch.<span class="func">exp</span>(-math.<span class="func">log</span>(<span class="num">10000</span>) * torch.<span class="func">arange</span>(half, device=t.device) / half)
+        e = t[:, <span class="kw">None</span>].<span class="func">float</span>() * freq[<span class="kw">None</span>]
+        <span class="kw">return</span> torch.<span class="func">cat</span>([e.<span class="func">sin</span>(), e.<span class="func">cos</span>()], dim=-<span class="num">1</span>)
+
+unet     = <span class="func">UNet</span>(in_ch=<span class="num">3</span>, time_dim=<span class="num">128</span>).<span class="func">cuda</span>()      <span class="comment"># skip; standard UNet with time embed</span>
+ema_unet = copy.<span class="func">deepcopy</span>(unet); ema_decay = <span class="num">0.9999</span>
+opt      = torch.optim.<span class="func">AdamW</span>(unet.<span class="func">parameters</span>(), lr=<span class="num">2e-4</span>)
+
+<span class="kw">for</span> step, x0 <span class="kw">in</span> <span class="func">enumerate</span>(loader):
+    x0 = x0.<span class="func">cuda</span>() * <span class="num">2</span> - <span class="num">1</span>                            <span class="comment"># scale to [-1, 1]</span>
+    t  = torch.<span class="func">randint</span>(<span class="num">0</span>, T, (x0.<span class="func">size</span>(<span class="num">0</span>),), device=<span class="str">'cuda'</span>)
+    noise = torch.<span class="func">randn_like</span>(x0)
+    xt   = <span class="func">q_sample</span>(x0, t, noise)
+    pred = unet(xt, t)                                  <span class="comment"># predict added noise</span>
+    loss = F.<span class="func">mse_loss</span>(pred, noise)                     <span class="comment"># L_simple</span>
+    opt.<span class="func">zero_grad</span>(); loss.<span class="func">backward</span>()
+    torch.nn.utils.<span class="func">clip_grad_norm_</span>(unet.<span class="func">parameters</span>(), <span class="num">1.0</span>)
+    opt.<span class="func">step</span>()
+    <span class="comment"># EMA update (critical for sample quality)</span>
+    <span class="kw">with</span> torch.<span class="func">no_grad</span>():
+        <span class="kw">for</span> p, pe <span class="kw">in</span> <span class="func">zip</span>(unet.<span class="func">parameters</span>(), ema_unet.<span class="func">parameters</span>()):
+            pe.<span class="func">mul_</span>(ema_decay).<span class="func">add_</span>(p, alpha=<span class="num">1</span> - ema_decay)</pre></div>
+<div class="code-tab-content" id="pt3"><pre><span class="comment"># DDIM deterministic sampling (Song-Meng-Ermon 2021)</span>
+<span class="kw">def</span> <span class="func">ddim_sample</span>(model, shape, steps=<span class="num">50</span>, eta=<span class="num">0.0</span>):
+    <span class="comment"># eta=0: deterministic (recommended). eta=1: stochastic (≈ DDPM ancestral).</span>
+    <span class="comment"># Pick `steps` timesteps uniformly from [0, T-1].</span>
+    ts = torch.<span class="func">linspace</span>(T - <span class="num">1</span>, <span class="num">0</span>, steps + <span class="num">1</span>).<span class="func">long</span>().<span class="func">cuda</span>()
+    x  = torch.<span class="func">randn</span>(*shape, device=<span class="str">'cuda'</span>)                  <span class="comment"># x_T ~ N(0, I)</span>
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="func">range</span>(steps):
+        t       = ts[i].<span class="func">expand</span>(shape[<span class="num">0</span>])
+        t_prev  = ts[i + <span class="num">1</span>].<span class="func">expand</span>(shape[<span class="num">0</span>])
+        a_t     = alpha_bar[t].<span class="func">view</span>(-<span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>)
+        a_prev  = alpha_bar[t_prev].<span class="func">view</span>(-<span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>, <span class="num">1</span>) <span class="kw">if</span> ts[i+<span class="num">1</span>] >= <span class="num">0</span> <span class="kw">else</span> torch.<span class="func">ones_like</span>(a_t)
+        eps     = model(x, t)                                <span class="comment"># predict noise</span>
+        x0_pred = (x - (<span class="num">1</span> - a_t).<span class="func">sqrt</span>() * eps) / a_t.<span class="func">sqrt</span>()  <span class="comment"># implied x_0</span>
+        sigma   = eta * ((<span class="num">1</span>-a_prev)/(<span class="num">1</span>-a_t) * (<span class="num">1</span> - a_t/a_prev)).<span class="func">sqrt</span>()
+        dir_xt  = (<span class="num">1</span> - a_prev - sigma**<span class="num">2</span>).<span class="func">sqrt</span>() * eps
+        noise   = sigma * torch.<span class="func">randn_like</span>(x) <span class="kw">if</span> eta &gt; <span class="num">0</span> <span class="kw">else</span> <span class="num">0</span>
+        x       = a_prev.<span class="func">sqrt</span>() * x0_pred + dir_xt + noise
+    <span class="kw">return</span> x
+
+<span class="comment"># Classifier-free guidance sampling</span>
+<span class="kw">def</span> <span class="func">cfg_sample</span>(model, shape, c, c_null, w=<span class="num">7.5</span>, steps=<span class="num">50</span>):
+    ts = torch.<span class="func">linspace</span>(T-<span class="num">1</span>, <span class="num">0</span>, steps+<span class="num">1</span>).<span class="func">long</span>().<span class="func">cuda</span>()
+    x  = torch.<span class="func">randn</span>(*shape, device=<span class="str">'cuda'</span>)
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="func">range</span>(steps):
+        t = ts[i].<span class="func">expand</span>(shape[<span class="num">0</span>])
+        eps_c   = model(x, t, c)                              <span class="comment"># conditional</span>
+        eps_unc = model(x, t, c_null)                         <span class="comment"># unconditional (∅)</span>
+        eps     = (<span class="num">1</span> + w) * eps_c - w * eps_unc             <span class="comment"># CFG</span>
+        <span class="comment"># ...DDIM step on this combined eps...</span>
+    <span class="kw">return</span> x</pre></div>
+<div class="code-tab-content" id="tf1"><pre><span class="comment"># TensorFlow / Keras DCGAN — Non-saturating loss</span>
+<span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers
+
+<span class="kw">def</span> <span class="func">make_generator</span>(z_dim=<span class="num">128</span>):
+    <span class="kw">return</span> tf.keras.<span class="func">Sequential</span>([
+        layers.<span class="func">Input</span>((z_dim,)),
+        layers.<span class="func">Dense</span>(<span class="num">4</span>*<span class="num">4</span>*<span class="num">512</span>, use_bias=<span class="kw">False</span>), layers.<span class="func">Reshape</span>((<span class="num">4</span>, <span class="num">4</span>, <span class="num">512</span>)),
+        layers.<span class="func">BatchNormalization</span>(), layers.<span class="func">ReLU</span>(),
+        layers.<span class="func">Conv2DTranspose</span>(<span class="num">256</span>, <span class="num">4</span>, strides=<span class="num">2</span>, padding=<span class="str">'same'</span>, use_bias=<span class="kw">False</span>),
+        layers.<span class="func">BatchNormalization</span>(), layers.<span class="func">ReLU</span>(),
+        layers.<span class="func">Conv2DTranspose</span>(<span class="num">128</span>, <span class="num">4</span>, strides=<span class="num">2</span>, padding=<span class="str">'same'</span>, use_bias=<span class="kw">False</span>),
+        layers.<span class="func">BatchNormalization</span>(), layers.<span class="func">ReLU</span>(),
+        layers.<span class="func">Conv2DTranspose</span>(<span class="num">3</span>, <span class="num">4</span>, strides=<span class="num">2</span>, padding=<span class="str">'same'</span>, activation=<span class="str">'tanh'</span>)])
+
+<span class="kw">def</span> <span class="func">make_discriminator</span>():
+    <span class="kw">return</span> tf.keras.<span class="func">Sequential</span>([
+        layers.<span class="func">Input</span>((<span class="num">32</span>, <span class="num">32</span>, <span class="num">3</span>)),
+        layers.<span class="func">Conv2D</span>(<span class="num">64</span>, <span class="num">4</span>, strides=<span class="num">2</span>, padding=<span class="str">'same'</span>), layers.<span class="func">LeakyReLU</span>(<span class="num">0.2</span>),
+        layers.<span class="func">Conv2D</span>(<span class="num">128</span>, <span class="num">4</span>, strides=<span class="num">2</span>, padding=<span class="str">'same'</span>), layers.<span class="func">LeakyReLU</span>(<span class="num">0.2</span>),
+        layers.<span class="func">Conv2D</span>(<span class="num">256</span>, <span class="num">4</span>, strides=<span class="num">2</span>, padding=<span class="str">'same'</span>), layers.<span class="func">LeakyReLU</span>(<span class="num">0.2</span>),
+        layers.<span class="func">Flatten</span>(), layers.<span class="func">Dense</span>(<span class="num">1</span>)])
+
+G, D = <span class="func">make_generator</span>(), <span class="func">make_discriminator</span>()
+bce  = tf.keras.losses.<span class="func">BinaryCrossentropy</span>(from_logits=<span class="kw">True</span>)
+optG = tf.keras.optimizers.<span class="func">Adam</span>(<span class="num">4e-4</span>, beta_1=<span class="num">0.0</span>, beta_2=<span class="num">0.9</span>)
+optD = tf.keras.optimizers.<span class="func">Adam</span>(<span class="num">1e-4</span>, beta_1=<span class="num">0.0</span>, beta_2=<span class="num">0.9</span>)
+
+<span class="comment">@tf.function</span>
+<span class="kw">def</span> <span class="func">train_step</span>(real):
+    z = tf.random.<span class="func">normal</span>([tf.<span class="func">shape</span>(real)[<span class="num">0</span>], <span class="num">128</span>])
+    <span class="kw">with</span> tf.<span class="func">GradientTape</span>() <span class="kw">as</span> tD:
+        fake = G(z, training=<span class="kw">True</span>)
+        d_real, d_fake = D(real, training=<span class="kw">True</span>), D(fake, training=<span class="kw">True</span>)
+        loss_D = <span class="func">bce</span>(tf.<span class="func">ones_like</span>(d_real), d_real) + <span class="func">bce</span>(tf.<span class="func">zeros_like</span>(d_fake), d_fake)
+    optD.<span class="func">apply_gradients</span>(<span class="func">zip</span>(tD.<span class="func">gradient</span>(loss_D, D.trainable_variables), D.trainable_variables))
+    z = tf.random.<span class="func">normal</span>([tf.<span class="func">shape</span>(real)[<span class="num">0</span>], <span class="num">128</span>])
+    <span class="kw">with</span> tf.<span class="func">GradientTape</span>() <span class="kw">as</span> tG:
+        loss_G = <span class="func">bce</span>(tf.<span class="func">ones_like</span>(d_fake), D(G(z, training=<span class="kw">True</span>), training=<span class="kw">True</span>))
+    optG.<span class="func">apply_gradients</span>(<span class="func">zip</span>(tG.<span class="func">gradient</span>(loss_G, G.trainable_variables), G.trainable_variables))</pre></div></div>
+</section>
+
+<section class="section" id="faq"><div class="section-label">FAQ</div><h2><span data-zh="常見問題（12+）" data-en="Frequently asked questions (12+)">常見問題</span></h2>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">為什麼 GAN 訓練特別不穩定？</span><span data-lang="en">Why is GAN training notoriously unstable?</span></button>
+<div class="faq-a"><div data-lang="zh">三個根因：(1) minimax 不是凸-凹博弈，沒有收斂保證；(2) 對 D/G 的相對能力極敏感，D 太強 G 飽和、D 太弱 G 亂跑；(3) 用 JS 散度時若 p_G 與 p_data 無重疊（高維資料極常見），梯度幾乎為 0。WGAN-GP + spectral norm 大幅緩解 (2)(3)，但 (1) 是博弈論本質問題。</div>
+<div data-lang="en">Three root causes: (1) minimax is not a convex-concave game with no convergence guarantees; (2) extreme sensitivity to D/G's relative capacity — D too strong → G saturates, D too weak → G drifts; (3) under JS divergence, if p_G and p_data have disjoint supports (very common in high dim), gradient ≈ 0. WGAN-GP + spectral norm largely mitigate (2)(3), but (1) is a fundamental game-theoretic issue.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">如何 debug mode collapse？</span><span data-lang="en">How to debug mode collapse?</span></button>
+<div class="faq-a"><div data-lang="zh">徵兆診斷：(1) 看 FID 是否「OK 但 visual diversity 低」；(2) 計算 generated batch 內的 LPIPS / cosine similarity，過高即坍塌；(3) 視覺化 100 個樣本看有沒有重複模式；(4) 監控 G 對不同 z 的輸出是否高度相關。解法漸進：先試 spectral norm（最便宜）→ 再 WGAN-GP → minibatch discrimination → PacGAN。預防 &gt; 治療：從 day 1 就用 SN + non-saturating loss。</div>
+<div data-lang="en">Diagnose: (1) check if FID is OK but visual diversity low; (2) compute LPIPS / cosine similarity within a generated batch — too high = collapsed; (3) visualize 100 samples for repeated patterns; (4) monitor whether G's outputs from different z are highly correlated. Progressive fixes: try spectral norm first (cheapest) → WGAN-GP → minibatch discrimination → PacGAN. Prevention &gt; cure: use SN + non-saturating loss from day 1.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">為什麼 diffusion 要在 latent 空間做？不能直接 pixel 嗎？</span><span data-lang="en">Why latent diffusion? Can't we do pixel diffusion?</span></button>
+<div class="faq-a"><div data-lang="zh">可以——但 512×512×3 = 786432 維的 pixel diffusion 訓一週只能達到 64×64 解析。VAE 壓縮到 64×64×4 = 16384 維後計算降 48×，加上 perceptual loss 確保解碼不模糊，幾乎不損視覺品質。Stable Diffusion 1.x 之所以能在單張 A100 上微調，全靠 latent。代價：VAE 壓縮會丟失 fine text、small face 細節——DALL-E 3、ImageGen 因此仍部分用 pixel 配 super-res cascade。</div>
+<div data-lang="en">You can — but 512×512×3 = 786,432-dim pixel diffusion takes a week to reach only 64×64 resolution. VAE compression to 64×64×4 = 16,384-dim cuts compute 48×; perceptual loss prevents decoding blur, with negligible visual quality loss. Stable Diffusion 1.x can fine-tune on a single A100 thanks to latent. Cost: VAE loses fine text and small-face detail — so DALL-E 3 / ImageGen still partly use pixel + super-res cascade.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">T=1000 訓練但 T=50 採樣，這是怎麼做到的？</span><span data-lang="en">Train with T=1000 but sample with T=50 — how?</span></button>
+<div class="faq-a"><div data-lang="zh">DDIM 提供「跨步」公式：把 reverse process 改寫為 deterministic non-Markovian sampler，可以從 t=1000 直接跳到 t=980（跳 20 步），中間步驟跳過。ε<sub>θ</sub> 已經學會每個 t 的去噪，所以無論你「以多大粒度」呼叫它都成立。DPM-Solver 用高階 ODE solver 進一步在 10-20 步達到 DDIM 100 步品質。重點：永遠是「訓練 T=1000、採樣靈活」，反之則不行。</div>
+<div data-lang="en">DDIM provides a "stride" formula: rewrite reverse as a deterministic non-Markovian sampler that can jump from t=1000 directly to t=980 (stride 20). ε<sub>θ</sub> already learned to denoise at every t, so it works at any granularity you call it. DPM-Solver uses higher-order ODE solvers to reach DDIM-100 quality in 10-20 steps. Key: always "train T=1000, sample flexibly"; the reverse doesn't work.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">β schedule 該選 linear 還是 cosine？</span><span data-lang="en">Should I pick linear or cosine β schedule?</span></button>
+<div class="faq-a"><div data-lang="zh">經驗法則：(a) ≤64×64 小尺寸 → cosine（Improved DDPM 證明顯著改善 FID）；(b) ≥256×256 大尺寸 → linear 也夠用；(c) 特別任務（如分子座標）→ 用 EDM 的 log-SNR aligned schedule。Cosine 的優點：ᾱ_t 下降更平滑，中段 noise level 學得更充分，模型不會「跳過」中等噪聲。</div>
+<div data-lang="en">Rules of thumb: (a) ≤64×64 small images → cosine (Improved DDPM showed significant FID gains); (b) ≥256×256 large images → linear works fine; (c) special tasks (e.g., molecule coordinates) → use EDM's log-SNR aligned schedule. Cosine's advantage: ᾱ_t decays more smoothly, mid-level noise is better learned, the model doesn't "skip" medium-noise regimes.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">CFG scale 典型用多少？</span><span data-lang="en">Typical CFG scale value?</span></button>
+<div class="faq-a"><div data-lang="zh">Stable Diffusion 1.x 預設 w=7.5；SDXL 用 w=5.0；ImageGen 早期用 w=20+ 配合 dynamic thresholding。w=1 是 Bayes 正確值（無放大）；w&gt;15 通常產生 artifacts（過飽和、紋理破碎、人臉變形）。實務上 w 是「prompt 嚴格度 vs 多樣性 vs 品質」的 trade-off slider，沒有 universal best——調 4-12 試試看。新方法 rescale-CFG (Lin 2024) 可緩解過高 w 的 artifacts。</div>
+<div data-lang="en">SD 1.x default w=7.5; SDXL uses w=5.0; early ImageGen used w=20+ with dynamic thresholding. w=1 is Bayes-correct (no amplification); w&gt;15 usually produces artifacts (over-saturation, broken textures, deformed faces). In practice w is a "prompt strictness vs diversity vs quality" trade-off slider, no universal best — try 4-12. The newer rescale-CFG (Lin 2024) mitigates artifacts at high w.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Diffusion 採樣 vs 訓練的計算成本？</span><span data-lang="en">Diffusion sampling vs training cost?</span></button>
+<div class="faq-a"><div data-lang="zh">訓練：T=1000，但<strong>每個訓練步只算 1 個 t（隨機抽）</strong>，所以一個訓練 epoch ≈ 一個 epoch 的 supervised learning。Stable Diffusion v1.5 用 256 A100 訓 32 萬步 ≈ 15 萬美元。<strong>採樣：</strong>需要 20-50 個前向通過（每步 1 次 U-Net），比 GAN 慢 20-50 倍——但比訓練便宜得多（單 GPU 即可）。<strong>結論：</strong>diffusion 是「貴訓練、便宜採樣」，與 GAN 的「便宜訓練、便宜採樣」相比，總成本看用量。</div>
+<div data-lang="en">Training: T=1000, but <strong>each training step only computes 1 t (random sample)</strong>, so a training epoch ≈ a supervised-learning epoch. Stable Diffusion v1.5 used 256 A100s × 320k steps ≈ $150k. <strong>Sampling:</strong> needs 20-50 forward passes (one U-Net call per step), 20-50× slower than GAN — but far cheaper than training (single GPU works). <strong>Bottom line:</strong> diffusion is "expensive training, cheap sampling", vs GAN's "cheap both"; total cost depends on usage.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">FID 與 IS 是什麼？哪個更可信？</span><span data-lang="en">What are FID and IS? Which is more reliable?</span></button>
+<div class="faq-a"><div data-lang="zh"><strong>IS (Inception Score, Salimans 2016)：</strong>用預訓 Inception 算「KL(p(y|x) ‖ p(y))」，鼓勵單樣本確定 (low entropy p(y|x))、群體多樣 (high entropy p(y))。缺點：只看 inception classifier 視角，不看真實資料分布；可被「過擬合 inception」攻擊。<br><strong>FID (Heusel 2017)：</strong>取 real 與 generated 圖各 50k，用 Inception pool3 取 2048-d feature，估高斯分布算 Fréchet 距離。更可靠，是當代主流。<strong>缺點：</strong>依然偏向 Inception 的視覺先驗；對非自然影像（醫療、天文）效果差。<strong>結論：</strong>影像生成優先用 FID；同時看 CLIP-FID 或人類偏好評估更全面。</div>
+<div data-lang="en"><strong>IS (Inception Score, Salimans 2016):</strong> uses a pretrained Inception to compute KL(p(y|x) ‖ p(y)) — rewards confident single-sample predictions (low entropy p(y|x)) and diverse marginal (high entropy p(y)). Cons: only Inception's view, doesn't compare to real distribution; can be gamed.<br><strong>FID (Heusel 2017):</strong> take 50k real + 50k generated, extract 2048-d Inception pool3 features, fit Gaussians, compute Fréchet distance. More reliable, current standard. <strong>Con:</strong> still biased toward Inception's visual prior; bad for non-natural images (medical, astronomy). <strong>Verdict:</strong> use FID for image generation; CLIP-FID and human preference give a fuller picture.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">StyleGAN vs Stable Diffusion 在「人臉」這項上誰贏？</span><span data-lang="en">StyleGAN vs Stable Diffusion on faces — who wins?</span></button>
+<div class="faq-a"><div data-lang="zh">純人臉品質 → StyleGAN3（FFHQ-1024 FID 2.27，幾乎肉眼難辨）；可控編輯 → StyleGAN W+ inversion 仍是 SOTA。<strong>但</strong>：StyleGAN 只能生成「訓練分布」的人臉；要 text-controlled、要任意身份、任意 prompt → Stable Diffusion 全面勝出。實務上 face editing pipeline 常 hybrid：SD 出第一稿 → StyleGAN W+ inversion 做精修。</div>
+<div data-lang="en">Pure face quality → StyleGAN3 (FFHQ-1024 FID 2.27, nearly indistinguishable); controllable editing → StyleGAN W+ inversion still SOTA. <strong>But</strong>: StyleGAN can only generate faces from its training distribution; for text-controlled, arbitrary identity, arbitrary prompt → Stable Diffusion wins decisively. In practice, face editing pipelines often hybridize: SD generates a first pass → StyleGAN W+ inversion for fine editing.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">為什麼 ε 預測比 x₀ 預測或 μ 預測效果好？</span><span data-lang="en">Why is ε-prediction better than x₀ or μ prediction?</span></button>
+<div class="faq-a"><div data-lang="zh">三種參數化在 VP-SDE 下數學等價，但<strong>數值穩定性</strong>不同：ε ~ N(0, I) 統計上恆定；x₀ 在不同 noise level 上規模差異大（高 t 時被噪聲淹沒，loss 訊號低）；μ 則需要嚴格的尺度匹配。實證上 ε-prediction 在小 t（低噪聲）和大 t（高噪聲）兩端都穩，是 Ho et al. 2020 的關鍵 trick。新方法 v-prediction（Salimans 2022, Imagen）混合 ε 和 x₀，在某些 schedule 上更穩。</div>
+<div data-lang="en">All three parameterizations are equivalent under VP-SDE, but differ in <strong>numerical stability</strong>: ε ~ N(0, I) is statistically constant; x₀ has wildly different magnitudes across noise levels (drowned out at high t, low loss signal); μ requires strict scale matching. Empirically ε-prediction is stable at both small t (low noise) and large t (high noise), the key trick of Ho et al. 2020. v-prediction (Salimans 2022, Imagen) blends ε and x₀, more stable for some schedules.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">如何把預訓 Stable Diffusion 微調到我的領域？</span><span data-lang="en">How to fine-tune pretrained Stable Diffusion for my domain?</span></button>
+<div class="faq-a"><div data-lang="zh">三種選擇：(1) <strong>Full fine-tune</strong>：全部 U-Net 參數，需 ≥100 張資料、A100 數小時，效果最好但易遺忘；(2) <strong>LoRA</strong>（Hu 2022）：只訓 cross-attention 的低秩 ΔW = AB，10-50MB 檔案，幾分鐘訓完——已成事實標準；(3) <strong>DreamBooth</strong>（Ruiz 2023）：3-5 張特定主題即可，但易過擬合，需 class-preservation loss。Hugging Face diffusers 庫有 ready 的 train_text_to_image_lora.py 腳本。</div>
+<div data-lang="en">Three choices: (1) <strong>Full fine-tune</strong>: all U-Net params, needs ≥100 images, A100 several hours, best result but prone to forgetting; (2) <strong>LoRA</strong> (Hu 2022): only train low-rank ΔW = AB on cross-attention, 10-50 MB file, minutes to train — the de facto standard; (3) <strong>DreamBooth</strong> (Ruiz 2023): just 3-5 subject images, but prone to over-fit, needs class-preservation loss. Hugging Face diffusers has ready train_text_to_image_lora.py.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Diffusion 能用在離散資料（DNA 序列、分子鍵）嗎？</span><span data-lang="en">Can diffusion be used for discrete data (DNA, molecular bonds)?</span></button>
+<div class="faq-a"><div data-lang="zh">可以，但需特殊框架：(a) <strong>D3PM</strong> (Austin 2021)：把離散 forward process 寫成轉移矩陣（uniform、absorbing、Gaussian）；(b) <strong>Multinomial Diffusion</strong> (Hoogeboom 2021)：類別分布上加噪；(c) <strong>EvoDiff</strong> (Alamdari 2023)：用於蛋白序列設計。連續放鬆（continuous relaxation）+ argmax 是常見折衷。RFdiffusion 對序列仍用 ProteinMPNN（連續 sequence-conditioned）後處理。</div>
+<div data-lang="en">Yes, but needs special frameworks: (a) <strong>D3PM</strong> (Austin 2021): write discrete forward as transition matrices (uniform, absorbing, Gaussian); (b) <strong>Multinomial Diffusion</strong> (Hoogeboom 2021): noise on categorical distribution; (c) <strong>EvoDiff</strong> (Alamdari 2023): for protein sequence design. Continuous relaxation + argmax is a common compromise. RFdiffusion still post-processes sequences with ProteinMPNN (continuous, sequence-conditioned).</div></div></div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸閱讀" data-en="FURTHER READING">延伸閱讀</div><h2><span data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</span></h2>
+<ul class="ref-list">
+<li><a href="https://arxiv.org/abs/1406.2661" target="_blank">Goodfellow et al. 2014 — Generative Adversarial Nets (NeurIPS)</a><br><span data-lang="zh">GAN 原始論文。必讀。</span><span data-lang="en">Original GAN paper. Must-read.</span></li>
+<li><a href="https://arxiv.org/abs/1511.06434" target="_blank">Radford et al. 2016 — DCGAN (ICLR)</a><br><span data-lang="zh">第一個穩定生成 64×64 影像的 GAN。</span><span data-lang="en">First GAN to stably generate 64×64 images.</span></li>
+<li><a href="https://arxiv.org/abs/1701.07875" target="_blank">Arjovsky et al. 2017 — Wasserstein GAN</a><br><span data-lang="zh">把 JS 散度換成 Wasserstein 距離。</span><span data-lang="en">Replaces JS divergence with Wasserstein.</span></li>
+<li><a href="https://arxiv.org/abs/1704.00028" target="_blank">Gulrajani et al. 2017 — WGAN-GP</a></li>
+<li><a href="https://arxiv.org/abs/1802.05957" target="_blank">Miyato et al. 2018 — Spectral Normalization (ICLR)</a></li>
+<li><a href="https://arxiv.org/abs/1812.04948" target="_blank">Karras et al. 2019 — StyleGAN (CVPR)</a></li>
+<li><a href="https://arxiv.org/abs/1912.04958" target="_blank">Karras et al. 2020 — StyleGAN2 (CVPR)</a></li>
+<li><a href="https://arxiv.org/abs/1503.03585" target="_blank">Sohl-Dickstein et al. 2015 — Deep Unsupervised Learning Using Nonequilibrium Thermodynamics (ICML)</a><br><span data-lang="zh">早期 diffusion 數學框架。</span><span data-lang="en">Early diffusion mathematical framework.</span></li>
+<li><a href="https://arxiv.org/abs/1907.05600" target="_blank">Song & Ermon 2019 — Generative Modeling by Estimating Gradients of the Data Distribution (NeurIPS)</a><br><span data-lang="zh">Score-based generative model（SMLD/NCSN）。</span><span data-lang="en">Score-based generative (SMLD/NCSN).</span></li>
+<li><a href="https://arxiv.org/abs/2006.11239" target="_blank">Ho, Jain, Abbeel 2020 — DDPM (NeurIPS)</a><br><span data-lang="zh">引爆 diffusion 革命的論文。必讀。</span><span data-lang="en">The paper that ignited the diffusion revolution. Must-read.</span></li>
+<li><a href="https://arxiv.org/abs/2011.13456" target="_blank">Song et al. 2021 — Score-Based Generative Modeling through SDEs (ICLR)</a><br><span data-lang="zh">SDE 統一框架。</span><span data-lang="en">SDE unified framework.</span></li>
+<li><a href="https://arxiv.org/abs/2010.02502" target="_blank">Song, Meng, Ermon 2021 — DDIM (ICLR)</a></li>
+<li><a href="https://arxiv.org/abs/2102.09672" target="_blank">Nichol & Dhariwal 2021 — Improved DDPM (ICML)</a><br><span data-lang="zh">Cosine schedule + learned variance。</span><span data-lang="en">Cosine schedule + learned variance.</span></li>
+<li><a href="https://arxiv.org/abs/2105.05233" target="_blank">Dhariwal & Nichol 2021 — Diffusion Models Beat GANs (NeurIPS)</a><br><span data-lang="zh">Classifier guidance；diffusion 第一次擊敗 GAN。</span><span data-lang="en">Classifier guidance; diffusion first beats GAN.</span></li>
+<li><a href="https://arxiv.org/abs/2207.12598" target="_blank">Ho & Salimans 2022 — Classifier-Free Diffusion Guidance</a></li>
+<li><a href="https://arxiv.org/abs/2112.10752" target="_blank">Rombach et al. 2022 — Latent Diffusion / Stable Diffusion (CVPR)</a></li>
+<li><a href="https://arxiv.org/abs/2206.00364" target="_blank">Karras et al. 2022 — EDM: Elucidating the Design Space (NeurIPS)</a></li>
+<li><a href="https://arxiv.org/abs/2206.00927" target="_blank">Lu et al. 2022 — DPM-Solver (NeurIPS)</a></li>
+<li><a href="https://arxiv.org/abs/2303.01469" target="_blank">Song et al. 2023 — Consistency Models (ICML)</a></li>
+<li><a href="https://arxiv.org/abs/2302.05543" target="_blank">Zhang, Rao, Agrawala 2023 — ControlNet (ICCV)</a></li>
+<li><a href="https://www.nature.com/articles/s41586-024-07487-w" target="_blank">Abramson et al. 2024 — AlphaFold 3 (Nature)</a><br><span data-lang="zh">Diffusion + Pairformer 取代 IPA。</span><span data-lang="en">Diffusion + Pairformer replaces IPA.</span></li>
+<li><a href="https://www.nature.com/articles/s41586-023-06415-8" target="_blank">Watson et al. 2023 — RFdiffusion (Nature)</a><br><span data-lang="zh">Baker lab 蛋白 de novo 設計。</span><span data-lang="en">Baker lab de novo protein design.</span></li>
+<li><a href="https://openreview.net/forum?id=kKF8_K-mBbS" target="_blank">Corso et al. 2023 — DiffDock (ICLR)</a></li>
+<li><a href="https://arxiv.org/abs/2203.17003" target="_blank">Hoogeboom et al. 2022 — Equivariant Diffusion for Molecule Generation (ICML)</a></li>
+<li><a href="https://lilianweng.github.io/posts/2021-07-11-diffusion-models/" target="_blank">Lilian Weng's Diffusion Blog</a><br><span data-lang="zh">最受推崇的 diffusion 入門 blog。</span><span data-lang="en">The most-cited diffusion intro blog.</span></li>
+<li><a href="https://yang-song.net/blog/2021/score/" target="_blank">Yang Song's Score-based Blog</a><br><span data-lang="zh">SDE 框架原作者的解說。</span><span data-lang="en">SDE framework by the original author.</span></li>
+<li><a href="https://github.com/CompVis/stable-diffusion" target="_blank">Stable Diffusion GitHub</a></li>
+<li><a href="https://github.com/huggingface/diffusers" target="_blank">Hugging Face diffusers library</a><br><span data-lang="zh">最廣為使用的 diffusion 實作庫。</span><span data-lang="en">The most widely used diffusion implementation library.</span></li>
+<li><a href="references/index.html" data-zh="📚 本教程完整參考清單" data-en="📚 Full reference list">📚 本教程完整參考清單</a></li>
+</ul>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測（10 題）" data-en="Self-check (10 questions)">自我檢測</span></h3>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">1. DDPM 訓練時，神經網路實際上學的是什麼？</p><p data-lang="en">1. During DDPM training, what does the network actually learn?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 直接生成原圖 x₀</span><span data-lang="en">A. Generate x₀ directly</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 重建 forward 過程的時間步 t</span><span data-lang="en">B. Reconstruct timestep t</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 預測 x_t 中加進去的噪聲 ε</span><span data-lang="en">C. Predict the noise ε added to produce x_t</span></div>
-<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 預測 x_{t−1} 的均值</span><span data-lang="en">D. Predict the mean of x_{t−1}</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 預測 x_{t−1} 的均值 μ</span><span data-lang="en">D. Predict the mean of x_{t−1}</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="0"><p data-lang="zh">GAN 訓練中出現「模式坍塌」是指？</p><p data-lang="en">What is mode collapse in GAN training?</p>
+<div class="quiz-q" data-answer="0"><p data-lang="zh">2. GAN 訓練中出現「模式坍塌」是指？</p><p data-lang="en">2. What is mode collapse in GAN training?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. G 只生成少數樣本騙過 D，失去多樣性</span><span data-lang="en">A. G generates only a few modes to fool D, losing diversity</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. D 的 loss 變 NaN</span><span data-lang="en">B. D's loss becomes NaN</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. GPU 記憶體不足</span><span data-lang="en">C. GPU out of memory</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 學習率過大</span><span data-lang="en">D. Learning rate too large</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">3. GAN 最佳判別器 D* 的 closed-form 解是？</p><p data-lang="en">3. The closed-form optimal discriminator D* in GAN is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. D*(x) = 1/2 對任意 x</span><span data-lang="en">A. D*(x) = 1/2 for all x</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. D*(x) = p_data(x) / (p_data(x) + p_G(x))</span><span data-lang="en">B. D*(x) = p_data(x) / (p_data(x) + p_G(x))</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. D*(x) = log p_data(x)</span><span data-lang="en">C. D*(x) = log p_data(x)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. D*(x) = sigmoid(KL散度)</span><span data-lang="en">D. D*(x) = sigmoid(KL divergence)</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">4. WGAN 用 Wasserstein 距離取代 JS 散度的主要理由是？</p><p data-lang="en">4. The main reason WGAN replaces JS divergence with Wasserstein distance is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 計算更快</span><span data-lang="en">A. Faster computation</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 更高 FID</span><span data-lang="en">B. Higher FID</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 不需要 D</span><span data-lang="en">C. No D needed</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 在 p_G 與 p_data 無重疊時仍提供有意義梯度</span><span data-lang="en">D. Still provides meaningful gradients when p_G and p_data don't overlap</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">5. Closed-form forward q(x_t | x_0) 的形式是？</p><p data-lang="en">5. The closed-form forward q(x_t | x_0) is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. N(x_t; x_0, t·I)</span><span data-lang="en">A. N(x_t; x_0, t·I)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. N(x_t; √ᾱ_t · x_0, (1−ᾱ_t)·I)</span><span data-lang="en">B. N(x_t; √ᾱ_t · x_0, (1−ᾱ_t)·I)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. N(x_t; 0, I)</span><span data-lang="en">C. N(x_t; 0, I)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. N(x_t; β_t · x_0, β_t · I)</span><span data-lang="en">D. N(x_t; β_t · x_0, β_t · I)</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">6. Classifier-Free Guidance 的採樣公式是？</p><p data-lang="en">6. The classifier-free guidance sampling formula is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. ε̂ = ε_θ(x, c) − w · ε_θ(x, ∅)</span><span data-lang="en">A. ε̂ = ε_θ(x, c) − w · ε_θ(x, ∅)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. ε̂ = w · ε_θ(x, c)</span><span data-lang="en">B. ε̂ = w · ε_θ(x, c)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. ε̂ = (1+w) · ε_θ(x, c) − w · ε_θ(x, ∅)</span><span data-lang="en">C. ε̂ = (1+w) · ε_θ(x, c) − w · ε_θ(x, ∅)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. ε̂ = ε_θ(x, ∅)</span><span data-lang="en">D. ε̂ = ε_θ(x, ∅)</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">7. Latent Diffusion (Stable Diffusion) 把 diffusion 從 pixel 空間搬到 latent 空間，最主要原因是？</p><p data-lang="en">7. Latent Diffusion (Stable Diffusion) moves diffusion from pixel to latent space mainly because?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. latent 空間更容易理解</span><span data-lang="en">A. Latent space is easier to interpret</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 為了支援多 GPU</span><span data-lang="en">B. To support multi-GPU</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 為了用 RNN 取代 U-Net</span><span data-lang="en">C. To replace U-Net with RNN</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 大幅降低計算成本（壓縮 48×）同時保留感知品質</span><span data-lang="en">D. Drastically reduce compute (~48× compression) while preserving perceptual quality</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">8. AlphaFold 3 與 AlphaFold 2 在「結構模組」上的主要差異？</p><p data-lang="en">8. AlphaFold 3 vs AlphaFold 2 — main difference in the structure module?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. AF3 用 RNN 取代 attention</span><span data-lang="en">A. AF3 uses RNN instead of attention</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. AF3 用 diffusion 取代 IPA，直接生成原子座標雲</span><span data-lang="en">B. AF3 uses diffusion to replace IPA, generating atom coordinates directly</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. AF3 不再用 MSA</span><span data-lang="en">C. AF3 no longer uses MSA</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. AF3 是 GAN-based</span><span data-lang="en">D. AF3 is GAN-based</span></div>
+</div><div class="quiz-feedback" id="fb8"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">9. 下列哪一項<strong>不是</strong> diffusion 採樣加速的方法？</p><p data-lang="en">9. Which is <strong>NOT</strong> a diffusion sampling acceleration method?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. DDIM</span><span data-lang="en">A. DDIM</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. DPM-Solver</span><span data-lang="en">B. DPM-Solver</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. AdamW optimizer</span><span data-lang="en">C. AdamW optimizer</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Consistency Models</span><span data-lang="en">D. Consistency Models</span></div>
+</div><div class="quiz-feedback" id="fb9"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">10. 為什麼 DDPM 訓練永遠用 T=1000，採樣時才用 T=20-50？</p><p data-lang="en">10. Why does DDPM always train with T=1000, but sample with T=20-50?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 訓練要 cover 所有 noise level，採樣可用 DDIM/DPM-Solver 跳步</span><span data-lang="en">A. Training must cover all noise levels; sampling can skip via DDIM/DPM-Solver</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. T=1000 訓練比 T=50 訓練快</span><span data-lang="en">B. T=1000 training is faster than T=50</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 採樣 T 必須等於訓練 T</span><span data-lang="en">C. Sampling T must equal training T</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. T=1000 是 PyTorch 的預設值</span><span data-lang="en">D. T=1000 is PyTorch's default</span></div>
+</div><div class="quiz-feedback" id="fb10"></div></div>
 </section>
 
 <nav class="page-nav"><a href="autoencoder-vae.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.9 AE / VAE" data-en="Ch.9 AE / VAE">Ch.9 AE / VAE</span></a><a href="genomic-sequences.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.11 基因組序列" data-en="Ch.11 Genomic Sequences">Ch.11 基因組序列</span></a></nav>
@@ -156,14 +893,242 @@ alpha_bar = torch.<span class="func">cumprod</span>(alphas, <span class="num">0<
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// Diffusion schedule
-const T=1000,betas=Array.from({length:T},(_,i)=>1e-4+(0.02-1e-4)*i/(T-1));
-const alphaBar=[];let p=1;for(let i=0;i<T;i++){p*=(1-betas[i]);alphaBar.push(p);}
-const ts=Array.from({length:101},(_,i)=>i*10);
-const diffChart=new Chart(document.getElementById('diffChart'),{type:'line',data:{labels:ts,datasets:[{label:'ᾱ_t (signal weight)',data:ts.map(t=>alphaBar[Math.min(t,T-1)]),borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',tension:0.2,fill:true,pointRadius:0},{label:'1−ᾱ_t (noise weight)',data:ts.map(t=>1-alphaBar[Math.min(t,T-1)]),borderColor:'#c0392b',tension:0.2,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'t'}},y:{min:0,max:1.05,title:{display:true,text:'weight'}}}}});
-function upDiff(){const t=+document.getElementById('sliderT').value;document.getElementById('valT').textContent=t;const ab=alphaBar[Math.min(t,T-1)];const snr=ab/(1-ab+1e-10);const L=I18n.get();document.getElementById('diffDesc').innerHTML=(L==='zh'?'t='+t+'：ᾱ_t='+ab.toExponential(2)+', SNR='+snr.toExponential(2):'t='+t+': ᾱ_t='+ab.toExponential(2)+', SNR='+snr.toExponential(2))+' · '+(t<100?(L==='zh'?'仍接近原訊號':'still close to x₀'):t>900?(L==='zh'?'幾乎純噪聲':'almost pure noise'):(L==='zh'?'訊號與噪聲混合':'signal-noise mix'));}
-document.getElementById('sliderT').addEventListener('input',upDiff);document.addEventListener('langchange',upDiff);upDiff();
+/* ===== FAQ accordion ===== */
+document.querySelectorAll(".faq-item .faq-q").forEach(btn=>{btn.addEventListener("click",()=>{const a=btn.nextElementSibling;btn.classList.toggle("open");if(a)a.classList.toggle("open");});});
 
-window._QF={zh:{q1_y:'正確！這就是 L_simple 的形式，DDPM 訓練即 noise prediction。',q1_n:'答案是 C。Ho et al. 把 reverse 目標化簡為「預測噪聲」。',q2_y:'正確！這是 GAN 最常見的失敗模式。',q2_n:'答案是 A。mode collapse = 生成多樣性塌陷。'},en:{q1_y:'Correct — that is L_simple; DDPM training = noise prediction.',q1_n:'Answer: C. Ho et al. simplify the reverse target to noise prediction.',q2_y:'Correct — this is the most common GAN failure mode.',q2_n:'Answer: A. Mode collapse = collapse in sample diversity.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+/* ===== Helpers ===== */
+function gaussian(){let u=Math.random(),v=Math.random();return Math.sqrt(-2*Math.log(u+1e-12))*Math.cos(2*Math.PI*v);}
+function clamp(x,lo,hi){return Math.max(lo,Math.min(hi,x));}
+function L(){return (window.I18n&&I18n.get&&I18n.get())||'zh';}
+
+/* ===== Interactive 1: GAN training dynamics (1D bimodal) ===== */
+const GAN={
+  Greal:null,        /* discretized real distribution: bimodal Gaussian mixture */
+  Gfake:null,        /* current G distribution: parameterized by 2 weights + 2 means + 2 stds */
+  D:null,            /* discriminator: piecewise linear via 10 logits */
+  bins:null,
+  step:0,
+  intervalId:null
+};
+(function initGan(){
+  const N=40, xMin=-4, xMax=4;
+  GAN.bins=Array.from({length:N},(_,i)=>xMin+(xMax-xMin)*(i+0.5)/N);
+  function gauss(x,mu,sig){return Math.exp(-((x-mu)*(x-mu))/(2*sig*sig))/(sig*Math.sqrt(2*Math.PI));}
+  GAN.Greal=GAN.bins.map(x=>0.5*gauss(x,-1.5,0.5)+0.5*gauss(x,1.8,0.5));
+  const s=GAN.Greal.reduce((a,b)=>a+b,0); GAN.Greal=GAN.Greal.map(v=>v/s);
+  /* Initialize G parameters and D parameters */
+  GAN.params={muA:0.0,sigA:1.5,muB:0.5,sigB:1.5,wA:0.5};
+  GAN.dLogits=GAN.bins.map(()=>0.0);
+  /* Compute initial fake distribution */
+  refreshFake();
+})();
+function refreshFake(){
+  function gauss(x,mu,sig){return Math.exp(-((x-mu)*(x-mu))/(2*sig*sig))/(sig*Math.sqrt(2*Math.PI));}
+  const p=GAN.params;
+  GAN.Gfake=GAN.bins.map(x=>p.wA*gauss(x,p.muA,p.sigA)+(1-p.wA)*gauss(x,p.muB,p.sigB));
+  const s=GAN.Gfake.reduce((a,b)=>a+b,0)+1e-9; GAN.Gfake=GAN.Gfake.map(v=>v/s);
+}
+function dValAt(i){return 1/(1+Math.exp(-GAN.dLogits[i]));}
+function ganStepOne(){
+  const lr=+document.getElementById('sliderGanLr').value/1000;
+  const gPerD=+document.getElementById('sliderGdPerD').value;
+  /* Update D once: increase logit where real > fake, decrease where real < fake */
+  for(let i=0;i<GAN.bins.length;i++){const d=dValAt(i);const grad=GAN.Greal[i]-GAN.Gfake[i];GAN.dLogits[i]+=lr*30*grad-lr*0.5*GAN.dLogits[i];GAN.dLogits[i]=clamp(GAN.dLogits[i],-6,6);}
+  /* Update G gPerD times (move muA, muB, wA toward bins with high D, with regularization) */
+  for(let g=0;g<gPerD;g++){
+    let gradMuA=0,gradMuB=0,gradWA=0,gradSigA=0,gradSigB=0;
+    for(let i=0;i<GAN.bins.length;i++){
+      const x=GAN.bins[i],d=dValAt(i);
+      /* G wants to push mass to where D is high (non-saturating: -log D) */
+      const w=Math.log(Math.max(d,1e-3));
+      function gauss(xx,mu,sig){return Math.exp(-((xx-mu)*(xx-mu))/(2*sig*sig))/(sig*Math.sqrt(2*Math.PI));}
+      const pA=gauss(x,GAN.params.muA,GAN.params.sigA);
+      const pB=gauss(x,GAN.params.muB,GAN.params.sigB);
+      gradMuA+=w*GAN.params.wA*pA*(x-GAN.params.muA)/(GAN.params.sigA*GAN.params.sigA);
+      gradMuB+=w*(1-GAN.params.wA)*pB*(x-GAN.params.muB)/(GAN.params.sigB*GAN.params.sigB);
+      gradWA+=w*(pA-pB);
+      gradSigA+=w*GAN.params.wA*pA*(((x-GAN.params.muA)**2-GAN.params.sigA*GAN.params.sigA)/(GAN.params.sigA**3));
+      gradSigB+=w*(1-GAN.params.wA)*pB*(((x-GAN.params.muB)**2-GAN.params.sigB*GAN.params.sigB)/(GAN.params.sigB**3));
+    }
+    GAN.params.muA+=lr*5*gradMuA; GAN.params.muB+=lr*5*gradMuB;
+    GAN.params.wA=clamp(GAN.params.wA+lr*1*gradWA,0.05,0.95);
+    GAN.params.sigA=clamp(GAN.params.sigA+lr*1*gradSigA,0.15,2.5);
+    GAN.params.sigB=clamp(GAN.params.sigB+lr*1*gradSigB,0.15,2.5);
+    GAN.params.muA=clamp(GAN.params.muA,-4,4); GAN.params.muB=clamp(GAN.params.muB,-4,4);
+  }
+  refreshFake();
+  GAN.step++;
+}
+const ganChart=new Chart(document.getElementById('ganChart'),{type:'bar',data:{labels:GAN.bins.map(x=>x.toFixed(1)),datasets:[
+  {label:'real',data:GAN.Greal,backgroundColor:'rgba(26,55,160,0.7)',order:2},
+  {label:'G',data:GAN.Gfake,backgroundColor:'rgba(212,160,60,0.85)',order:2},
+  {label:'D(x)',type:'line',data:GAN.bins.map((_,i)=>dValAt(i)),borderColor:'#8e44ad',backgroundColor:'rgba(142,68,173,0.0)',pointRadius:0,tension:0.3,yAxisID:'y2',order:1}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{y:{title:{display:true,text:'P(x)'},min:0,max:0.18},y2:{position:'right',min:0,max:1,title:{display:true,text:'D'},grid:{display:false}}}}});
+function upGan(){
+  document.getElementById('valGdPerD').textContent=document.getElementById('sliderGdPerD').value;
+  document.getElementById('valGanLr').textContent=document.getElementById('sliderGanLr').value;
+  ganChart.data.datasets[1].data=GAN.Gfake;
+  ganChart.data.datasets[2].data=GAN.bins.map((_,i)=>dValAt(i));
+  ganChart.update('none');
+  document.getElementById('ganStepInfo').textContent='step '+GAN.step;
+  const lang=L();
+  const wA=GAN.params.wA;
+  const collapsed=(wA<0.15||wA>0.85);
+  document.getElementById('ganDesc').innerHTML=lang==='zh'?
+    `step ${GAN.step} · wA=${wA.toFixed(2)}, μA=${GAN.params.muA.toFixed(2)}, μB=${GAN.params.muB.toFixed(2)} ${collapsed?'<strong style="color:#c0392b">— 模式坍塌警告：G 集中在一個峰</strong>':''}`:
+    `step ${GAN.step} · wA=${wA.toFixed(2)}, μA=${GAN.params.muA.toFixed(2)}, μB=${GAN.params.muB.toFixed(2)} ${collapsed?'<strong style="color:#c0392b">— mode collapse warning: G concentrated on one mode</strong>':''}`;
+}
+document.getElementById('sliderGdPerD').addEventListener('input',upGan);
+document.getElementById('sliderGanLr').addEventListener('input',upGan);
+document.getElementById('btnGanStep').addEventListener('click',()=>{ganStepOne();upGan();});
+document.getElementById('btnGanRun').addEventListener('click',()=>{
+  if(GAN.intervalId){clearInterval(GAN.intervalId);GAN.intervalId=null;return;}
+  let n=0;GAN.intervalId=setInterval(()=>{ganStepOne();upGan();if(++n>=200){clearInterval(GAN.intervalId);GAN.intervalId=null;}},30);
+});
+document.getElementById('btnGanReset').addEventListener('click',()=>{
+  if(GAN.intervalId){clearInterval(GAN.intervalId);GAN.intervalId=null;}
+  GAN.params={muA:0.0,sigA:1.5,muB:0.5,sigB:1.5,wA:0.5};
+  GAN.dLogits=GAN.bins.map(()=>0.0);
+  GAN.step=0;refreshFake();upGan();
+});
+document.addEventListener('langchange',upGan);
+upGan();
+
+/* ===== Interactive 2: forward/reverse process on 2D Gaussian cluster ===== */
+const DIFF={
+  T:1000,
+  betas:null,
+  alphaBar:null,
+  realPts:[],  /* original 4-cluster data */
+  fwdT:0,
+  revPts:[],
+  revStep:0,
+  revInterval:null
+};
+(function initDiff(){
+  /* DDPM linear beta schedule */
+  DIFF.betas=Array.from({length:DIFF.T},(_,i)=>1e-4+(0.02-1e-4)*i/(DIFF.T-1));
+  DIFF.alphaBar=[];let p=1;for(let i=0;i<DIFF.T;i++){p*=(1-DIFF.betas[i]);DIFF.alphaBar.push(p);}
+  /* Generate 4-cluster 2D data: 200 points */
+  const centers=[[-1.4,-1.4],[-1.4,1.4],[1.4,-1.4],[1.4,1.4]];
+  for(let i=0;i<200;i++){const c=centers[i%4];DIFF.realPts.push([c[0]+0.25*gaussian(),c[1]+0.25*gaussian()]);}
+  /* Initial reverse points: pure noise */
+  DIFF.revPts=Array.from({length:200},()=>[gaussian(),gaussian()]);
+})();
+function fwdSamplePts(t){
+  const ab=DIFF.alphaBar[Math.min(Math.max(t,0),DIFF.T-1)];
+  const sigSig=Math.sqrt(ab),noiseSig=Math.sqrt(1-ab);
+  return DIFF.realPts.map(p=>[sigSig*p[0]+noiseSig*gaussian(),sigSig*p[1]+noiseSig*gaussian()]);
+}
+function scoreAt(x,y,t){
+  /* Approximate true score for 4-cluster mixture under VP-SDE: weighted avg of cluster scores */
+  const ab=DIFF.alphaBar[Math.min(Math.max(t,0),DIFF.T-1)];
+  const sigSig=Math.sqrt(ab),noiseSig=Math.sqrt(1-ab);
+  const centers=[[-1.4,-1.4],[-1.4,1.4],[1.4,-1.4],[1.4,1.4]];
+  let wts=[],sumW=0;
+  for(let i=0;i<4;i++){const mu=[sigSig*centers[i][0],sigSig*centers[i][1]];const sig2=ab*0.0625+1-ab;const d2=(x-mu[0])**2+(y-mu[1])**2;const w=Math.exp(-d2/(2*sig2))/(sig2);wts.push(w);sumW+=w;}
+  wts=wts.map(w=>w/(sumW+1e-12));
+  let gx=0,gy=0;
+  for(let i=0;i<4;i++){const mu=[sigSig*centers[i][0],sigSig*centers[i][1]];const sig2=ab*0.0625+1-ab;gx+=wts[i]*(mu[0]-x)/sig2;gy+=wts[i]*(mu[1]-y)/sig2;}
+  return [gx,gy];
+}
+function reverseStep(){
+  const t=DIFF.T-1-DIFF.revStep;if(t<=0)return false;
+  const beta=DIFF.betas[t];const ab=DIFF.alphaBar[t];const abPrev=t>0?DIFF.alphaBar[t-1]:1;
+  /* Euler step of reverse SDE: x_{t-1} = x_t + beta * score(x_t, t) + sqrt(beta) * z */
+  DIFF.revPts=DIFF.revPts.map(p=>{const s=scoreAt(p[0],p[1],t);const newX=p[0]+0.5*beta*s[0]/Math.sqrt(1-ab)+Math.sqrt(beta)*gaussian()*0.5;const newY=p[1]+0.5*beta*s[1]/Math.sqrt(1-ab)+Math.sqrt(beta)*gaussian()*0.5;return[clamp(newX,-5,5),clamp(newY,-5,5)];});
+  DIFF.revStep++;
+  return true;
+}
+const fwdChart=new Chart(document.getElementById('fwdChart'),{type:'scatter',data:{datasets:[{label:'x_t',data:DIFF.realPts.map(p=>({x:p[0],y:p[1]})),backgroundColor:'rgba(192,57,43,0.7)',pointRadius:2.5}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:true,labels:{font:{size:10}}},title:{display:true,text:'Forward (x_0 → x_t)',font:{size:11}}},scales:{x:{min:-4,max:4,title:{display:false}},y:{min:-4,max:4,title:{display:false}}}}});
+const revChart=new Chart(document.getElementById('revChart'),{type:'scatter',data:{datasets:[{label:'reverse x',data:DIFF.revPts.map(p=>({x:p[0],y:p[1]})),backgroundColor:'rgba(26,107,90,0.7)',pointRadius:2.5}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:true,labels:{font:{size:10}}},title:{display:true,text:'Reverse (noise → x_0)',font:{size:11}}},scales:{x:{min:-4,max:4,title:{display:false}},y:{min:-4,max:4,title:{display:false}}}}});
+function upFwd(){
+  const t=+document.getElementById('sliderFwdT').value;DIFF.fwdT=t;
+  document.getElementById('valFwdT').textContent=t;
+  const pts=fwdSamplePts(t);
+  fwdChart.data.datasets[0].data=pts.map(p=>({x:p[0],y:p[1]}));
+  fwdChart.update('none');
+  const ab=DIFF.alphaBar[Math.min(t,DIFF.T-1)];const snr=ab/(1-ab+1e-12);
+  const lang=L();
+  document.getElementById('fwdDesc').innerHTML=lang==='zh'?`forward t=${t} · ᾱ_t=${ab.toExponential(2)}, SNR=${snr.toExponential(2)} ${t<50?'· 接近原始資料':t>800?'· 幾乎純噪聲':'· 訊號-噪聲混合'}`:`forward t=${t} · ᾱ_t=${ab.toExponential(2)}, SNR=${snr.toExponential(2)} ${t<50?'· near original data':t>800?'· near pure noise':'· signal-noise mix'}`;
+}
+function upRev(){
+  revChart.data.datasets[0].data=DIFF.revPts.map(p=>({x:p[0],y:p[1]}));
+  revChart.update('none');
+  document.getElementById('revInfo').textContent=`reverse step ${DIFF.revStep} / ${DIFF.T}`;
+}
+document.getElementById('sliderFwdT').addEventListener('input',upFwd);
+document.getElementById('btnRevStart').addEventListener('click',()=>{
+  if(DIFF.revInterval){clearInterval(DIFF.revInterval);DIFF.revInterval=null;return;}
+  DIFF.revInterval=setInterval(()=>{const ok=reverseStep();upRev();if(!ok){clearInterval(DIFF.revInterval);DIFF.revInterval=null;}},10);
+});
+document.getElementById('btnRevReset').addEventListener('click',()=>{
+  if(DIFF.revInterval){clearInterval(DIFF.revInterval);DIFF.revInterval=null;}
+  DIFF.revPts=Array.from({length:200},()=>[gaussian(),gaussian()]);DIFF.revStep=0;upRev();
+});
+document.addEventListener('langchange',upFwd);
+upFwd();upRev();
+
+/* ===== Interactive 3: beta schedule compare ===== */
+const SCH={T:1000,kind:'linear'};
+function buildSch(kind){
+  const T=SCH.T;let betas=[];
+  if(kind==='linear'){for(let i=0;i<T;i++)betas.push(1e-4+(0.02-1e-4)*i/(T-1));}
+  else if(kind==='quadratic'){for(let i=0;i<T;i++){const u=i/(T-1);betas.push(1e-4+(0.02-1e-4)*u*u);}}
+  else if(kind==='cosine'){
+    const s=0.008;let abList=[];for(let i=0;i<=T;i++){const t=i/T;const v=Math.cos(((t+s)/(1+s))*Math.PI/2);abList.push(v*v);}
+    const ab0=abList[0];abList=abList.map(v=>v/ab0);
+    for(let i=1;i<=T;i++){let b=1-abList[i]/abList[i-1];b=Math.min(Math.max(b,1e-6),0.999);betas.push(b);}
+  }
+  const alphaBar=[];let p=1;for(let i=0;i<T;i++){p*=(1-betas[i]);alphaBar.push(p);}
+  return{betas,alphaBar};
+}
+const schPlot=Array.from({length:101},(_,i)=>i*10);
+function curveDataAB(kind){const s=buildSch(kind);return schPlot.map(t=>s.alphaBar[Math.min(t,SCH.T-1)]);}
+function curveDataSNR(kind){const s=buildSch(kind);return schPlot.map(t=>{const ab=s.alphaBar[Math.min(t,SCH.T-1)];return Math.log10(ab/(1-ab+1e-12)+1e-12);});}
+const schAlphaChart=new Chart(document.getElementById('schAlphaChart'),{type:'line',data:{labels:schPlot,datasets:[
+  {label:'linear',data:curveDataAB('linear'),borderColor:'#1A237E',backgroundColor:'rgba(26,55,160,0.05)',fill:false,pointRadius:0,tension:0.2},
+  {label:'cosine',data:curveDataAB('cosine'),borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.05)',fill:false,pointRadius:0,tension:0.2},
+  {label:'quadratic',data:curveDataAB('quadratic'),borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.05)',fill:false,pointRadius:0,tension:0.2}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{title:{display:true,text:'ᾱ_t (signal weight)',font:{size:11}},legend:{position:'top',labels:{font:{size:10}}}},scales:{x:{title:{display:true,text:'t'}},y:{min:0,max:1.05,title:{display:true,text:'ᾱ_t'}}}}});
+const schSnrChart=new Chart(document.getElementById('schSnrChart'),{type:'line',data:{labels:schPlot,datasets:[
+  {label:'linear',data:curveDataSNR('linear'),borderColor:'#1A237E',pointRadius:0,tension:0.2},
+  {label:'cosine',data:curveDataSNR('cosine'),borderColor:'#1a6b5a',pointRadius:0,tension:0.2},
+  {label:'quadratic',data:curveDataSNR('quadratic'),borderColor:'#c0392b',pointRadius:0,tension:0.2}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{title:{display:true,text:'log10 SNR',font:{size:11}},legend:{position:'top',labels:{font:{size:10}}}},scales:{x:{title:{display:true,text:'t'}},y:{title:{display:true,text:'log10 SNR'}}}}});
+function upSch(){
+  const t=+document.getElementById('sliderSchT').value;document.getElementById('valSchT').textContent=t;
+  const s=buildSch(SCH.kind);const ab=s.alphaBar[Math.min(t,SCH.T-1)];const snr=ab/(1-ab+1e-12);
+  const lang=L();
+  document.getElementById('schDesc').innerHTML=lang==='zh'?`目前 schedule：<strong>${SCH.kind}</strong> · t=${t} · ᾱ_t=${ab.toExponential(3)} · SNR=${snr.toExponential(2)} · log10 SNR=${Math.log10(snr+1e-12).toFixed(2)}`:`current schedule: <strong>${SCH.kind}</strong> · t=${t} · ᾱ_t=${ab.toExponential(3)} · SNR=${snr.toExponential(2)} · log10 SNR=${Math.log10(snr+1e-12).toFixed(2)}`;
+}
+document.querySelectorAll('[data-sched]').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('[data-sched]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');SCH.kind=btn.dataset.sched;upSch();});});
+document.getElementById('sliderSchT').addEventListener('input',upSch);
+document.addEventListener('langchange',upSch);
+upSch();
+
+/* ===== Quiz feedback ===== */
+window._QF={zh:{
+q1_y:'正確！這就是 L_simple = ‖ε − ε_θ‖²，DDPM 訓練 = noise prediction。',q1_n:'答案 C。Ho et al. 把 reverse 目標化簡為「預測噪聲」。',
+q2_y:'正確！這是 GAN 最常見的失敗模式。',q2_n:'答案 A。mode collapse = 生成多樣性塌陷。',
+q3_y:'正確！D* 是 posterior odds，p_data/(p_data+p_G)。',q3_n:'答案 B。對 V 求 D 偏導為 0 即得此結果。',
+q4_y:'正確！這是 WGAN 論文的核心論點。',q4_n:'答案 D。JS 在 disjoint support 時失效，Wasserstein 仍提供方向。',
+q5_y:'正確！x_t = √ᾱ_t · x_0 + √(1−ᾱ_t) · ε。',q5_n:'答案 B。這是 DDPM closed-form forward。',
+q6_y:'正確！CFG = (1+w) 條件 − w 無條件，放大條件方向。',q6_n:'答案 C。Ho & Salimans 2022 公式。',
+q7_y:'正確！壓縮 48×（512×512×3 → 64×64×4）使訓練可負擔。',q7_n:'答案 D。Latent diffusion 的關鍵動機是計算成本。',
+q8_y:'正確！AF3 用 diffusion module 取代 IPA，端對端生成原子座標。',q8_n:'答案 B。Abramson 2024 Nature 的核心架構創新。',
+q9_y:'正確！AdamW 是 optimizer，不是 sampler。',q9_n:'答案 C。其他三項都是 diffusion sampler 加速方案。',
+q10_y:'正確！訓練必須 cover 所有 noise level，採樣只需取 subset。',q10_n:'答案 A。「訓練 T=1000、採樣靈活」是 diffusion 工程實務。'},
+en:{
+q1_y:'Correct — L_simple = ‖ε − ε_θ‖²; DDPM = noise prediction.',q1_n:'Answer: C. Ho et al. simplify the reverse target to predicting noise.',
+q2_y:'Correct — the most common GAN failure mode.',q2_n:'Answer: A. Mode collapse = collapse in sample diversity.',
+q3_y:'Correct — D* is the posterior odds p_data/(p_data+p_G).',q3_n:'Answer: B. Set ∂V/∂D=0.',
+q4_y:'Correct — the core argument of the WGAN paper.',q4_n:'Answer: D. JS fails on disjoint supports; Wasserstein still gives direction.',
+q5_y:'Correct — x_t = √ᾱ_t · x_0 + √(1−ᾱ_t) · ε.',q5_n:'Answer: B. This is the DDPM closed-form forward.',
+q6_y:'Correct — CFG = (1+w) conditional − w unconditional, amplifies condition direction.',q6_n:'Answer: C. Ho & Salimans 2022.',
+q7_y:'Correct — 48× compression (512×512×3 → 64×64×4) makes training affordable.',q7_n:'Answer: D. Compute cost is the key motivation.',
+q8_y:'Correct — AF3 replaces IPA with a diffusion module, end-to-end atom coordinate generation.',q8_n:'Answer: B. Core architectural innovation of Abramson 2024 Nature.',
+q9_y:'Correct — AdamW is an optimizer, not a sampler.',q9_n:'Answer: C. The other three are diffusion sampler accelerators.',
+q10_y:'Correct — training must cover all noise levels; sampling uses a subset.',q10_n:'Answer: A. "Train T=1000, sample flexibly" is diffusion engineering best practice.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const lang=L();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[lang]&&QF[lang]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
 </script></body></html>

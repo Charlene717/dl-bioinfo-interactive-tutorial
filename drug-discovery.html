@@ -6,55 +6,472 @@
 <header class="page-hero"><div class="step-badge">CHAPTER 14 / 14</div><h1 data-zh="深度學習在藥物開發" data-en="DL for Drug Discovery">深度學習在藥物開發</h1><p class="subtitle" data-lang="zh">GNN 預測性質、Transformer/Diffusion 設計分子、AlphaFold 3 看結合——AI 藥物設計全圖。</p><p class="subtitle" data-lang="en">GNN for property, Transformer/Diffusion for design, AlphaFold 3 for binding — a full picture of AI-driven drug discovery.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="任務地圖" data-en="TASK MAP">任務地圖</div><h2 data-zh="藥物開發中的 DL 任務" data-en="DL Tasks in Drug Discovery">DL 任務地圖</h2>
-<div class="workflow">
-<div class="workflow-step" data-step="1"><h4 data-zh="分子表示" data-en="Molecular Representation">分子表示</h4><p data-lang="zh">SMILES 字串、分子圖 (atom 為節點、bond 為邊)、3D 構象、ECFP fingerprint、量子化學描述子。</p><p data-lang="en">SMILES strings, molecular graphs (atoms=nodes, bonds=edges), 3D conformers, ECFP fingerprints, QM descriptors.</p></div>
-<div class="workflow-step" data-step="2"><h4 data-zh="性質預測" data-en="Property Prediction">性質預測</h4><p data-lang="zh">ADMET（吸收、分布、代謝、排泄、毒性）、溶解度、BBB 通透性、毒性 (Tox21)。</p><p data-lang="en">ADMET, solubility, BBB permeability, toxicity (Tox21).</p></div>
-<div class="workflow-step" data-step="3"><h4 data-zh="藥物-標靶相互作用" data-en="Drug-Target Interaction">藥物-標靶</h4><p data-lang="zh">給定 (drug, protein) 對，預測結合親和力（K<sub>d</sub>, IC₅₀）或結合位姿。AF3、DiffDock、EquiBind。</p><p data-lang="en">Given (drug, protein), predict binding affinity (K<sub>d</sub>, IC₅₀) or pose. AF3, DiffDock, EquiBind.</p></div>
-<div class="workflow-step" data-step="4"><h4 data-zh="分子生成" data-en="Molecule Generation">分子生成</h4><p data-lang="zh">VAE、Transformer (chemBERTa, MoLFormer)、Diffusion (EDM, MiDi)、流模型 (GFlowNet)。常結合<strong>強化學習</strong>優化多目標。</p><p data-lang="en">VAE, Transformer (chemBERTa, MoLFormer), Diffusion (EDM, MiDi), flow models (GFlowNet). Often combined with <strong>RL</strong> for multi-objective optimization.</p></div>
-<div class="workflow-step" data-step="5"><h4 data-zh="逆合成 / 反應預測" data-en="Retrosynthesis">逆合成</h4><p data-lang="zh">Seq2Seq Transformer 把目標分子 SMILES 翻譯成前驅物 SMILES（IBM RXN, Molecular Transformer）。</p><p data-lang="en">Seq2Seq Transformer translates target SMILES to precursor SMILES (IBM RXN, Molecular Transformer).</p></div>
+
+<div class="toc-mini"><h5 data-zh="本章導覽 · Chapter Map" data-en="Chapter Map · 本章導覽">本章導覽 · Chapter Map</h5>
+<ol>
+<li><a href="#sec-overview" data-zh="概覽：藥物開發的 DL 革命" data-en="Overview: the DL Revolution">概覽</a></li>
+<li><a href="#sec-history" data-zh="歷史脈絡 1980s→2024" data-en="History 1980s→2024">歷史脈絡</a></li>
+<li><a href="#sec-taskmap" data-zh="DL 藥物開發任務地圖" data-en="DL Task Map">任務地圖 8 階段</a></li>
+<li><a href="#sec-repr" data-zh="分子表示方式比較" data-en="Molecular Representations">分子表示比較</a></li>
+<li><a href="#sec-gnn-math" data-zh="GNN 訊息傳遞數學" data-en="GNN Message Passing Math">GNN 數學</a></li>
+<li><a href="#sec-sim1" data-zh="互動 1：分子圖訊息傳遞" data-en="Interactive 1: MPNN on Molecules">互動 1 MPNN</a></li>
+<li><a href="#sec-sim2" data-zh="互動 2：SMILES → graph" data-en="Interactive 2: SMILES → graph">互動 2 SMILES</a></li>
+<li><a href="#sec-sim3" data-zh="互動 3：性質預測信心 / 適用域" data-en="Interactive 3: Property Confidence">互動 3 適用域</a></li>
+<li><a href="#sec-gnn-variants" data-zh="GNN 變體深入" data-en="GNN Variants Deep Dive">GNN 變體</a></li>
+<li><a href="#sec-equiv" data-zh="3D 等變 GNN" data-en="3D Equivariant GNN">等變 GNN</a></li>
+<li><a href="#sec-glossary" data-zh="核心專有名詞 22+" data-en="Glossary 22+">核心名詞</a></li>
+<li><a href="#sec-models" data-zh="代表模型詳解" data-en="Landmark Models Deep Dive">代表模型</a></li>
+<li><a href="#sec-sim4" data-zh="互動 4：藥物-標靶結合" data-en="Interactive 4: Drug-Target Binding">互動 4 docking</a></li>
+<li><a href="#sec-cases" data-zh="DL 藥物發現案例" data-en="Drug Discovery Cases">案例</a></li>
+<li><a href="#sec-pitfall" data-zh="常見陷阱 8" data-en="Pitfalls 8">常見陷阱</a></li>
+<li><a href="#sec-discussion" data-zh="討論點 7" data-en="Discussion 7">討論點</a></li>
+<li><a href="#sec-clinical" data-zh="臨床/法規挑戰" data-en="Clinical & Regulatory">臨床/法規</a></li>
+<li><a href="#sec-retro" data-zh="逆合成 / 反應預測" data-en="Retrosynthesis">逆合成</a></li>
+<li><a href="#sec-code" data-zh="程式碼 (5 tabs)" data-en="Code (5 tabs)">程式碼</a></li>
+<li><a href="#sec-faq" data-zh="FAQ 12+" data-en="FAQ 12+">FAQ</a></li>
+<li><a href="#sec-further" data-zh="延伸閱讀" data-en="Further Reading">延伸閱讀</a></li>
+<li><a href="#sec-quiz" data-zh="自我檢測 8 題" data-en="Self-Check 8 Qs">自我檢測</a></li>
+</ol>
 </div>
+
+<!-- ============ Section 1: Overview ============ -->
+<section class="section" id="sec-overview"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div><h2 data-zh="概覽：藥物開發的 DL 革命" data-en="Overview: the DL Revolution in Drug Discovery">概覽：藥物開發的 DL 革命</h2>
+
+<div data-lang="zh">
+<p><span class="level-tag beg"></span>把一顆新藥送進病人手中，平均要 <strong>10–15 年</strong>、燒掉 <strong>13–26 億美元</strong>，而 90% 在 Phase II/III 之前就會失敗。整個流程像漏斗：從 ~10⁶⁰ 的「化學空間 (chemical space)」出發，到能合成的 ~10⁹、再到 ZINC 公開資料庫的 ~10⁸、進入篩選的 ~10⁶、實驗驗證的 ~10³、進入臨床的 ~10²、上市的 1。深度學習想攻擊的正是這個漏斗的<strong>上游</strong>與<strong>中游</strong>：用模型在 GPU 上「試 10⁹ 個分子」、把命中率從千分之一拉到百分之一、把 hit-to-lead 從 18 個月縮成 6 個月。</p>
+<p>2020 年 MIT Collins lab 用 Chemprop（一種 D-MPNN）從 ZINC 篩出 <strong>halicin</strong>——對所有已知抗藥菌都有效的新抗生素；2023 年 Insilico Medicine 的 ISM001-055（治療特發性肺纖維化 IPF）成為全球第一個「從靶點發現到先導化合物全用 AI」的分子進入二期臨床；2024 年 DeepMind 的 AlphaFold 3 把蛋白-小分子複合物預測一次完成。藥物 AI 正從「能不能 (proof-of-concept)」進入「比傳統好多少 (head-to-head)」的階段。</p>
+</div>
+<div data-lang="en">
+<p><span class="level-tag beg"></span>Bringing a new drug to patients takes <strong>10–15 years</strong> and <strong>$1.3B–2.6B</strong> on average; ~90% of candidates fail before Phase II/III. The pipeline is a funnel: from chemical space (~10⁶⁰), to synthesizable molecules (~10⁹), to public ZINC (~10⁸), to screened (~10⁶), validated (~10³), clinical (~10²), and one approved drug. DL attacks the <strong>upstream/midstream</strong>: virtually screen 10⁹ molecules on GPUs, raise hit rates from 0.1% to a few %, compress hit-to-lead from 18 to 6 months.</p>
+<p>In 2020 MIT's Collins lab used Chemprop (D-MPNN) to screen ZINC and discover <strong>halicin</strong>, a new antibiotic effective against all known resistant strains. In 2023 Insilico Medicine's ISM001-055 (idiopathic pulmonary fibrosis) became the world's first molecule with both target and lead discovered fully by AI to reach Phase II. In 2024 DeepMind's AlphaFold 3 jointly predicts protein–ligand complexes. Drug AI has moved from proof-of-concept to head-to-head benchmarks.</p>
+</div>
+
+<div class="analogy-box"><h4 data-zh="🎯 直覺類比：把試管實驗變成電腦遊戲" data-en="🎯 Analogy: turn the wet lab into a video game"><span data-lang="zh">🎯 直覺類比：把試管實驗變成電腦遊戲</span><span data-lang="en">🎯 Analogy: turn the wet lab into a video game</span></h4>
+<p data-lang="zh">DL 在藥物開發像把試管實驗變成電腦遊戲——你可以一秒鐘試 <strong>10⁹ 個分子</strong>、不必合成、不必養細胞、不必等三個月。GNN 是「分子的視覺系統」、Transformer 是「分子的語言系統」、Diffusion 是「分子的想像力」、AlphaFold 3 是「分子的物理模擬器」。但遊戲裡的金幣不一定是真實藥效——還是要回到濕實驗驗證。</p>
+<p data-lang="en">DL in drug discovery is like turning the wet lab into a video game — you can try <strong>10⁹ molecules in a second</strong>, no synthesis, no cells, no three-month waits. GNNs are the molecule's vision system, Transformers its language system, diffusion its imagination, AlphaFold 3 its physics simulator. But the gold coins in the game are not real efficacy — you still need wet-lab validation.</p></div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>三大攻擊面：</strong>(1) <strong>篩選 (screening)：</strong>從 10⁹ 分子裡找命中——靠 GNN/Transformer 預測 ADMET + 親和力；(2) <strong>設計 (design)：</strong>de novo 生成符合目標 profile 的新分子——靠 VAE/Diffusion/GFlowNet；(3) <strong>結構 (structure)：</strong>蛋白-小分子複合物與 pose——靠 AF3/DiffDock。三大區塊在 2020–2024 全部被 DL 改寫了 SOTA。</div><div data-lang="en"><strong>Three attack surfaces:</strong> (1) <strong>screening:</strong> find hits in 10⁹ molecules — GNN/Transformer predict ADMET + affinity; (2) <strong>design:</strong> de novo generate molecules matching a target profile — VAE/Diffusion/GFlowNet; (3) <strong>structure:</strong> protein–ligand complex + pose — AF3/DiffDock. All three saw SOTA rewritten by DL between 2020–2024.</div></div>
+
 </section>
 
-<section class="section"><div class="section-label" data-zh="GNN" data-en="GNN">GNN</div><h2 data-zh="圖神經網路 (GNN) 基礎" data-en="Graph Neural Networks">GNN 基礎</h2>
-<div data-lang="zh"><p>把分子表示成圖 G=(V, E)，每個原子是節點 v，每根鍵是邊 e。GNN 在圖上做<strong>消息傳遞 (message passing)</strong>：每個節點從鄰居收集訊息、更新自身表示，多輪後得到全圖 embedding。</p></div>
-<div data-lang="en"><p>Represent a molecule as graph G=(V, E) with atoms as nodes and bonds as edges. GNN performs <strong>message passing</strong>: each node gathers messages from neighbors, updates its representation; after K rounds we get a whole-graph embedding.</p></div>
 
-<div class="math-block"><span class="math-label">EQ 14.1 · Message Passing</span>
+<!-- ============ Section 2: History ============ -->
+<section class="section" id="sec-history"><div class="section-label" data-zh="歷史脈絡" data-en="HISTORY">歷史脈絡</div><h2 data-zh="歷史脈絡：1980s 手工描述子 → 2024 AlphaFold 3" data-en="History: 1980s QSAR → 2024 AlphaFold 3">歷史脈絡 1980s → 2024</h2>
+
+<div data-lang="zh"><p><span class="level-tag int"></span>藥物 AI 不是 2017 才開始的——它的根可以追到 1962 年 Hansch 與 Fujita 的 QSAR (Quantitative Structure-Activity Relationship)，但深度學習真正登堂入室是 2012 年 Merck Kaggle 挑戰賽——Geoff Hinton 學生組成的隊伍用 DNN 贏了第一名，把整個圈子的注意力從手工 ECFP 拉到「自動學特徵」。然後 2017 年 Gilmer 把 GNN 統一成 MPNN 框架，2020 年 Stokes 用 Chemprop 找出 halicin，2023 年 DiffDock 把 docking 改寫，2024 年 AF3 + Boltz-1 + Chai-1 把 protein-ligand 預測再推一階——每一年都有里程碑。</p></div>
+<div data-lang="en"><p><span class="level-tag int"></span>Drug AI did not start in 2017 — its roots go back to Hansch & Fujita's 1962 QSAR (Quantitative Structure-Activity Relationship). But the DL era truly began with the 2012 Merck Kaggle challenge, where Hinton's students' DNN won first place and shifted the field from hand-crafted ECFP to "learned representations." Then 2017 Gilmer unified GNNs into MPNN, 2020 Stokes used Chemprop to find halicin, 2023 DiffDock rewrote docking, and 2024 AF3 + Boltz-1 + Chai-1 raised protein–ligand prediction another level.</p></div>
+
+<div class="timeline">
+<div class="tl-event"><span class="tl-year">1962</span><h4 data-zh="Hansch–Fujita QSAR" data-en="Hansch–Fujita QSAR">Hansch–Fujita QSAR</h4><p data-lang="zh">用線性回歸把活性 vs (log P, σ, MR) 等手工描述子相連——量化結構–活性關係的開端。</p><p data-lang="en">Linear regression of activity against handcrafted descriptors (log P, σ, MR) — origin of quantitative SAR.</p></div>
+<div class="tl-event"><span class="tl-year">1980s</span><h4 data-zh="QSAR 工業化" data-en="QSAR Industrialization">QSAR 工業化</h4><p data-lang="zh">Topliss tree、CoMFA 3D-QSAR、Free–Wilson 取代基貢獻法廣泛採用，但仍倚賴<strong>人工描述子</strong>。</p><p data-lang="en">Topliss tree, CoMFA 3D-QSAR, and Free–Wilson substituent additivity widely adopted — still relying on <strong>handcrafted descriptors</strong>.</p></div>
+<div class="tl-event"><span class="tl-year">2010</span><h4 data-zh="ECFP 普及" data-en="ECFP Standard">ECFP fingerprint 普及</h4><p data-lang="zh">Rogers & Hahn (JCIM 2010) Extended-Connectivity Fingerprint 成為 Morgan-fingerprint 工業標準；RDKit 開源實作後人手一份。</p><p data-lang="en">Rogers & Hahn (JCIM 2010) make Extended-Connectivity Fingerprints the industry-standard Morgan fingerprint; open-source RDKit implementation becomes ubiquitous.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2012</span><h4 data-zh="Merck Kaggle DL 競賽" data-en="Merck Kaggle DL Competition">Merck Kaggle DL 競賽</h4><p data-lang="zh">Hinton 學生 (Dahl, Jaitly) 以 multitask DNN + ECFP 拿下第一名 — DL 第一次在藥物資料集上贏過 Random Forest。Dahl 2014 arXiv。</p><p data-lang="en">Hinton's students (Dahl, Jaitly) win first place with multitask DNN + ECFP — first DL victory over Random Forest on drug data. Dahl 2014 arXiv.</p></div>
+<div class="tl-event"><span class="tl-year">2015</span><h4 data-zh="ChEMBL + DL 可行性" data-en="ChEMBL + DL Feasibility">ChEMBL + DL 可行性</h4><p data-lang="zh">Mayr 2016 DeepTox 用 DNN 贏 Tox21 challenge；Unterthiner 2014 multitask DNN 顯示 large public data + GPU = DL 路徑可行。</p><p data-lang="en">Mayr 2016 DeepTox wins Tox21; Unterthiner 2014 multitask DNN shows large public data + GPU = DL is viable.</p></div>
+<div class="tl-event"><span class="tl-year">2015</span><h4 data-zh="Duvenaud Graph CNN" data-en="Duvenaud Graph CNN">Duvenaud Graph CNN</h4><p data-lang="zh">Duvenaud et al. (NeurIPS 2015) 用「neural fingerprint」展示可以用 GNN 取代 ECFP——學出來的指紋優於手工 ECFP，為 MPNN 鋪路。</p><p data-lang="en">Duvenaud et al. (NeurIPS 2015) demonstrate "neural fingerprints" — learned fingerprints beat handcrafted ECFP, paving the way for MPNN.</p></div>
+<div class="tl-event"><span class="tl-year">2017</span><h4 data-zh="ECFP+DL 混血" data-en="ECFP+DL Hybrid">ECFP + DL 混血</h4><p data-lang="zh">Ma 2015 把 ECFP 餵 DNN 成為產業標準 baseline；許多公司直到 2020 仍用此 hybrid。</p><p data-lang="en">Ma 2015 feeds ECFP into DNN — becomes industry baseline; many pharma firms used this hybrid through 2020.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2017</span><h4 data-zh="MPNN (Gilmer)" data-en="MPNN (Gilmer)">MPNN (Gilmer 2017)</h4><p data-lang="zh">Gilmer et al. (ICML 2017) 把 Duvenaud / Battaglia / Kipf 等諸多 GNN 統一成 <strong>Message Passing Neural Network</strong> 框架——AGG + UPD + READOUT 三步抽象，QM9 性質預測 SOTA。所有後續 GNN-for-chemistry 都用這套語言。</p><p data-lang="en">Gilmer et al. (ICML 2017) unify Duvenaud / Battaglia / Kipf GNNs into the <strong>Message Passing Neural Network</strong> framework — AGG + UPD + READOUT triple — and set QM9 SOTA. All later GNN-for-chemistry uses this vocabulary.</p></div>
+<div class="tl-event"><span class="tl-year">2018</span><h4 data-zh="Chemprop / D-MPNN" data-en="Chemprop / D-MPNN">Chemprop / D-MPNN (Yang 2019)</h4><p data-lang="zh">Yang et al. (JCIM 2019) 用 <strong>directed</strong> message passing（在邊上傳訊息而非節點上）避免「自我訊息回流」，在 19 個 ADMET 任務上勝過 ECFP+RF；至今仍是業界 ADMET 主力工具。</p><p data-lang="en">Yang et al. (JCIM 2019) use <strong>directed</strong> message passing (over edges, not nodes) to avoid self-loops; beats ECFP+RF on 19 ADMET tasks. Still the workhorse ADMET tool today.</p></div>
+<div class="tl-event"><span class="tl-year">2018</span><h4 data-zh="Junction Tree VAE" data-en="Junction Tree VAE">JT-VAE (Jin 2018)</h4><p data-lang="zh">Jin, Barzilay, Jaakkola (ICML 2018)：把分子拆成 junction tree (環/官能基) + graph 兩級結構，VAE 解碼必為合法分子——首次達到 100% chemical validity 的 generative model。</p><p data-lang="en">Jin, Barzilay, Jaakkola (ICML 2018) decompose a molecule into junction tree (rings/groups) + graph and VAE-decode — first generative model with 100% chemical validity.</p></div>
+<div class="tl-event"><span class="tl-year">2019</span><h4 data-zh="RDKit + DL pipeline" data-en="RDKit + DL pipeline">RDKit + DL 管線標準化</h4><p data-lang="zh">RDKit (Landrum) 成為 SMILES 解析、3D 構象生成 (ETKDG)、descriptor 計算的事實標準；與 PyG、DGL-LifeSci 形成完整 DL pipeline。</p><p data-lang="en">RDKit (Landrum) becomes the de facto standard for SMILES parsing, 3D conformer generation (ETKDG), and descriptors; together with PyG and DGL-LifeSci forms a complete DL pipeline.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2020</span><h4 data-zh="halicin (Stokes Cell)" data-en="halicin (Stokes Cell)">halicin via Chemprop (Stokes 2020)</h4><p data-lang="zh">Stokes et al. (Cell 2020) 用 Chemprop 在 2335 分子上訓練、預測整個 ZINC 1.07 億分子，挑出 99 個 top hits，實驗驗證後得到 <strong>halicin</strong> (SU3327)——對 MDR E. coli、結核分枝桿菌、C. difficile 都有效的新抗生素。第一個 DL-discovered antibiotic 被新聞圈廣為報導。</p><p data-lang="en">Stokes et al. (Cell 2020) train Chemprop on 2,335 molecules, screen ZINC 107M, pick 99 top hits, experimentally validate, and discover <strong>halicin</strong> (SU3327) — a new antibiotic effective against MDR E. coli, M. tuberculosis, C. difficile. The first widely publicized DL-discovered antibiotic.</p></div>
+<div class="tl-event"><span class="tl-year">2021</span><h4 data-zh="EGNN (Satorras)" data-en="EGNN (Satorras)">EGNN E(n)-Equivariant GNN</h4><p data-lang="zh">Satorras, Hoogeboom, Welling (ICML 2021) 提出最簡潔的 E(n)-equivariant GNN——僅靠相對距離與 MLP，就保有 E(n) 對稱性，速度遠快於 SE(3)-Transformer。</p><p data-lang="en">Satorras, Hoogeboom, Welling (ICML 2021) propose the simplest E(n)-equivariant GNN — using only relative distances + MLP — preserves E(n) symmetry while being much faster than SE(3)-Transformer.</p></div>
+<div class="tl-event"><span class="tl-year">2022</span><h4 data-zh="MoLFormer-XL" data-en="MoLFormer-XL">MoLFormer-XL (Ross 2022)</h4><p data-lang="zh">IBM Ross et al. (Nat MI 2022) 用 1.1B SMILES 預訓練 47M 參數 Transformer，下游 11 個 ADMET 任務 SOTA——chemistry foundation model 真正 work。</p><p data-lang="en">IBM Ross et al. (Nat MI 2022) pretrain 47M-parameter Transformer on 1.1B SMILES; SOTA on 11 ADMET tasks — chemistry foundation models that actually work.</p></div>
+<div class="tl-event"><span class="tl-year">2022</span><h4 data-zh="EDM diffusion" data-en="EDM diffusion">EDM / E(3) Equivariant Diffusion</h4><p data-lang="zh">Hoogeboom, Satorras, Vignac, Welling (ICML 2022) 把 diffusion 用在 3D 分子上、保 E(3) 等變性——可同時生成原子類型+座標，QM9 100% 化學有效。</p><p data-lang="en">Hoogeboom, Satorras, Vignac, Welling (ICML 2022) apply diffusion to 3D molecules with E(3) equivariance — jointly generates atom types and coordinates, 100% chemically valid on QM9.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2023</span><h4 data-zh="DiffDock (Corso ICLR)" data-en="DiffDock (Corso ICLR)">DiffDock (Corso 2023)</h4><p data-lang="zh">Corso, Stärk, Jing, Barzilay, Jaakkola (ICLR 2023) 把 docking 重定義為 SE(3) × torsion-product 流形上的 diffusion——PDBBind blind test 38% 成功率 (RMSD<2Å)，遠勝 AutoDock Vina 的 23%、Glide 的 27%；同時把每對 docking 時間從分鐘級降到 30 秒。</p><p data-lang="en">Corso, Stärk, Jing, Barzilay, Jaakkola (ICLR 2023) reframe docking as diffusion on SE(3) × torsion product manifold — 38% success on PDBBind blind test (RMSD<2Å), beating AutoDock Vina 23% and Glide 27%. Cut docking time from minutes to ~30 s per pair.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2024</span><h4 data-zh="AlphaFold 3" data-en="AlphaFold 3">AlphaFold 3 (Abramson 2024)</h4><p data-lang="zh">Abramson et al. (Nature 2024) 用 diffusion + Pairformer 把 protein–protein/DNA/RNA/ligand 複合物統一預測——PoseBusters 上 76% pose 成功 (vs AF2+Vina 22%)。2024/11 釋出 weights (學術非商用)。</p><p data-lang="en">Abramson et al. (Nature 2024) use diffusion + Pairformer to jointly predict protein–protein/DNA/RNA/ligand complexes — 76% PoseBusters success (vs 22% for AF2+Vina). Weights released Nov 2024 (academic-only).</p></div>
+<div class="tl-event"><span class="tl-year">2024</span><h4 data-zh="Boltz-1 / Chai-1" data-en="Boltz-1 / Chai-1">Boltz-1 / Chai-1 (open-source AF3)</h4><p data-lang="zh">MIT Boltz-1 (MIT License) 與 Chai Discovery Chai-1 (Apache 2.0) 在數月內復現 AF3 級別精度且完全開源商業可用——把 AF3 的能力下放到任何公司。</p><p data-lang="en">MIT Boltz-1 (MIT License) and Chai Discovery Chai-1 (Apache 2.0) reproduce AF3-level accuracy within months — fully open-source and commercially usable, democratizing the capability.</p></div>
+</div>
+
+</section>
+
+<!-- ============ Section 3: Task Map ============ -->
+<section class="section" id="sec-taskmap"><div class="section-label" data-zh="任務地圖" data-en="TASK MAP">任務地圖</div><h2 data-zh="DL 藥物開發任務地圖：8 階段" data-en="DL Drug Discovery Task Map: 8 Stages">DL 藥物開發任務地圖（8 階段）</h2>
+
+<div data-lang="zh"><p><span class="level-tag beg"></span>把整條藥物開發流水線切成 8 個 DL 攻擊面——每一站都有專屬的模型家族與 benchmark。</p></div>
+<div data-lang="en"><p><span class="level-tag beg"></span>Slice the entire drug pipeline into 8 DL attack stages — each with its own model family and benchmark.</p></div>
+
+<div class="workflow">
+<div class="workflow-step" data-step="1"><h4 data-zh="分子表示 Molecular Representation" data-en="Molecular Representation">分子表示</h4><p data-lang="zh">SMILES (字串)、分子圖 (atom 為節點、bond 為邊)、3D 構象 (xyz 座標)、ECFP fingerprint (位元向量)、量子化學描述子。決定下游所有模型能看到什麼資訊。</p><p data-lang="en">SMILES (string), molecular graph (atoms=nodes, bonds=edges), 3D conformer (xyz), ECFP fingerprint (bit vector), QM descriptors. Determines what every downstream model can see.</p></div>
+<div class="workflow-step" data-step="2"><h4 data-zh="性質預測 Property Prediction" data-en="Property Prediction">性質預測</h4><p data-lang="zh">ADMET（吸收/分布/代謝/排泄/毒性）、溶解度 (ESOL)、BBB 通透性、hERG 心毒性、CYP 代謝、Tox21 致毒。主力：Chemprop、MoLFormer。</p><p data-lang="en">ADMET, solubility (ESOL), BBB permeability, hERG cardiotox, CYP metabolism, Tox21 toxicity. Workhorses: Chemprop, MoLFormer.</p></div>
+<div class="workflow-step" data-step="3"><h4 data-zh="藥物–標靶結合 DTI / Docking" data-en="Drug–Target Binding (DTI / Docking)">藥物–標靶結合</h4><p data-lang="zh">給定 (drug, protein) 對，預測結合親和力 (K<sub>d</sub>, IC₅₀) 或 binding pose。主力：AlphaFold 3、DiffDock、EquiBind、AutoDock Vina (傳統對照)。</p><p data-lang="en">Given (drug, protein), predict binding affinity (K<sub>d</sub>, IC₅₀) or pose. Workhorses: AF3, DiffDock, EquiBind, AutoDock Vina (classical baseline).</p></div>
+<div class="workflow-step" data-step="4"><h4 data-zh="分子生成 De Novo Generation" data-en="De Novo Molecule Generation">分子生成</h4><p data-lang="zh">VAE (JT-VAE)、Transformer (chemBERTa, MoLFormer 微調)、3D Diffusion (EDM, MiDi)、流模型 (GFlowNet)。常結合 RL 對 logP/QED/SA/binding 做多目標優化。</p><p data-lang="en">VAE (JT-VAE), Transformer (chemBERTa, MoLFormer fine-tune), 3D Diffusion (EDM, MiDi), flow (GFlowNet). Often combined with RL for multi-objective (logP/QED/SA/binding) optimization.</p></div>
+<div class="workflow-step" data-step="5"><h4 data-zh="逆合成 Retrosynthesis" data-en="Retrosynthesis">逆合成</h4><p data-lang="zh">給定目標分子，回推合成路線。Seq2Seq Transformer 翻譯 product SMILES → precursor SMILES (Molecular Transformer, IBM RXN)、AiZynthFinder MCTS、Synthia (RxnFinder)。</p><p data-lang="en">Given a target, propose synthesis route. Seq2Seq Transformer translates product → precursor SMILES (Molecular Transformer, IBM RXN), AiZynthFinder MCTS, Synthia.</p></div>
+<div class="workflow-step" data-step="6"><h4 data-zh="反應預測 Reaction Prediction" data-en="Reaction Prediction">反應預測</h4><p data-lang="zh">給定 reactants → 預測 products (forward synthesis)。Molecular Transformer (Schwaller 2019) USPTO_MIT 上 90% top-1。也用於 yield prediction (Schwaller 2021 Nature)。</p><p data-lang="en">Given reactants → predict products (forward synthesis). Molecular Transformer (Schwaller 2019) achieves 90% top-1 on USPTO_MIT. Also for yield prediction (Schwaller 2021 Nature).</p></div>
+<div class="workflow-step" data-step="7"><h4 data-zh="蛋白質設計 Protein Design" data-en="Protein Design">蛋白質設計（端到端新藥）</h4><p data-lang="zh">為藥物標靶/結合介面設計新蛋白：RFdiffusion 生成骨架 → ProteinMPNN 反向設計序列 → AF2/AF3 驗證。Baker lab 已將設計疫苗 / 抗體 binder 推入臨床。</p><p data-lang="en">Design new proteins for drug targets / binding interfaces: RFdiffusion (backbone) → ProteinMPNN (sequence) → AF2/AF3 validation. Baker lab has already pushed designed vaccines / antibody binders to clinical trials.</p></div>
+<div class="workflow-step" data-step="8"><h4 data-zh="臨床結果預測 Clinical Outcome" data-en="Clinical Outcome Prediction">臨床試驗結果預測</h4><p data-lang="zh">最新最未成熟的一站：用 EHR + 試驗 metadata 預測 Phase II/III 通過率、辨識病人 sub-cohort、設計 adaptive trial。Insilico、Recursion、BenevolentAI 都在試。</p><p data-lang="en">The newest and least mature: use EHR + trial metadata to predict Phase II/III success, identify patient sub-cohorts, design adaptive trials. Insilico, Recursion, BenevolentAI all exploring.</p></div>
+</div>
+
+</section>
+
+<!-- ============ Section 4: Molecular Representations ============ -->
+<section class="section" id="sec-repr"><div class="section-label" data-zh="分子表示" data-en="REPRESENTATIONS">分子表示</div><h2 data-zh="分子表示方式比較：SMILES vs graph vs 3D vs ECFP" data-en="Molecular Representation Comparison">分子表示方式比較</h2>
+
+<div data-lang="zh"><p><span class="level-tag int"></span>把同一顆分子（例如咖啡因 caffeine）放進不同表示，模型「看到」的東西完全不同。選錯表示可能讓你的 GNN 永遠贏不了一個簡單的 RF + ECFP。下表整理四種主流表示的差異與使用時機。</p></div>
+<div data-lang="en"><p><span class="level-tag int"></span>The same molecule (e.g. caffeine) in different representations looks completely different to a model. A wrong choice can make your fancy GNN lose to RF + ECFP. The table below compares the four mainstream representations and when to use each.</p></div>
+
+<table class="comp-table">
+<thead><tr><th data-zh="表示" data-en="Representation">表示</th><th data-zh="範例 (caffeine)" data-en="Example (caffeine)">範例</th><th data-zh="優點" data-en="Pros">優點</th><th data-zh="缺點" data-en="Cons">缺點</th><th data-zh="何時使用" data-en="When to use">何時使用</th></tr></thead>
+<tbody>
+<tr><td><strong>SMILES</strong> <span data-lang="zh">(字串)</span><span data-lang="en">(string)</span></td><td><code>Cn1cnc2c1c(=O)n(C)c(=O)n2C</code></td><td data-lang="zh">人類可讀、緊湊、可序列化、可被 Transformer 直接吃</td><td data-lang="en">Human-readable, compact, tokenizable, directly fed to Transformers</td><td data-lang="zh">同分子多 SMILES (非唯一)、需 canonicalize；字串編輯不對應化學編輯</td><td data-lang="en">Non-unique (canonicalize needed); string edits ≠ chemical edits</td><td data-lang="zh">大規模預訓練 (MoLFormer)、生成模型、文獻擷取</td><td data-lang="en">Large-scale pretraining (MoLFormer), generation, literature mining</td></tr>
+<tr><td><strong>Molecular Graph</strong> <span data-lang="zh">(2D)</span><span data-lang="en">(2D)</span></td><td><span data-lang="zh">節點 14 atoms, 邊 16 bonds + bond type</span><span data-lang="en">14 atom nodes, 16 bond edges + types</span></td><td data-lang="zh">原生表示鍵連、唯一 (排列不變)、GNN 主場、可加 bond features</td><td data-lang="en">Native bond connectivity, canonical (permutation-invariant), GNN-native, bond features</td><td data-lang="zh">沒有 3D 構象、不適合捕捉立體化學/構象敏感性質</td><td data-lang="en">No 3D conformer; cannot capture stereochemistry/conformer-sensitive properties</td><td data-lang="zh">ADMET 預測、毒性、Chemprop pipeline</td><td data-lang="en">ADMET prediction, toxicity, Chemprop pipeline</td></tr>
+<tr><td><strong>3D Conformer</strong></td><td><span data-lang="zh">14 atoms × (x,y,z) ETKDG/Omega 產生</span><span data-lang="en">14 atoms × (x,y,z) via ETKDG/Omega</span></td><td data-lang="zh">含構象資訊、能用 SchNet/EGNN 等等變模型；對 docking 必要</td><td data-lang="en">Captures conformer; usable by SchNet/EGNN equivariant models; essential for docking</td><td data-lang="zh">需構象生成 (慢、可能錯)、多構象需 ensemble、訓練資料少</td><td data-lang="en">Needs conformer generation (slow, error-prone); ensemble over multiple confs; small datasets</td><td data-lang="zh">3D QSAR、docking、conformer-dependent property、量子化學</td><td data-lang="en">3D QSAR, docking, conformer-dependent property, QM</td></tr>
+<tr><td><strong>ECFP</strong> <span data-lang="zh">(fingerprint)</span><span data-lang="en">(fingerprint)</span></td><td><code>[0,1,0,1,1,0,…]</code> <span data-lang="zh">1024 或 2048 bits</span><span data-lang="en">1024 or 2048 bits</span></td><td data-lang="zh">快 (毫秒級)、固定維度、RF/XGBoost 直接吃、相似性搜尋強</td><td data-lang="en">Fast (ms), fixed dim, drop into RF/XGBoost, strong similarity search</td><td data-lang="zh">新 scaffold 性能差、bit 衝突、丟失全局拓樸；不可微 (不能反向設計)</td><td data-lang="en">Poor on new scaffolds, bit collisions, loses global topology; non-differentiable (no inverse design)</td><td data-lang="zh">小資料 baseline、相似性檢索、ZINC 預過濾</td><td data-lang="en">Small-data baseline, similarity search, ZINC pre-filter</td></tr>
+</tbody></table>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>實務建議：</strong>(1) 永遠保留 ECFP+RF/XGBoost 作為 baseline——如果 GNN 贏不了它，你的 GNN 有 bug 或資料太小；(2) ADMET 用 graph (Chemprop) 起手；(3) docking / 3D QSAR 必須用 3D 構象；(4) 預訓練/文獻擷取用 SMILES；(5) 不確定就用 RDKit 同時產生四種，做 ensemble。</div><div data-lang="en"><strong>Practical advice:</strong> (1) Always keep ECFP+RF/XGBoost as baseline — if GNN can't beat it, GNN has a bug or your data is too small; (2) ADMET → start with graph (Chemprop); (3) docking / 3D QSAR → must use 3D conformers; (4) pretraining / literature mining → SMILES; (5) when unsure, generate all four via RDKit and ensemble.</div></div>
+
+</section>
+
+<!-- ============ Section 5: GNN Message Passing Math ============ -->
+<section class="section" id="sec-gnn-math"><div class="section-label" data-zh="GNN 數學" data-en="GNN MATH">GNN 數學</div><h2 data-zh="GNN 訊息傳遞數學：以咖啡因預測 logP 為例" data-en="GNN Message Passing Math: Caffeine → logP">GNN 訊息傳遞數學</h2>
+
+<div data-lang="zh"><p><span class="level-tag int"></span>把分子寫成圖 G=(V, E)：每個原子 v 有初始特徵 h<sub>v</sub><sup>(0)</sup>（元素 one-hot、formal charge、芳香性、雜化等共 9–133 維），每根鍵 e<sub>vu</sub> 有 bond features（單/雙/三鍵、芳香、in-ring 等）。MPNN 重複 K 輪「訊息→聚合→更新」，最後 readout 成 graph-level vector，丟進 MLP 預測 logP / IC₅₀ / 毒性。</p></div>
+<div data-lang="en"><p><span class="level-tag int"></span>Represent a molecule as graph G=(V,E): atom v has initial features h<sub>v</sub><sup>(0)</sup> (element one-hot, formal charge, aromaticity, hybridization — 9–133 dims), bond e<sub>vu</sub> has bond features (single/double/triple, aromatic, in-ring). MPNN repeats K rounds of "message → aggregate → update", then readout to a graph-level vector and MLP-predict logP / IC₅₀ / toxicity.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 14.1 · Message Passing (Gilmer 2017)</span>
 <div style="font-size:1rem;text-align:left;padding:8px 0;line-height:1.95;font-family:var(--font-mono)">
 m<sub>v</sub><sup>(k)</sup> = AGG<sub>k</sub>( { φ(h<sub>v</sub><sup>(k−1)</sup>, h<sub>u</sub><sup>(k−1)</sup>, e<sub>vu</sub>) : u ∈ N(v) } )<br>
 h<sub>v</sub><sup>(k)</sup> = UPD<sub>k</sub>( h<sub>v</sub><sup>(k−1)</sup>, m<sub>v</sub><sup>(k)</sup> )<br>
-h<sub>G</sub> = READOUT( { h<sub>v</sub><sup>(K)</sup> : v ∈ V } )
+h<sub>G</sub> = READOUT( { h<sub>v</sub><sup>(K)</sup> : v ∈ V } )<br>
+ŷ = MLP( h<sub>G</sub> )
 </div>
-<div class="math-note" data-lang="zh">不同 GNN 差別在 AGG (sum/mean/max/attention)、UPD (MLP/GRU)、READOUT (sum/mean/attention-pooling)。常見變體：GCN、GAT (graph attention)、GIN (最大表達力)、MPNN、SchNet (3D 等變)、Equivariant GNN (E(3) 對稱性)。</div>
-<div class="math-note" data-lang="en">Variants differ in AGG (sum/mean/max/attention), UPD (MLP/GRU), READOUT (sum/mean/attention pooling). Examples: GCN, GAT (graph attention), GIN (max expressive), MPNN, SchNet (3D-equivariant), Equivariant GNNs (E(3) symmetry).</div>
+<div class="math-note" data-lang="zh">不同 GNN 差別在 AGG (sum/mean/max/attention)、UPD (MLP/GRU)、READOUT (sum/mean/attention-pooling)。GIN 證明 sum + MLP 與 Weisfeiler–Lehman 同等強。</div>
+<div class="math-note" data-lang="en">Variants differ in AGG (sum/mean/max/attention), UPD (MLP/GRU), READOUT (sum/mean/attention pooling). GIN proves sum+MLP is as powerful as Weisfeiler–Lehman.</div>
 </div>
 
-<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>等變性 (Equivariance)：</strong>分子是 3D 物體，做平移/旋轉後性質不變。Equivariant GNN（EGNN、E(n)-GNN、Allegro、NequIP）內建 E(3) 對稱性，物理一致且資料效率高。</div><div data-lang="en"><strong>Equivariance:</strong> molecules are 3D objects; properties are invariant to translation/rotation. Equivariant GNNs (EGNN, E(n)-GNN, Allegro, NequIP) encode E(3) symmetry — physically consistent and data-efficient.</div></div>
+<h3 data-zh="三步推導：以咖啡因 → logP 為例" data-en="Three-step Derivation: caffeine → logP">三步推導</h3>
+
+<div class="derive-step"><span class="ds-num">1</span><div class="ds-body" data-lang="zh"><strong>訊息聚合 (Message Aggregation)</strong>：取咖啡因 N1 原子，它的鄰居有 C7、C2 兩個 atoms。在 k=1 輪我們算<br><code>m<sub>N1</sub><sup>(1)</sup> = AGG ( φ(h<sub>N1</sub><sup>(0)</sup>, h<sub>C7</sub><sup>(0)</sup>, e<sub>N1-C7</sub>), φ(h<sub>N1</sub><sup>(0)</sup>, h<sub>C2</sub><sup>(0)</sup>, e<sub>N1-C2</sub>) )</code><br>常見 φ 是 MLP(concat(h<sub>v</sub>, h<sub>u</sub>, e<sub>vu</sub>))。AGG=sum 時最有區辨力（GIN 證明）。</div><div class="ds-body" data-lang="en"><strong>Message Aggregation:</strong> for caffeine's N1, its neighbors are C7 and C2. At round k=1:<br><code>m<sub>N1</sub><sup>(1)</sup> = AGG( φ(h<sub>N1</sub><sup>(0)</sup>, h<sub>C7</sub><sup>(0)</sup>, e<sub>N1-C7</sub>), φ(h<sub>N1</sub><sup>(0)</sup>, h<sub>C2</sub><sup>(0)</sup>, e<sub>N1-C2</sub>) )</code><br>Common φ = MLP(concat(h<sub>v</sub>, h<sub>u</sub>, e<sub>vu</sub>)). AGG=sum is most discriminative (GIN).</div></div>
+
+<div class="derive-step"><span class="ds-num">2</span><div class="ds-body" data-lang="zh"><strong>節點更新 (Node Update)</strong>：把舊狀態與訊息合併更新節點向量<br><code>h<sub>N1</sub><sup>(1)</sup> = UPD( h<sub>N1</sub><sup>(0)</sup>, m<sub>N1</sub><sup>(1)</sup> ) = ReLU( W·concat(h<sub>N1</sub><sup>(0)</sup>, m<sub>N1</sub><sup>(1)</sup>) + b )</code><br>有些變體用 GRU 累積（記憶歷史）。K 輪後 h<sub>v</sub><sup>(K)</sup> 編碼了 v 周圍 K-hop 子結構。</div><div class="ds-body" data-lang="en"><strong>Node Update:</strong> merge old state with the new message<br><code>h<sub>N1</sub><sup>(1)</sup> = UPD( h<sub>N1</sub><sup>(0)</sup>, m<sub>N1</sub><sup>(1)</sup> ) = ReLU(W·concat(h<sub>N1</sub><sup>(0)</sup>, m<sub>N1</sub><sup>(1)</sup>) + b)</code><br>Some variants use GRU for memory. After K rounds, h<sub>v</sub><sup>(K)</sup> encodes the K-hop subgraph around v.</div></div>
+
+<div class="derive-step"><span class="ds-num">3</span><div class="ds-body" data-lang="zh"><strong>圖讀出 (Graph Readout)</strong>：把所有原子向量壓成一個分子級向量再預測<br><code>h<sub>G</sub> = SUM_v h<sub>v</sub><sup>(K)</sup></code> 或 <code>MEAN_v h<sub>v</sub><sup>(K)</sup></code>，最後 <code>logP̂ = MLP(h<sub>G</sub>)</code>。咖啡因實際 logP ≈ −0.07；好的 GNN 訓在 ESOL/AqSolDB 上的 RMSE 通常 0.4–0.6 log 單位。</div><div class="ds-body" data-lang="en"><strong>Graph Readout:</strong> pool all atom vectors into one molecule-level vector, then predict<br><code>h<sub>G</sub> = SUM_v h<sub>v</sub><sup>(K)</sup></code> or <code>MEAN_v h<sub>v</sub><sup>(K)</sup></code>; finally <code>logP̂ = MLP(h<sub>G</sub>)</code>. Caffeine's measured logP ≈ −0.07; a good GNN trained on ESOL/AqSolDB usually achieves RMSE 0.4–0.6 log units.</div></div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>過度平滑 (Over-smoothing)：</strong>K 太大（>4）時所有節點向量趨於相同，模型失去區辨力。實務上 K=3 是甜蜜點；如果非要深層，可加 JK-Net (Jumping Knowledge) 或 GraphNorm。</div><div data-lang="en"><strong>Over-smoothing:</strong> when K is too large (>4) all node vectors collapse to similar values, the model loses expressivity. K=3 is the sweet spot; for deeper models add JK-Net (Jumping Knowledge) or GraphNorm.</div></div>
+
 </section>
 
-<section class="section"><div class="section-label" data-zh="代表作" data-en="LANDMARK">代表作</div><h2 data-zh="領域代表作" data-en="Landmark Models">領域代表作</h2>
-<div class="card-grid cols-2">
-<div class="card"><div class="card-icon">💊</div><h4>Chemprop / D-MPNN (2019)</h4><p data-lang="zh">Stokes et al. (Cell 2020) 用 Chemprop 從 ZINC 篩出 <strong>halicin</strong>——對多重抗藥性 E. coli 有效的新抗生素。</p><p data-lang="en">Stokes et al. (Cell 2020) used Chemprop to screen ZINC and discover <strong>halicin</strong>, a new antibiotic effective against multi-drug-resistant E. coli.</p></div>
-<div class="card"><div class="card-icon">🎨</div><h4>JT-VAE / MoFlow</h4><p data-lang="zh">分子的連續潛在空間，可用梯度搜尋最佳化 logP/QED 等性質。</p><p data-lang="en">Continuous latent space of molecules; gradient-search optimizes logP / QED.</p></div>
-<div class="card"><div class="card-icon">🧪</div><h4>DiffDock (2023, ICLR)</h4><p data-lang="zh">用 SE(3) equivariant diffusion 在小分子的平移、旋轉、扭轉自由度上採樣，預測 docking 位姿，PDBBind blind test 上勝過所有商業軟體。</p><p data-lang="en">SE(3)-equivariant diffusion over translation/rotation/torsion of ligand; beats all commercial docking on PDBBind blind test.</p></div>
-<div class="card"><div class="card-icon">🤖</div><h4>MolFormer / MoLFormer-XL</h4><p data-lang="zh">IBM 的化學 Transformer，1.1B SMILES 上預訓練，下游 ADMET 性質預測 SOTA。</p><p data-lang="en">IBM's chemistry Transformer pretrained on 1.1B SMILES; SOTA on ADMET prediction.</p></div>
-<div class="card"><div class="card-icon">🧬</div><h4>AlphaFold 3 (drug context)</h4><p data-lang="zh">直接預測蛋白-小分子複合物結構，把「結構生物學 + docking」一次完成。</p><p data-lang="en">Predicts protein–ligand complexes directly, unifying structural biology + docking.</p></div>
-<div class="card"><div class="card-icon">🎯</div><h4>GFlowNet (Bengio 2021)</h4><p data-lang="zh">把分子當作生成序列，學「依機率比例採樣」高獎勵分子，避免 RL 模式坍塌。</p><p data-lang="en">Treat molecule as a generative sequence; learn to sample high-reward molecules proportionally — avoids RL mode collapse.</p></div>
-</div>
-</section>
+<!-- ============ Section 6: Interactive 1 ============ -->
+<section class="section" id="sec-sim1"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="互動 1：分子圖訊息傳遞" data-en="Interactive 1: MPNN on Real Molecules">互動 1：分子圖訊息傳遞</h2>
+<div data-lang="zh"><p>選一顆真實小分子，從中心 ★ 原子出發、K 輪後能看見哪些鄰居？K 太大時所有原子都「同色」——這就是 over-smoothing。</p></div>
+<div data-lang="en"><p>Pick a real molecule. Starting from the ★ atom, which neighbors are reached after K rounds? When K is too large all atoms turn the same color — that's over-smoothing.</p></div>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="GNN 消息傳遞輪數 vs. 圖覆蓋範圍" data-en="GNN Message-passing rounds vs. Coverage">消息傳遞範圍</h2>
-<div data-lang="zh"><p>K 輪 message passing 後，每個節點能「看見」k-hop 鄰居。觀察一個 9 原子小分子的訊號傳播。</p></div>
-<div data-lang="en"><p>After K message-passing rounds each node sees its K-hop neighborhood. Watch signal propagate on a 9-atom toy molecule.</p></div>
 <div class="interactive-panel">
-<div class="slider-group"><label>K (rounds) <span id="valK">2</span></label><input type="range" id="sliderK" min="0" max="6" value="2" step="1"></div>
-<div id="gnnDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
-<div class="arch-diagram"><svg id="molSvg" viewBox="0 0 500 220" xmlns="http://www.w3.org/2000/svg"></svg></div>
-</div></section>
+<div class="slider-group"><label data-zh="分子 Molecule" data-en="Molecule">分子 <select id="molPick" style="margin-left:8px"><option value="water">water · H₂O</option><option value="methane">methane · CH₄</option><option value="ethanol">ethanol · CCO</option><option value="aspirin">aspirin · CC(=O)Oc1ccccc1C(=O)O</option><option value="caffeine" selected>caffeine · Cn1cnc2c1c(=O)n(C)c(=O)n2C</option></select></label></div>
+<div class="slider-group"><label>K (rounds) <span id="valK">2</span></label><input type="range" id="sliderK" min="0" max="8" value="2" step="1"></div>
+<div id="gnnDesc" style="font-size:.88rem;color:var(--c-ink-light);margin:6px 0"></div>
+<div id="osAlert" style="font-size:.85rem;margin:6px 0"></div>
+<div class="arch-diagram"><svg id="molSvg" viewBox="0 0 560 280" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div style="font-size:.78rem;color:var(--c-ink-lighter);margin-top:6px"><span data-lang="zh">★=起點原子；綠=K 跳內可達；灰=尚未可達。Aspirin/caffeine 為示意拓樸，原子座標已簡化。</span><span data-lang="en">★ = source atom; green = within K hops; grey = not yet reached. Aspirin/caffeine shown with simplified layouts.</span></div>
+</div>
+</section>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'h1')">PyG (PyTorch Geometric)</button><button class="code-tab-btn" onclick="switchTab(this,'h2')">Chemprop CLI</button><button class="code-tab-btn" onclick="switchTab(this,'h3')">DiffDock</button></div>
+<!-- ============ Section 7: Interactive 2 ============ -->
+<section class="section" id="sec-sim2"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="互動 2：SMILES → graph 視覺化" data-en="Interactive 2: SMILES → graph visualization">互動 2：SMILES → graph</h2>
+<div data-lang="zh"><p>輸入一個簡單 SMILES（範例：CCO 乙醇、CC(=O)O 醋酸、CC(=O)Oc1ccccc1C(=O)O 阿斯匹靈），看 atom / bond 圖被解析出來。本模擬實作了極簡 SMILES parser（支援字母原子、隱式氫、雙鍵 = 與三鍵 #、環標 1–9、分支括號），純教學用，不替代 RDKit。</p></div>
+<div data-lang="en"><p>Type a simple SMILES (CCO=ethanol, CC(=O)O=acetic acid, CC(=O)Oc1ccccc1C(=O)O=aspirin) and see the parsed atom/bond graph. This is a minimal SMILES parser (single-letter atoms, implicit H, double = / triple # bonds, ring labels 1–9, branch parens) — educational, not a substitute for RDKit.</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="SMILES 字串" data-en="SMILES string">SMILES <input type="text" id="smiInput" value="CC(=O)Oc1ccccc1C(=O)O" style="width:340px;padding:4px 8px;font-family:var(--font-mono);font-size:.9rem;border:1px solid var(--c-border);border-radius:4px;margin-left:8px"></label></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
+<button class="code-tab-btn" onclick="setSmi('CCO')">CCO ethanol</button>
+<button class="code-tab-btn" onclick="setSmi('CC(=O)O')">CC(=O)O acetic acid</button>
+<button class="code-tab-btn" onclick="setSmi('Cn1cnc2c1c(=O)n(C)c(=O)n2C')">caffeine</button>
+<button class="code-tab-btn" onclick="setSmi('CC(=O)Oc1ccccc1C(=O)O')">aspirin</button>
+<button class="code-tab-btn" onclick="setSmi('OC(=O)CC(O)(CC(=O)O)C(=O)O')">citric acid</button>
+</div>
+<div id="smiInfo" style="font-size:.88rem;color:var(--c-ink-light);margin:6px 0"></div>
+<div class="arch-diagram"><svg id="smiSvg" viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg"></svg></div>
+</div>
+</section>
+
+<!-- ============ Section 8: Interactive 3 ============ -->
+<section class="section" id="sec-sim3"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="互動 3：性質預測信心 / 適用域 (Applicability Domain)" data-en="Interactive 3: Prediction Confidence / Applicability Domain">互動 3：性質預測信心 / 適用域</h2>
+<div data-lang="zh"><p>所有 QSAR/ADMET 模型只在「訓練分布內」可信。隨著測試分子離訓練集越遠（Tanimoto similarity 越低、scaffold 越新），信賴區間就越寬、誤差爆炸。這就是 OECD 規範要求的 <strong>applicability domain (AD)</strong>。拉動滑桿模擬：把分子推離訓練分布，看 ADMET 預測信心如何崩潰。</p></div>
+<div data-lang="en"><p>All QSAR/ADMET models are only trustworthy within the training distribution. As the test molecule drifts further away (Tanimoto similarity ↓, novel scaffold), confidence intervals blow up and error explodes. This is OECD's <strong>applicability domain (AD)</strong> requirement. Drag the slider to push a molecule out of distribution and watch ADMET confidence collapse.</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="與訓練集 Tanimoto 相似度" data-en="Tanimoto similarity to training">Similarity <span id="valSim">0.80</span></label><input type="range" id="sliderSim" min="0" max="100" value="80" step="1"></div>
+<div class="slider-group"><label data-zh="預測 ADMET 性質" data-en="Predicted ADMET property">ADMET <select id="admetPick" style="margin-left:8px"><option value="logS">logS · solubility</option><option value="logP">logP · lipophilicity</option><option value="bbb">BBB · blood-brain</option><option value="herg">hERG · cardiotox</option></select></label></div>
+<div id="adInfo" style="font-size:.88rem;color:var(--c-ink-light);margin:6px 0"></div>
+<div class="arch-diagram"><canvas id="adChart" style="max-height:280px"></canvas></div>
+<div style="font-size:.78rem;color:var(--c-ink-lighter);margin-top:6px"><span data-lang="zh">紅區=AD 外（高度不可信）；黃區=邊緣；綠區=AD 內可信。實際模型應用 Mahalanobis 距離 / k-NN distance / kernel density 計算 AD。</span><span data-lang="en">Red = outside AD (untrustworthy); yellow = borderline; green = within AD. Real models compute AD via Mahalanobis distance / k-NN / kernel density.</span></div>
+</div>
+</section>
+
+<!-- ============ Section 9: GNN Variants Deep Dive ============ -->
+<section class="section" id="sec-gnn-variants"><div class="section-label" data-zh="GNN 變體" data-en="GNN VARIANTS">GNN 變體</div><h2 data-zh="GNN 變體深入：GCN / GAT / GIN / MPNN / SchNet / EGNN" data-en="GNN Variants Deep Dive">GNN 變體深入</h2>
+
+<div data-lang="zh"><p><span class="level-tag int"></span>同一個 message-passing 框架可以塞進不同的 AGG / UPD / 對稱性處理，性能、表達力、運算量差很多。下面 8 個變體是 chemistry / structural biology 最常見的；前 4 個 2D-only，後 4 個 3D-equivariant。</p></div>
+<div data-lang="en"><p><span class="level-tag int"></span>The same message-passing framework admits many AGG / UPD / symmetry choices, with very different performance, expressivity, and cost. The 8 variants below are the most common in chemistry / structural biology — first 4 are 2D-only, last 4 are 3D-equivariant.</p></div>
+
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">📐</div><h4>GCN (Kipf 2017) <span class="level-tag beg"></span></h4><p data-lang="zh">最簡單的譜域 GNN：<code>H<sup>(k+1)</sup> = σ(D̃<sup>-1/2</sup>ÃD̃<sup>-1/2</sup>H<sup>(k)</sup>W)</code>。AGG=mean、UPD=線性。表達力低 (≤ 1-WL)，但快、好實現、適合 baseline 與小資料。</p><p data-lang="en">Simplest spectral GNN: <code>H<sup>(k+1)</sup> = σ(D̃<sup>-1/2</sup>ÃD̃<sup>-1/2</sup>H<sup>(k)</sup>W)</code>. AGG=mean, UPD=linear. Low expressivity (≤ 1-WL), but fast, easy to implement, good baseline / small-data.</p></div>
+<div class="card"><div class="card-icon">🎯</div><h4>GAT (Veličković 2018) <span class="level-tag int"></span></h4><p data-lang="zh">把 attention 加進 AGG：<code>α<sub>vu</sub> = softmax( LeakyReLU(a·[Wh<sub>v</sub>‖Wh<sub>u</sub>]) )</code>。每個邊有不同權重，模型可學「哪個鄰居更重要」。多頭 attention 提升穩定。</p><p data-lang="en">Add attention to AGG: <code>α<sub>vu</sub> = softmax(LeakyReLU(a·[Wh<sub>v</sub>‖Wh<sub>u</sub>]))</code>. Each edge has its own weight; model learns "which neighbor matters more". Multi-head attention boosts stability.</p></div>
+<div class="card"><div class="card-icon">💎</div><h4>GIN (Xu 2019) <span class="level-tag adv"></span></h4><p data-lang="zh">「最強表達力」GNN——證明 sum + MLP 等同 1-WL 圖同構測試的上限。<code>h<sub>v</sub><sup>(k)</sup> = MLP((1+ε)·h<sub>v</sub><sup>(k-1)</sup> + Σ<sub>u∈N(v)</sub> h<sub>u</sub><sup>(k-1)</sup>)</code>。OGB benchmark 強者。</p><p data-lang="en">"Maximum expressivity" GNN — proves sum+MLP matches 1-WL upper bound. <code>h<sub>v</sub><sup>(k)</sup> = MLP((1+ε)·h<sub>v</sub><sup>(k-1)</sup> + Σ<sub>u∈N(v)</sub> h<sub>u</sub><sup>(k-1)</sup>)</code>. Top performer on OGB benchmarks.</p></div>
+<div class="card"><div class="card-icon">📨</div><h4>MPNN / D-MPNN (Gilmer 2017, Yang 2019) <span class="level-tag int"></span></h4><p data-lang="zh">統一框架；D-MPNN 在 <strong>邊</strong> 上傳訊息（避免訊息回流自己），是 Chemprop 採用、ADMET 任務最強的選擇之一。</p><p data-lang="en">Unifying framework; D-MPNN passes messages on <strong>edges</strong> (avoiding self-loops) — used by Chemprop, one of the strongest choices for ADMET.</p></div>
+<div class="card"><div class="card-icon">🌐</div><h4>SchNet (Schütt 2017) <span class="level-tag int"></span></h4><p data-lang="zh">第一個 3D 連續濾波器 GNN：<code>m<sub>vu</sub> = h<sub>u</sub> ⊙ filter(‖x<sub>v</sub>-x<sub>u</sub>‖)</code>。E(3) 不變 (僅依距離)，QM9 SOTA 過。簡單但對方向資訊不敏感。</p><p data-lang="en">First 3D continuous-filter GNN: <code>m<sub>vu</sub> = h<sub>u</sub> ⊙ filter(‖x<sub>v</sub>-x<sub>u</sub>‖)</code>. E(3)-invariant (distance-only), set SOTA on QM9. Simple but insensitive to direction.</p></div>
+<div class="card"><div class="card-icon">🧭</div><h4>EGNN (Satorras 2021) <span class="level-tag adv"></span></h4><p data-lang="zh">最簡潔的 E(n)-equivariant GNN，同時更新節點特徵與座標：<br><code>m<sub>vu</sub> = φ<sub>e</sub>(h<sub>v</sub>, h<sub>u</sub>, ‖x<sub>v</sub>-x<sub>u</sub>‖²)</code><br><code>x<sub>v</sub><sup>(k+1)</sup> = x<sub>v</sub> + Σ (x<sub>v</sub>-x<sub>u</sub>)·φ<sub>x</sub>(m<sub>vu</sub>)</code><br>無需 spherical harmonics 即達 E(n) 等變，速度遠勝 SE(3)-Transformer。</p><p data-lang="en">Simplest E(n)-equivariant GNN; jointly updates features and coordinates:<br><code>m<sub>vu</sub> = φ<sub>e</sub>(h<sub>v</sub>, h<sub>u</sub>, ‖x<sub>v</sub>-x<sub>u</sub>‖²)</code><br><code>x<sub>v</sub><sup>(k+1)</sup> = x<sub>v</sub> + Σ(x<sub>v</sub>-x<sub>u</sub>)·φ<sub>x</sub>(m<sub>vu</sub>)</code><br>Achieves E(n) equivariance without spherical harmonics — much faster than SE(3)-Transformer.</p></div>
+<div class="card"><div class="card-icon">⚛️</div><h4>NequIP / Allegro (Batzner 2022, Musaelian 2023) <span class="level-tag adv"></span></h4><p data-lang="zh">用 spherical harmonics 在 SE(3) tensor product 上做 message passing——能表達向量/張量量（dipole, force），ML-potential 神器，能量誤差 ~1 meV/atom。Allegro 是 local equivariant 變體，可大規模並行。</p><p data-lang="en">Use spherical harmonics on SE(3) tensor products — can express vector/tensor quantities (dipole, force). ML-potential workhorse with ~1 meV/atom error. Allegro is a local equivariant variant for large-scale parallelism.</p></div>
+<div class="card"><div class="card-icon">🧬</div><h4>GearNet (Zhang 2023) <span class="level-tag adv"></span></h4><p data-lang="zh">針對<strong>蛋白質 3D 結構</strong>的 GNN——把 residue 當節點、距離+角度+sequential rank 當 edge features，多種圖（kNN、序列、空間）多通路訊息傳遞，在蛋白質功能/穩定性預測上 SOTA。</p><p data-lang="en">GNN for <strong>protein 3D structure</strong> — residues as nodes; edges encode distance + angles + sequential rank; multi-channel passing over kNN/sequential/spatial graphs. SOTA on protein function / stability prediction.</p></div>
+</div>
+
+</section>
+
+<!-- ============ Section 10: 3D Equivariance ============ -->
+<section class="section" id="sec-equiv"><div class="section-label" data-zh="3D 等變 GNN" data-en="EQUIVARIANCE">等變性</div><h2 data-zh="3D 等變 GNN：為什麼分子需要 SE(3) 對稱" data-en="3D Equivariant GNN: Why Molecules Need SE(3) Symmetry">3D 等變 GNN</h2>
+
+<div data-lang="zh">
+<p><span class="level-tag adv"></span>分子是 3D 物體，做任何<strong>平移 (translation) 或旋轉 (rotation)</strong>後物理性質不變——能量、力、偶極矩、binding affinity 都和你怎麼擺座標無關。一個合理的 ML 模型應該保有這個對稱性：<strong>invariant</strong>（純量，如能量）或 <strong>equivariant</strong>（向量/張量，如力、座標位移）。</p>
+<p>正式來說，若 g ∈ SE(3) 是任一旋轉+平移，模型 f 滿足：<br>
+<strong>invariant：</strong> f(g·x) = f(x)（能量不隨座標系變）<br>
+<strong>equivariant：</strong> f(g·x) = g·f(x)（力與你旋轉了多少同步旋轉）</p>
+<p>不滿足等變的模型有兩條死路：(1) 用「資料增強」（隨機旋轉每個訓練樣本）強迫學——浪費資料、推論時還是會出現預測不一致；(2) 取 PCA / 標準化座標框架——人為對齊但破壞物理意義。等變 GNN 直接把對稱性燒進架構，所以資料效率高、預測自動一致。</p>
+</div>
+<div data-lang="en">
+<p><span class="level-tag adv"></span>Molecules are 3D objects; under any <strong>translation</strong> or <strong>rotation</strong> their physics is unchanged — energy, force, dipole, binding affinity do not depend on how you orient your coordinate frame. A sensible ML model should preserve this symmetry: <strong>invariant</strong> for scalars (energy) or <strong>equivariant</strong> for vectors/tensors (force, displacement).</p>
+<p>Formally, for any g ∈ SE(3),<br><strong>invariant:</strong> f(g·x) = f(x) (energy independent of frame)<br><strong>equivariant:</strong> f(g·x) = g·f(x) (force rotates as the coordinates rotate)</p>
+<p>Non-equivariant models have two dead ends: (1) brute-force data augmentation (rotate each sample randomly) — wastes data and still gives inconsistent predictions at inference; (2) "canonicalize" via PCA frames — artificial alignment that breaks physical meaning. Equivariant GNNs bake the symmetry into the architecture, so they are data-efficient and consistent by construction.</p>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>與 AlphaFold IPA、DiffDock 的關聯：</strong>AF2/AF3 的 Invariant Point Attention (IPA) 就是把等變性與 attention 結合的代表作；DiffDock 在 <strong>SE(3) × torsion-product</strong> 流形上做 diffusion，每一步取樣都保有等變性——這是它能用 30 秒做完一次 docking 又勝過 AutoDock 的關鍵。EGNN / NequIP / Allegro 是 ML force field 的支柱。</div><div data-lang="en"><strong>Connection to AlphaFold IPA and DiffDock:</strong> AF2/AF3's Invariant Point Attention (IPA) is the canonical marriage of equivariance + attention; DiffDock runs diffusion on the <strong>SE(3) × torsion product</strong> manifold, preserving equivariance at every sample step — this is why it beats AutoDock in 30 s. EGNN / NequIP / Allegro form the backbone of ML force fields.</div></div>
+
+</section>
+
+<!-- ============ Section 11: Glossary 22+ ============ -->
+<section class="section" id="sec-glossary"><div class="section-label" data-zh="核心名詞" data-en="GLOSSARY">核心名詞</div><h2 data-zh="核心專有名詞 22+" data-en="Core Glossary 22+">核心專有名詞 22+</h2>
+
+<div class="term-glossary">
+<h5 data-zh="A. 藥理基礎詞彙" data-en="A. Pharmacology Basics">A. 藥理基礎詞彙</h5>
+<dl>
+<dt>Ligand</dt><dd data-lang="zh">配體——任何能結合到生物大分子 (通常是蛋白) 上的小分子；候選藥物本身就是 ligand。</dd><dd data-lang="en">Ligand — any small molecule that binds to a biomacromolecule (usually a protein); a candidate drug is itself a ligand.</dd>
+<dt>Target</dt><dd data-lang="zh">藥物標靶——你要打的蛋白 / RNA / DNA 結構。e.g. EGFR, KRAS G12C, SARS-CoV-2 Mpro。</dd><dd data-lang="en">Target — the protein/RNA/DNA you want to act on. e.g. EGFR, KRAS G12C, SARS-CoV-2 Mpro.</dd>
+<dt>Pharmacophore</dt><dd data-lang="zh">藥效團——一組「達到藥效所必須的 3D 化學特徵」（氫鍵供受體位置、芳香環、疏水位、電荷），是不同分子的共同藥理骨架。</dd><dd data-lang="en">Pharmacophore — the 3D arrangement of chemical features (H-bond donors/acceptors, aromatic ring, hydrophobe, charge) required for activity; shared across diverse actives.</dd>
+<dt>ADMET</dt><dd data-lang="zh">Absorption / Distribution / Metabolism / Excretion / Toxicity——藥物在體內的命運。90% 的候選藥死在 ADMET 不過關。</dd><dd data-lang="en">Absorption / Distribution / Metabolism / Excretion / Toxicity — a drug's fate in the body. 90% of candidates die from failing ADMET.</dd>
+<dt>IC₅₀</dt><dd data-lang="zh">半抑制濃度——讓酵素活性或結合下降 50% 所需的化合物濃度，數值越低越強。</dd><dd data-lang="en">Half-maximal inhibitory concentration — the concentration that reduces activity/binding by 50%; lower = stronger.</dd>
+<dt>K<sub>d</sub></dt><dd data-lang="zh">解離常數——平衡時 [protein][ligand] / [complex]。K<sub>d</sub> 越小親和力越強，nM 級為強結合。</dd><dd data-lang="en">Dissociation constant — equilibrium [protein][ligand]/[complex]. Lower K<sub>d</sub> = tighter binding; nM range is strong.</dd>
+<dt>Binding Affinity</dt><dd data-lang="zh">結合親和力——通常以 ΔG = -RT·ln(1/K<sub>d</sub>) 表示，單位 kcal/mol，是 docking / 親和力預測的標的。</dd><dd data-lang="en">Binding affinity — usually ΔG = -RT·ln(1/K<sub>d</sub>) in kcal/mol; the target of docking / affinity prediction.</dd>
+</dl>
+</div>
+
+<div class="term-glossary">
+<h5 data-zh="B. Docking / pose 相關" data-en="B. Docking / Pose">B. Docking / Pose</h5>
+<dl>
+<dt>Docking</dt><dd data-lang="zh">把小分子「放進」蛋白結合口袋並評分的過程，輸出 binding pose + score。傳統：AutoDock Vina, Glide。DL：DiffDock, EquiBind。</dd><dd data-lang="en">Placing a ligand into a protein pocket and scoring it; outputs binding pose + score. Classical: AutoDock Vina, Glide. DL: DiffDock, EquiBind.</dd>
+<dt>Pose</dt><dd data-lang="zh">配體在口袋中的 3D 構象 + 位置 + 朝向。成功 docking 定義為 pose RMSD < 2 Å vs. 晶體結構。</dd><dd data-lang="en">The 3D conformation + position + orientation of the ligand in the pocket. Successful docking = pose RMSD < 2 Å vs crystal.</dd>
+<dt>Scaffold</dt><dd data-lang="zh">骨架——分子的核心拓樸 (通常為 Bemis-Murcko skeleton)。藥物化學常以 scaffold 做相似性家族。</dd><dd data-lang="en">Scaffold — the core topology (usually Bemis-Murcko skeleton). Med-chemists group molecules by scaffold family.</dd>
+<dt>Virtual Screening</dt><dd data-lang="zh">虛擬篩選——用模型在電腦上對 10⁶–10⁹ 分子打分，挑前 N 名做實驗。</dd><dd data-lang="en">Virtual screening — score 10⁶–10⁹ molecules in silico and select top-N for experiments.</dd>
+<dt>Lead Optimization</dt><dd data-lang="zh">先導優化——對已知 hit 做小幅修改（取代基、scaffold hopping）以同時提升親和力、ADMET、選擇性。</dd><dd data-lang="en">Lead optimization — small structural edits (substituent, scaffold hop) to simultaneously improve affinity, ADMET, selectivity.</dd>
+</dl>
+</div>
+
+<div class="term-glossary">
+<h5 data-zh="C. 表示與深度學習詞彙" data-en="C. Representation & DL">C. 表示與深度學習詞彙</h5>
+<dl>
+<dt>SMILES</dt><dd data-lang="zh">Simplified Molecular-Input Line-Entry System——把分子寫成 ASCII 字串（如 CCO=乙醇）。同分子有多種 SMILES，需 canonicalize。</dd><dd data-lang="en">Simplified Molecular-Input Line-Entry System — ASCII string for a molecule (CCO = ethanol). Non-unique; needs canonicalization.</dd>
+<dt>ECFP</dt><dd data-lang="zh">Extended-Connectivity Fingerprint (Morgan-style)——以原子為中心擴展半徑 r 收集子結構，hash 成固定長度 bit 向量 (常 1024 或 2048)。</dd><dd data-lang="en">Extended-Connectivity Fingerprint (Morgan-style) — collect subgraphs of radius r around each atom and hash to a fixed-length bit vector (commonly 1024 or 2048).</dd>
+<dt>Molecular Graph</dt><dd data-lang="zh">把分子表為 G=(V, E)，V=atoms、E=bonds。是 GNN 的原生輸入。</dd><dd data-lang="en">Represent a molecule as G=(V,E) with atoms as nodes and bonds as edges — the native GNN input.</dd>
+<dt>MPNN</dt><dd data-lang="zh">Message Passing Neural Network——Gilmer 2017 統一框架，所有 GNN 都可表為 AGG + UPD + READOUT 三步。</dd><dd data-lang="en">Message Passing Neural Network — Gilmer 2017's unifying framework; every GNN is AGG + UPD + READOUT.</dd>
+<dt>Message Passing</dt><dd data-lang="zh">節點向鄰居收集訊息、更新自身向量的迭代運算；K 輪後每個節點看到 K-hop 子圖。</dd><dd data-lang="en">Iterative operation where nodes collect messages from neighbors and update themselves; after K rounds each node sees its K-hop subgraph.</dd>
+<dt>Readout</dt><dd data-lang="zh">把節點向量集合壓成 graph-level 向量 (sum / mean / max / attention-pool)，再丟 MLP 預測。</dd><dd data-lang="en">Aggregate node vectors into a graph-level vector (sum / mean / max / attention pool) before MLP prediction.</dd>
+<dt>Equivariance</dt><dd data-lang="zh">f(g·x) = g·f(x)——輸入經對稱變換後，輸出同步變換 (力/位移等向量量)。</dd><dd data-lang="en">f(g·x) = g·f(x) — when the input undergoes a symmetry transformation, the output transforms accordingly (vectors/forces).</dd>
+<dt>Invariance</dt><dd data-lang="zh">f(g·x) = f(x)——輸入經對稱變換後，輸出不變 (能量、IC₅₀ 等純量)。</dd><dd data-lang="en">f(g·x) = f(x) — the output is unchanged by symmetry transformations (scalars like energy, IC₅₀).</dd>
+<dt>Generative Model</dt><dd data-lang="zh">學習分子分布 p(x) 或條件分布 p(x|target) 的模型，用於 de novo 設計 (VAE / Diffusion / GFlowNet)。</dd><dd data-lang="en">Model that learns the molecular distribution p(x) or conditional p(x|target), for de novo design (VAE / Diffusion / GFlowNet).</dd>
+<dt>Scoring Function</dt><dd data-lang="zh">給 (protein, ligand, pose) 評分，預測 binding affinity；傳統 force-field-based、現代 DL-based (e.g. RTMScore)。</dd><dd data-lang="en">Maps (protein, ligand, pose) to a binding score; classical force-field-based, modern DL-based (e.g. RTMScore).</dd>
+<dt>Applicability Domain</dt><dd data-lang="zh">適用域——模型對某分子可信的範圍 (OECD 規範要求 QSAR 模型必須報告)。</dd><dd data-lang="en">Applicability domain — the region of chemical space within which a model is trustworthy (OECD requires QSAR models to report it).</dd>
+</dl>
+</div>
+
+</section>
+
+<!-- ============ Section 12: Landmark Models Deep Dive ============ -->
+<section class="section" id="sec-models"><div class="section-label" data-zh="代表模型" data-en="LANDMARK MODELS">代表模型</div><h2 data-zh="代表模型詳解" data-en="Landmark Models Deep Dive">代表模型詳解</h2>
+
+<div data-lang="zh"><p><span class="level-tag int"></span>下面 9 個模型是 2018–2024 整個藥物 AI 圖譜的座標。每張卡片標出主要架構、訓練資料、SOTA 任務、可用許可與一句使用建議。</p></div>
+<div data-lang="en"><p><span class="level-tag int"></span>The 9 models below are the coordinates of the 2018–2024 drug AI landscape. Each card lists architecture, training data, SOTA task, license, and a one-line usage recommendation.</p></div>
+
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">💊</div><h4>Chemprop / D-MPNN <span class="level-tag int"></span></h4><p data-lang="zh"><strong>Yang 2019 JCIM</strong>。Directed-MPNN（訊息在邊上傳）+ readout MLP，避免訊息回到自己。在 19 個 MoleculeNet 任務上勝過 RF+ECFP。Stokes 2020 拿來找出 halicin。MIT License、CLI 友善、是業界 ADMET 一線工具。</p><p data-lang="en"><strong>Yang 2019 JCIM</strong>. Directed-MPNN (messages over edges) + readout MLP, avoiding self-loops. Beats RF+ECFP on 19 MoleculeNet tasks. Used by Stokes 2020 to discover halicin. MIT License, CLI-friendly — the industry's frontline ADMET tool.</p></div>
+
+<div class="card"><div class="card-icon">📖</div><h4>MoLFormer-XL <span class="level-tag int"></span></h4><p data-lang="zh"><strong>Ross 2022 Nat MI</strong>。47M-參數 RoBERTa-like Transformer，在 <strong>1.1B SMILES</strong> (PubChem + ZINC) 上 MLM 預訓練，下游 11 ADMET 任務新 SOTA。展示 chemistry foundation model 真的 work。</p><p data-lang="en"><strong>Ross 2022 Nat MI</strong>. 47M-parameter RoBERTa-like Transformer, MLM-pretrained on <strong>1.1B SMILES</strong> (PubChem + ZINC), new SOTA on 11 ADMET tasks. Proof that chemistry foundation models actually work.</p></div>
+
+<div class="card"><div class="card-icon">🌳</div><h4>JT-VAE <span class="level-tag adv"></span></h4><p data-lang="zh"><strong>Jin 2018 ICML</strong>。把分子分解為 <strong>junction tree</strong> (環/官能基的 motif 圖) 加 subgraph，VAE 解碼器先取 tree、再填 subgraph，因此每個 sample 都是合法分子（100% chemical validity）。後續 GraphAF / MoFlow 沿用。</p><p data-lang="en"><strong>Jin 2018 ICML</strong>. Decompose molecule into <strong>junction tree</strong> (rings/functional-group motif graph) + subgraphs; the VAE decoder first samples the tree then fills subgraphs, guaranteeing 100% chemical validity. Inspired GraphAF / MoFlow.</p></div>
+
+<div class="card"><div class="card-icon">🎲</div><h4>DiffDock <span class="level-tag adv"></span></h4><p data-lang="zh"><strong>Corso 2023 ICLR</strong>。把 docking 重定義為 <strong>SE(3) × SO(2)^m</strong> 流形上的 diffusion——對 ligand 的整體平移、旋轉、與每根可旋轉鍵 (m 個 torsion angle) 同時 sample。PDBBind blind test 38% RMSD<2Å、~30 秒/對；遠勝 AutoDock Vina (23%)、Glide (27%)。</p><p data-lang="en"><strong>Corso 2023 ICLR</strong>. Reframe docking as diffusion on the <strong>SE(3) × SO(2)^m</strong> manifold — jointly sample ligand translation, rotation, and m torsion angles. PDBBind blind: 38% RMSD<2Å in ~30 s/pair; vs AutoDock Vina 23%, Glide 27%.</p></div>
+
+<div class="card"><div class="card-icon">🔗</div><h4>EquiBind <span class="level-tag adv"></span></h4><p data-lang="zh"><strong>Stärk 2022 ICML</strong>。E(3)-equivariant GNN 一次回歸 <strong>整個 docking pose</strong>，不必 score-function 採樣；速度 1000× AutoDock。精度比 DiffDock 略低，但對 high-throughput VS（億級）依然吸引人。</p><p data-lang="en"><strong>Stärk 2022 ICML</strong>. E(3)-equivariant GNN regresses the <strong>whole docking pose</strong> in one shot — no scoring-function sampling. 1000× faster than AutoDock; somewhat below DiffDock in accuracy but attractive for billion-scale virtual screens.</p></div>
+
+<div class="card"><div class="card-icon">🧬</div><h4>AlphaFold 3 (protein-ligand) <span class="level-tag adv"></span></h4><p data-lang="zh"><strong>Abramson 2024 Nature</strong>。Pairformer + diffusion，直接預測 protein–protein/DNA/RNA/ligand 複合物，PoseBusters 76% 成功 (vs AF2+Vina 22%)。2024/11 釋出 weights (學術非商用)。商用可用 Chai-1 / Boltz-1 替代。</p><p data-lang="en"><strong>Abramson 2024 Nature</strong>. Pairformer + diffusion jointly predicts protein–protein/DNA/RNA/ligand complexes; 76% PoseBusters success (vs 22% AF2+Vina). Weights released Nov 2024 (academic-only). For commercial, use Chai-1 / Boltz-1.</p></div>
+
+<div class="card"><div class="card-icon">🌊</div><h4>EDM / MiDi <span class="level-tag adv"></span></h4><p data-lang="zh"><strong>EDM</strong> (Hoogeboom 2022 ICML)：E(3)-equivariant diffusion 同時生成 atom types + 3D 座標，QM9 100% validity。<strong>MiDi</strong> (Vignac 2023)：擴展到大分子、加 bond types。是「3D-aware de novo design」起手式。</p><p data-lang="en"><strong>EDM</strong> (Hoogeboom 2022 ICML): E(3)-equivariant diffusion jointly generates atom types + 3D coords; 100% validity on QM9. <strong>MiDi</strong> (Vignac 2023): scaled to bigger molecules with bond types. Go-to starting point for 3D-aware de novo design.</p></div>
+
+<div class="card"><div class="card-icon">🌐</div><h4>GFlowNet <span class="level-tag adv"></span></h4><p data-lang="zh"><strong>Bengio 2021</strong>。學習 sampling proportional to reward，自然避開 RL 的 mode collapse——可<strong>同時</strong>生出許多高獎勵且彼此<strong>多樣</strong>的分子，對藥物設計的 lead diversity 至關重要。</p><p data-lang="en"><strong>Bengio 2021</strong>. Learn to sample <em>proportionally</em> to reward, naturally avoiding RL mode collapse — produces many high-reward molecules that are also <strong>diverse</strong>, crucial for lead diversity in drug design.</p></div>
+
+<div class="card"><div class="card-icon">🤖</div><h4>REINVENT (3 / 4) <span class="level-tag int"></span></h4><p data-lang="zh"><strong>Olivecrona 2017 / AstraZeneca 維護</strong>。RNN-based SMILES 生成 + REINFORCE 強化學習，使用者定義 scoring function (QED、SA、docking、custom)。是業界<strong>最常用</strong>的生成式分子設計工具之一，REINVENT4 (2024) 支援 Transformer / 化學語言模型 backbone。</p><p data-lang="en"><strong>Olivecrona 2017 / maintained by AstraZeneca</strong>. RNN-based SMILES generator + REINFORCE RL with user-defined scoring (QED, SA, docking, custom). One of the <strong>most widely used</strong> generative tools in industry; REINVENT4 (2024) supports Transformer / chemical-language-model backbones.</p></div>
+</div>
+
+</section>
+
+<!-- ============ Section 13: Interactive 4 - Drug-Target Binding ============ -->
+<section class="section" id="sec-sim4"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="互動 4：藥物–標靶結合對話" data-en="Interactive 4: Drug-Target Binding Dialog">互動 4：藥物–標靶結合對話</h2>
+
+<div data-lang="zh"><p>下方是一個極簡化的二維 binding pocket（蛋白 = 凹槽 + 三個極性殘基黃點），中間是一顆有 H-bond donor (藍)、acceptor (紅)、hydrophobe (灰) 三特徵的小分子。拖動位置 (x, y)、旋轉、調整三個藥效團特徵的存在，看 binding score (簡化為三項加總) 如何變化。教學示範用，不是真實 scoring。</p></div>
+<div data-lang="en"><p>Below is a simplified 2D binding pocket (protein = cavity with three polar residues, yellow dots) with a small molecule that has H-bond donor (blue), acceptor (red), and hydrophobe (grey) features. Drag position (x, y), rotate, toggle each feature — and watch the binding score (a toy three-term sum) change. Educational only, not a real scoring function.</p></div>
+
+<div class="interactive-panel">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+<div>
+<div class="slider-group"><label>X position <span id="valDX">0</span></label><input type="range" id="sliderDX" min="-60" max="60" value="0" step="2"></div>
+<div class="slider-group"><label>Y position <span id="valDY">0</span></label><input type="range" id="sliderDY" min="-40" max="40" value="0" step="2"></div>
+<div class="slider-group"><label>Rotation <span id="valDR">0</span>°</label><input type="range" id="sliderDR" min="0" max="360" value="0" step="5"></div>
+</div>
+<div>
+<div class="slider-group"><label><input type="checkbox" id="ftDonor" checked> <span data-zh="H-bond donor (藍)" data-en="H-bond donor (blue)">H-bond donor</span></label></div>
+<div class="slider-group"><label><input type="checkbox" id="ftAcceptor" checked> <span data-zh="H-bond acceptor (紅)" data-en="H-bond acceptor (red)">H-bond acceptor</span></label></div>
+<div class="slider-group"><label><input type="checkbox" id="ftHydro" checked> <span data-zh="Hydrophobe (灰)" data-en="Hydrophobe (grey)">Hydrophobe</span></label></div>
+</div>
+</div>
+<div id="dockInfo" style="font-size:.95rem;color:var(--c-ink);margin:10px 0;font-weight:600"></div>
+<div class="arch-diagram"><svg id="dockSvg" viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div style="font-size:.78rem;color:var(--c-ink-lighter);margin-top:6px"><span data-lang="zh">真實 scoring 用 force field (Vina) 或 DL pose-aware score (DiffDock、RTMScore)；本互動僅取「特徵與口袋殘基距離」做加總。</span><span data-lang="en">Real scoring uses force fields (Vina) or DL pose-aware scores (DiffDock, RTMScore); this demo sums "feature-to-residue distances" only.</span></div>
+</div>
+</section>
+
+<!-- ============ Section 14: Case Studies ============ -->
+<section class="section" id="sec-cases"><div class="section-label" data-zh="案例研究" data-en="CASE STUDIES">案例研究</div><h2 data-zh="DL 藥物發現五案例" data-en="DL Drug Discovery: Five Cases">DL 藥物發現案例</h2>
+
+<div class="case-study"><h4 data-zh="案例 1：halicin — 第一個 DL 發現的廣譜抗生素" data-en="Case 1: halicin — first broad-spectrum antibiotic from DL"><span data-lang="zh">案例 1：halicin — 第一個 DL 發現的廣譜抗生素</span><span data-lang="en">Case 1: halicin — first broad-spectrum antibiotic from DL</span></h4>
+<div class="case-meta"><span>Stokes et al.</span><span>Cell · 2020</span><span>Chemprop / D-MPNN</span><span>MIT Collins lab</span></div>
+<p data-lang="zh">2020 年 MIT Collins 與 Barzilay 實驗室合作：(1) 用 <strong>2,335 個</strong>對 E. coli 有/無生長抑制的小分子訓練 Chemprop；(2) 對 <strong>1.07 億條 ZINC + Drug Repurposing Hub + Broad Institute</strong> 化合物打分；(3) 排除已知抗生素 scaffold、毒性高者；(4) 99 個 top hit 進濕實驗驗證；(5) 找到 SU3327 (即 halicin)——對多重抗藥 E. coli、結核分枝桿菌、C. difficile、A. baumannii 都有效，且機制是「破壞 proton motive force」，不易被傳統耐藥機制突破。</p>
+<p data-lang="en">In 2020 MIT's Collins and Barzilay labs collaborated: (1) train Chemprop on <strong>2,335</strong> small molecules with/without E. coli growth inhibition; (2) score <strong>107M</strong> compounds from ZINC + Drug Repurposing Hub + Broad; (3) filter out known antibiotic scaffolds and high-toxicity hits; (4) wet-lab test 99 top hits; (5) find SU3327 (halicin) — active against MDR E. coli, M. tuberculosis, C. difficile, A. baumannii. Its mechanism (disrupting proton motive force) evades classical resistance pathways.</p>
+<ul><li data-lang="zh">關鍵教訓：用 <strong>scaffold split</strong> 驗證模型可推廣到新類；single-task 反而比 multi-task 更穩。</li><li data-lang="en">Key lesson: validate with <strong>scaffold split</strong>; single-task can be more stable than multi-task here.</li><li data-lang="zh">後續：2023 Liu et al. (Nature) 同團隊用同類流程找出對 A. baumannii 的 abaucin。</li><li data-lang="en">Follow-up: 2023 Liu et al. (Nature) used the same recipe to find abaucin against A. baumannii.</li></ul></div>
+
+<div class="case-study"><h4 data-zh="案例 2：Insilico Medicine ISM001-055 — 第一個全 AI 設計進臨床的小分子" data-en="Case 2: Insilico ISM001-055 — first fully AI-designed drug in clinic"><span data-lang="zh">案例 2：Insilico Medicine ISM001-055 — 全 AI 設計進臨床</span><span data-lang="en">Case 2: Insilico Medicine ISM001-055 — fully AI-designed in clinic</span></h4>
+<div class="case-meta"><span>Insilico Medicine</span><span>2021–2024</span><span>PandaOmics + Chemistry42</span><span>IPF (idiopathic pulmonary fibrosis)</span></div>
+<p data-lang="zh">Insilico 用 PandaOmics 從組學資料庫挖出 TNIK 為 IPF 新靶；再用 Chemistry42（內部含 30+ 生成模型 + RL）設計分子，2021 年提名先導，2022 年 IND-enabling，2023 年完成 Phase I，2024 年進 Phase II——史上最快、且<strong>靶點與分子雙雙由 AI 主導</strong>的紀錄。</p>
+<p data-lang="en">Insilico used PandaOmics to mine omics databases and identified TNIK as a novel IPF target; Chemistry42 (30+ generative + RL models) designed candidates; lead nominated 2021, IND-enabling 2022, Phase I done 2023, Phase II in 2024 — the fastest record where <strong>both target and molecule were AI-driven</strong>.</p>
+<ul><li data-lang="zh">里程碑意義：證明 end-to-end AI pipeline 可行；但療效仍需 Phase II/III 才能下結論。</li><li data-lang="en">Milestone: end-to-end AI pipeline is viable; efficacy still requires Phase II/III to confirm.</li></ul></div>
+
+<div class="case-study"><h4 data-zh="案例 3：Isomorphic Labs — DeepMind 藥物 spinoff" data-en="Case 3: Isomorphic Labs — DeepMind's drug spinoff"><span data-lang="zh">案例 3：Isomorphic Labs — DeepMind 藥物 spinoff</span><span data-lang="en">Case 3: Isomorphic Labs — DeepMind's drug spinoff</span></h4>
+<div class="case-meta"><span>DeepMind / Isomorphic</span><span>2021–</span><span>AF3 in-house</span><span>Eli Lilly + Novartis 合作</span></div>
+<p data-lang="zh">2021 DeepMind 創立 Isomorphic Labs 把 AlphaFold + 內部生成 pipeline 商業化；2024 與 Eli Lilly (45M USD upfront)、Novartis (37.5M USD upfront) 各簽多靶點協作。2024 釋出 AF3 學術版時，Isomorphic 已用內部新版多時。</p>
+<p data-lang="en">In 2021 DeepMind founded Isomorphic Labs to commercialize AlphaFold + an internal generative pipeline; 2024 announced multi-target collaborations with Eli Lilly ($45M upfront) and Novartis ($37.5M upfront). By the time AF3's academic version was released, Isomorphic had long been using newer internal versions.</p></div>
+
+<div class="case-study"><h4 data-zh="案例 4：AlphaFold 3 + DiffDock — 結構與 pose 雙拳" data-en="Case 4: AlphaFold 3 + DiffDock — structure + pose"><span data-lang="zh">案例 4：AlphaFold 3 + DiffDock — 結構與 pose 雙拳</span><span data-lang="en">Case 4: AlphaFold 3 + DiffDock — structure + pose</span></h4>
+<div class="case-meta"><span>community workflow</span><span>2024–</span><span>open-source stack</span></div>
+<p data-lang="zh">當 X-ray / cryo-EM 結構缺席時，社群典型流程是：AF3 / Boltz-1 / Chai-1 預測 holo-protein 結構 → DiffDock 對 ligand library 採樣 pose → RTMScore / Glide rescore → 取 top 100 進入 MD / FEP+ 驗證。比純 docking 提升 hit rate 約 2–4×。</p>
+<p data-lang="en">When X-ray / cryo-EM is unavailable, the community workflow is: AF3 / Boltz-1 / Chai-1 predicts holo-protein → DiffDock samples poses for a ligand library → RTMScore / Glide rescores → top 100 enter MD / FEP+ validation. Hit rate improves ~2–4× over pure docking.</p></div>
+
+<div class="case-study"><h4 data-zh="案例 5：Recursion Pharmaceuticals — 影像表型篩選 + DL" data-en="Case 5: Recursion Pharmaceuticals — image-based phenotypic + DL"><span data-lang="zh">案例 5：Recursion Pharmaceuticals — 影像表型篩選 + DL</span><span data-lang="en">Case 5: Recursion Pharmaceuticals — image-based phenotypic + DL</span></h4>
+<div class="case-meta"><span>Recursion</span><span>2013–</span><span>CellPainting + CNN</span><span>NYSE: RXRX</span></div>
+<p data-lang="zh">Recursion 以 <strong>細胞 Cell Painting (5–6 通道螢光)</strong> + 自動化機械手臂建立 PetaByte 級表型影像庫，CNN/ViT embedding 用來：(1) 把化合物以「表型相似性」群聚；(2) 篩選 phenocopy 已知藥的新分子；(3) 與 NVIDIA 合作 BioHive supercomputer (2024)。多條 Phase II 進行中。</p>
+<p data-lang="en">Recursion built a petabyte-scale phenotypic library with <strong>Cell Painting (5–6 fluorescence channels)</strong> on robotic arms; CNN/ViT embeddings: (1) cluster compounds by phenotypic similarity; (2) find phenocopies of known drugs; (3) BioHive supercomputer with NVIDIA (2024). Several Phase II programs ongoing.</p></div>
+
+</section>
+
+<!-- ============ Section 15: Pitfalls ============ -->
+<section class="section" id="sec-pitfall"><div class="section-label" data-zh="常見陷阱" data-en="PITFALLS">常見陷阱</div><h2 data-zh="常見陷阱 8 條" data-en="Common Pitfalls (8)">常見陷阱 8 條</h2>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 1：用 random split 而非 scaffold split" data-en="Pitfall 1: random split instead of scaffold split">陷阱 1：用 random split 而非 scaffold split</h5>
+<p data-lang="zh">隨機把分子切 train/test 會讓近親洩漏進測試集——你看到的「90% AUC」可能在真實 prospective screen 上掉到 60%。藥物化學的可推廣性必須用 <strong>Bemis-Murcko scaffold split</strong> 評估，把同 scaffold 的整批分子放同一邊。</p><p data-lang="en">Random split leaks close analogues into the test set — the "90% AUC" you see may drop to 60% in a real prospective screen. Generalizability must be assessed via <strong>Bemis-Murcko scaffold split</strong>, keeping all molecules of one scaffold on the same side.</p>
+<div class="fix"><span data-lang="zh">用 DeepChem / Chemprop 內建的 scaffold split 或時間切分 (time split)；多重 random scaffold split 做穩定性分析。</span><span data-lang="en">Use DeepChem / Chemprop's built-in scaffold split or time-based split; repeat with random scaffold seeds for stability.</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 2：ECFP 對新 scaffold 失能" data-en="Pitfall 2: ECFP fails on novel scaffolds">陷阱 2：ECFP 對新 scaffold 失能</h5>
+<p data-lang="zh">ECFP 是局部子結構雜湊——若測試分子的某個關鍵 substructure 沒在訓練集出現過，整列向量會「全 0」對應，模型完全猜不到該位置。對 scaffold-novel 任務 ECFP+RF 常常雪崩，GNN 因可學表示稍好。</p><p data-lang="en">ECFP hashes local substructures — if a key substructure of the test molecule has never appeared in training, the relevant bits are all 0 and the model has no signal. ECFP+RF often collapses on scaffold-novel tasks; GNNs (learning representations) fare somewhat better.</p>
+<div class="fix"><span data-lang="zh">混用 ECFP + GNN embedding 做 ensemble；對 scaffold-hopping 任務優先用大規模預訓練 LM (MoLFormer-XL) 提取 embedding。</span><span data-lang="en">Ensemble ECFP + GNN embeddings; for scaffold-hopping, use embeddings from large pretrained LMs (MoLFormer-XL).</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 3：GNN over-smoothing (K 太大)" data-en="Pitfall 3: GNN over-smoothing (K too large)">陷阱 3：GNN over-smoothing (K 太大)</h5>
+<p data-lang="zh">K > 4 時所有節點向量趨同——分子裡每個原子看起來都一樣，readout 之後不可區辨。實驗上 K=3 通常最佳；研究級可加 JK-Net、GraphNorm 或 cluster-based pooling。</p><p data-lang="en">When K > 4, all node vectors converge — every atom looks identical, readout becomes indistinguishable. K=3 is usually optimal; advanced fixes: JK-Net, GraphNorm, cluster-based pooling.</p>
+<div class="fix"><span data-lang="zh">先試 K=3；若分子很大 (peptide / 50+ heavy atoms) 加 JK-Net；watch hidden-state cosine similarity 隨 K 上升是否趨向 1。</span><span data-lang="en">Start with K=3; for large molecules (peptide / 50+ heavy atoms) add JK-Net; monitor hidden-state cosine similarity approaching 1 as K grows.</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 4：把 docking score 當 binding affinity" data-en="Pitfall 4: treating docking score as affinity">陷阱 4：把 docking score 當 binding affinity</h5>
+<p data-lang="zh">Vina/Glide 的 score 與真實 ΔG 相關係數通常 0.3–0.5——只能拿來<strong>排序</strong>不能拿來「定量」。許多 paper 報告「docking 預測 IC₅₀」其實只是排序好；想定量必須 MD / FEP+ / 實驗 SPR-ITC。</p><p data-lang="en">Vina/Glide scores correlate with true ΔG at r ≈ 0.3–0.5 — useful for <strong>ranking</strong>, not for quantitative ΔG. Papers claiming "docking predicts IC₅₀" usually only mean ranking; for quantitation, use MD / FEP+ / SPR-ITC experiments.</p>
+<div class="fix"><span data-lang="zh">用 docking 做 top-N enrichment、再對 top 取 FEP+/MM-PBSA 計算自由能；最終仍以 SPR/ITC 實測為準。</span><span data-lang="en">Use docking for top-N enrichment; refine top picks with FEP+/MM-PBSA; ultimately SPR/ITC for ground truth.</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 5：適用域 (AD) 誤判" data-en="Pitfall 5: misjudging applicability domain">陷阱 5：適用域 (AD) 誤判</h5>
+<p data-lang="zh">在訓練分布內 RMSE 0.4 logS 看起來很好，但測試集若 Tanimoto 相似度 < 0.4，誤差會跳到 1.5+ logS。沒檢查 AD 就部署是 QSAR 的最大坑。OECD 規範要求所有 QSAR 模型必須報告 AD 範圍。</p><p data-lang="en">Within-distribution RMSE of 0.4 logS looks great, but if test Tanimoto similarity < 0.4 error can jump to 1.5+ logS. Deploying without AD check is QSAR's #1 trap. OECD requires AD reporting for all QSAR models.</p>
+<div class="fix"><span data-lang="zh">每個預測同時報告 nearest-neighbor distance / kernel density 估計；超過 threshold 就回報「out-of-AD, do not use」。</span><span data-lang="en">Report nearest-neighbor distance / kernel density alongside every prediction; flag as "out-of-AD, do not use" above threshold.</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 6：virtual hit ≠ wet lab hit" data-en="Pitfall 6: virtual hit ≠ wet-lab hit">陷阱 6：virtual hit ≠ wet lab hit</h5>
+<p data-lang="zh">大型 prospective virtual screen 的<strong>實驗 hit rate 普遍 1–20%</strong> (即 80% 以上 top-ranked 在實驗上無活性)。即使「最先進」流程 (Cerebras Andromeda + DL re-rank) 也是這個量級。一定要預算實驗驗證 budget。</p><p data-lang="en">Large prospective virtual screens routinely give <strong>1–20% wet-lab hit rate</strong> (i.e. 80%+ of top-ranked compounds are inactive). Even state-of-the-art pipelines (Cerebras Andromeda + DL re-rank) hover in this range. Budget for experimental validation.</p>
+<div class="fix"><span data-lang="zh">把 top 100–500 進入濕實驗 binding assay；別只取 top 10 就下結論；公開 prospective benchmark：CACHE Challenge。</span><span data-lang="en">Send top 100–500 to wet binding assays; don't draw conclusions from top 10 only; public prospective benchmark: CACHE Challenge.</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 7：ADMET 預測不足以 go / no-go" data-en="Pitfall 7: ADMET prediction not enough for go/no-go">陷阱 7：ADMET 預測不足以 go / no-go</h5>
+<p data-lang="zh">即使 hERG 模型 AUC 0.9，在生產線決定「殺一個分子」前你還要 patch-clamp 實測——AUC 0.9 仍意味 10% 的 false-positive/negative，殺錯候選或推進有風險者都是百萬美元代價。</p><p data-lang="en">Even an AUC-0.9 hERG model is not enough to kill a candidate in production — AUC 0.9 still implies 10% false positive/negative; killing the wrong candidate or advancing a risky one costs millions.</p>
+<div class="fix"><span data-lang="zh">用 ADMET 預測做 <strong>triage 排序</strong>（決定誰先去做實驗）而非 go/no-go 仲裁；保留校準資料集每月評估漂移。</span><span data-lang="en">Use ADMET predictions as <strong>triage</strong> (who goes first), not go/no-go arbitration; keep a calibration set and monitor drift monthly.</span></div></div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱 8：生成分子可能合不出來" data-en="Pitfall 8: generated molecules may be unsynthesizable">陷阱 8：生成分子可能合不出來</h5>
+<p data-lang="zh">JT-VAE / EDM / GFlowNet 生出 100% 化學<strong>合法</strong>的分子，但「合法」≠「合得出來」。許多生成分子合成路線需要 15+ 步、特殊試劑、低收率——化學家不會做。SA score (Ertl 2009) 與 retrosynthesis 模型 (AiZynthFinder) 必須作為生成的 secondary objective。</p><p data-lang="en">JT-VAE / EDM / GFlowNet generate 100% chemically <strong>valid</strong> molecules, but "valid" ≠ "synthesizable". Many generated molecules need 15+ step syntheses with exotic reagents — chemists won't make them. SA score (Ertl 2009) and retrosynthesis models (AiZynthFinder) should be a secondary objective.</p>
+<div class="fix"><span data-lang="zh">在 RL/GFlowNet reward 加 (1 − SAscore/10) 與 retrosynthesis hit；或限制在 BRICS / RECAP fragment 重組生成 inherently synthesizable 分子。</span><span data-lang="en">Add (1 − SAscore/10) and retrosynthesis hits to the RL/GFlowNet reward; or restrict to BRICS / RECAP fragment recombination so molecules are inherently synthesizable.</span></div></div>
+
+</section>
+
+<!-- ============ Section 16: Discussion ============ -->
+<section class="section" id="sec-discussion"><div class="section-label" data-zh="討論點" data-en="DISCUSSION">討論點</div><h2 data-zh="討論問題 7" data-en="Discussion Questions (7)">討論問題 7</h2>
+
+<div class="discussion-box"><h4 data-zh="深度討論：DL 藥物開發 7 大爭議" data-en="Deep Discussion: 7 Controversies in DL Drug Discovery"><span data-lang="zh">深度討論：DL 藥物開發 7 大爭議</span><span data-lang="en">Deep Discussion: 7 Controversies in DL Drug Discovery</span></h4>
+<ol>
+<li data-lang="zh"><strong>「AI 藥物」是泡沫還是真實？</strong>至 2024 全球僅 ISM001-055、Insilico INS018_055 等少數真正「全 AI」進入 Phase II；多數宣稱「AI 加速」的分子其實只是用 AI 做 hit identification。市場估值（Recursion、Insilico、Schrödinger）已 100B 量級。三年內 Phase II 結果才能下結論。</li>
+<li data-lang="en"><strong>Is "AI drug" hype or real?</strong> As of 2024 only a handful (ISM001-055, INS018_055) of truly fully-AI molecules reached Phase II; most "AI-accelerated" claims only used AI for hit identification. Market caps (Recursion, Insilico, Schrödinger) already touch $100B. Phase II readouts in 3 years will tell.</li>
+<li data-lang="zh"><strong>驗證鴻溝 (validation gap)：</strong>學術 benchmark 上 0.9 AUC，真實 prospective screen 卻只有 5% hit rate——是 benchmark 設計問題 (random vs scaffold split)、是 distribution shift、還是 ground-truth label noise？怎麼建立真正 prospective 的公平 benchmark？(CACHE Challenge 是當前最佳嘗試)</li>
+<li data-lang="en"><strong>Validation gap:</strong> 0.9 AUC on academic benchmark, 5% prospective hit rate — is it benchmark design (random vs scaffold split), distribution shift, or label noise? How to build truly prospective fair benchmarks? (CACHE Challenge is the current best attempt.)</li>
+<li data-lang="zh"><strong>為什麼上市的 AI 藥這麼少？</strong>藥物時程本就 10–15 年，所以 2017 才真正起飛的 DL 還要等 5–10 年才會看到上市結果。同時行業文化保守、藥廠不易公開 AI 的貢獻。也有結構性問題：AI 擅長 hit、卻不擅長 ADMET / Phase III efficacy 信號。</li>
+<li data-lang="en"><strong>Why so few AI drugs on the market?</strong> The drug timeline is already 10–15 years; DL only really took off in 2017, so approvals are still 5–10 years away. Pharma is conservative and reluctant to publicly credit AI. Structurally: AI is great at hits but weak at ADMET / Phase III efficacy signals.</li>
+<li data-lang="zh"><strong>等變 GNN 還是 Transformer 用在分子？</strong>3D 等變 GNN 物理一致、資料效率高（QM9 SOTA），但 Transformer + 大規模 SMILES 預訓練 (MoLFormer-XL) 在 ADMET 預測上也很強。是「對稱性」重要還是「規模」重要？兩派還在打。可能答案：3D 任務 (docking / 力場) 用等變 GNN；2D 性質預測用 Transformer。</li>
+<li data-lang="en"><strong>Equivariant GNN or Transformer for molecules?</strong> 3D-equivariant GNNs are physically consistent and data-efficient (QM9 SOTA); but Transformer + large SMILES pretraining (MoLFormer-XL) is also strong on ADMET. Symmetry vs scale — two camps still arguing. Likely answer: 3D tasks (docking / force field) → equivariant GNN; 2D property → Transformer.</li>
+<li data-lang="zh"><strong>chemistry foundation model 是否太早？</strong>MoLFormer-XL 已 1.1B SMILES，下一步是 10B 還是 100B？對比 NLP 的 scaling law，化學資料更有限（PubChem ~110M、ZINC ~10⁹），多目標 fine-tune 的成本是否值得？</li>
+<li data-lang="en"><strong>Foundation models for chemistry — too early?</strong> MoLFormer-XL is already 1.1B SMILES; should the next be 10B or 100B? Versus NLP's scaling laws, chemical data is bounded (PubChem ~110M, ZINC ~10⁹). Is multi-task fine-tuning worth the cost?</li>
+<li data-lang="zh"><strong>AF3 + diffusion 會取代傳統 CADD 嗎？</strong>傳統 CADD (Glide, Schrödinger) 速度快、解釋強、產業認可深；AF3 + DiffDock 精度高、但黑箱、運算量大。「傳統+DL hybrid」(用 AF3 預測 holo-protein 結構、再 docking) 已成新事實標準。</li>
+<li data-lang="en"><strong>Will AF3 + diffusion replace traditional CADD?</strong> Classical CADD (Glide, Schrödinger) is fast, interpretable, well-validated; AF3 + DiffDock is more accurate but a black box and compute-heavy. The "classical+DL hybrid" (AF3 for holo-protein, then docking) is becoming the new de facto standard.</li>
+<li data-lang="zh"><strong>AI 生成分子的專利法問題：</strong>USPTO 2023 裁定 AI 不能列為發明人 (Thaler v. Vidal)；EPO 同步立場。但「AI 設計的分子」由誰擁有？用 AI 生成的 SMILES 是否落入 prior art？多家公司開始用「人類化學家最後微調」策略避免爭議。Beck v. Federal Circuit 2024 進一步釐清需要「人類實質貢獻」。</li>
+<li data-lang="en"><strong>Patent law for AI-generated molecules:</strong> USPTO 2023 ruled AI cannot be named inventor (Thaler v. Vidal); EPO aligned. But who owns "AI-designed molecules"? Does an AI-generated SMILES become prior art? Companies now use "human chemist final tweak" to dodge disputes. Beck v. Federal Circuit 2024 clarified that "substantial human contribution" is required.</li>
+</ol></div>
+
+</section>
+
+<!-- ============ Section 17: Clinical/Regulatory ============ -->
+<section class="section" id="sec-clinical"><div class="section-label" data-zh="臨床/法規" data-en="CLINICAL & REGULATORY">臨床/法規</div><h2 data-zh="臨床與法規挑戰" data-en="Clinical & Regulatory Challenges">臨床與法規挑戰</h2>
+
+<div data-lang="zh">
+<p><span class="level-tag adv"></span><strong>FDA 對 AI 在藥物開發的立場（2024）：</strong>FDA 在 2023 年釋出 <em>Using Artificial Intelligence and Machine Learning in the Development of Drug and Biological Products</em> 討論文件（公眾意見徵集），2024 年 1 月成立 AI Council 並發布更具體指引草案：(1) <strong>credibility framework</strong>——按「decision context」分級評估 AI 模型風險；(2) <strong>data quality</strong>——訓練資料來源、偏差、代表性必須完整文件化；(3) <strong>transparency</strong>——模型決策對 reviewer 必須可解釋；(4) <strong>lifecycle management</strong>——部署後監控、漂移、再訓練流程。</p>
+<p><strong>IP / 專利問題：</strong>USPTO 2023 Thaler v. Vidal 裁定 AI 不能列為發明人；歐洲 EPO 同步。「AI 設計分子」的所有權與專利申請仍要由人類發明人主導，但 USPTO 2024 指引允許 AI 為「實質工具」協助發明，發明人需做出「人類實質貢獻 (significant contribution)」。臨床階段法規仍以傳統 GCP/GMP 為主，AI 模型本身不直接審查。</p>
+<p><strong>監管不確定性的實務影響：</strong>大藥廠在內部文件中對 AI 的角色描述常常保守（「AI-assisted」而非「AI-designed」），擔心後續被監管放大檢視；新創公司則為 IPO/估值積極宣傳 AI 角色——兩種策略各有風險。CDER 副主任公開鼓勵「sponsors 主動與 FDA 對話」減低不確定性。</p>
+</div>
+<div data-lang="en">
+<p><span class="level-tag adv"></span><strong>FDA stance on AI in drug development (2024):</strong> FDA released a 2023 discussion paper <em>Using Artificial Intelligence and Machine Learning in the Development of Drug and Biological Products</em> (public comment), formed an AI Council in Jan 2024, and issued more concrete draft guidance: (1) <strong>credibility framework</strong> — tier risk by decision context; (2) <strong>data quality</strong> — training-data source, bias, representativeness fully documented; (3) <strong>transparency</strong> — explainability to reviewers; (4) <strong>lifecycle management</strong> — post-deployment monitoring, drift, retraining.</p>
+<p><strong>IP / patent issues:</strong> USPTO 2023 Thaler v. Vidal: AI cannot be named inventor; EPO aligned. Ownership and patent filing for AI-designed molecules must still be led by human inventors; USPTO 2024 guidance permits AI as "substantial tool" with required "significant human contribution." Clinical-phase regulations remain GCP/GMP-based; AI models themselves are not directly reviewed.</p>
+<p><strong>Practical impact of regulatory uncertainty:</strong> Big pharma is conservative in internal documents ("AI-assisted", not "AI-designed"), fearful of regulator scrutiny; startups aggressively highlight AI for IPO valuation. Both strategies carry risk. CDER deputy director publicly encourages sponsors to engage FDA early.</p>
+</div>
+
+</section>
+
+<!-- ============ Section 18: Retrosynthesis ============ -->
+<section class="section" id="sec-retro"><div class="section-label" data-zh="逆合成" data-en="RETROSYNTHESIS">逆合成</div><h2 data-zh="逆合成 (Retrosynthesis) 與反應預測" data-en="Retrosynthesis & Reaction Prediction">逆合成與反應預測</h2>
+
+<div data-lang="zh">
+<p><span class="level-tag int"></span>就算設計出一個漂亮分子，<strong>怎麼合成出來</strong>仍是化學家的硬仗。傳統靠專家經驗（Corey 1967 retrosynthetic analysis 1990 諾貝爾化學獎），近 6 年被 Seq2Seq Transformer 改寫——把「product SMILES → precursor SMILES」當翻譯任務做。</p>
+</div>
+<div data-lang="en">
+<p><span class="level-tag int"></span>Even with a beautiful designed molecule, <strong>how to synthesize it</strong> remains a chemist's hard problem. Traditionally relied on expert knowledge (Corey 1967 retrosynthetic analysis — 1990 Nobel Prize), but the last 6 years have been rewritten by Seq2Seq Transformers — treating "product SMILES → precursor SMILES" as a translation task.</p>
+</div>
+
+<div class="case-study"><h4 data-zh="案例：Molecular Transformer + IBM RXN" data-en="Case: Molecular Transformer + IBM RXN"><span data-lang="zh">案例：Molecular Transformer + IBM RXN</span><span data-lang="en">Case: Molecular Transformer + IBM RXN</span></h4>
+<div class="case-meta"><span>Schwaller et al.</span><span>ACS Cent. Sci. 2019 / Sci. Adv. 2021</span><span>Transformer</span><span>USPTO_MIT</span></div>
+<p data-lang="zh">Schwaller 等人把 ~5M USPTO 反應資料轉成 SMILES → SMILES pair，訓練 Transformer：<strong>forward synthesis</strong> (reactants → products) top-1 90.4%；<strong>retrosynthesis</strong> (product → precursors) top-1 50%、top-10 75%。後續 IBM RXN for Chemistry 線上平台 (rxn.res.ibm.com) 提供免費 web 介面，<strong>30 萬+</strong>使用者，已用於 COVID-19 antiviral 合成路線設計。AiZynthFinder (Genheden 2020, AstraZeneca 開源) 結合 MCTS + Transformer 搜尋多步路線。</p>
+<p data-lang="en">Schwaller et al. converted ~5M USPTO reactions to SMILES → SMILES pairs and trained Transformers: <strong>forward synthesis</strong> (reactants → products) 90.4% top-1; <strong>retrosynthesis</strong> (product → precursors) 50% top-1 / 75% top-10. IBM RXN for Chemistry (rxn.res.ibm.com) offers a free web interface to <strong>300k+</strong> users; used for COVID-19 antiviral synthesis routes. AiZynthFinder (Genheden 2020, AstraZeneca open-source) combines MCTS + Transformer for multistep search.</p>
+<ul><li data-lang="zh">2024 趨勢：CLAIRify、Chemma 等用 LLM (GPT-4 fine-tune) 進一步把「文獻整段合成步驟描述」也納入訓練。</li><li data-lang="en">2024 trend: CLAIRify, Chemma fine-tune LLMs (GPT-4) so that "literature paragraph-level synthesis descriptions" also become training signal.</li></ul></div>
+
+</section>
+
+<!-- ============ Section 19: Code (5 tabs) ============ -->
+<section class="section" id="sec-code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例 (5 tabs)" data-en="Code Examples (5 tabs)">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns">
+<button class="code-tab-btn active" onclick="switchTab(this,'h1')">PyG (PyTorch Geometric)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'h2')">Chemprop CLI</button>
+<button class="code-tab-btn" onclick="switchTab(this,'h3')">DiffDock</button>
+<button class="code-tab-btn" onclick="switchTab(this,'h4')">RDKit SMILES → graph</button>
+<button class="code-tab-btn" onclick="switchTab(this,'h5')">Generate molecules (REINVENT)</button>
+</div>
 <div class="code-tab-content active" id="h1"><pre><span class="kw">import</span> torch
 <span class="kw">from</span> torch_geometric.nn <span class="kw">import</span> GCNConv, global_mean_pool
 <span class="kw">from</span> torch_geometric.data <span class="kw">import</span> Data
@@ -72,21 +489,34 @@ h<sub>G</sub> = READOUT( { h<sub>v</sub><sup>(K)</sup> : v ∈ V } )
         x = torch.<span class="func">relu</span>(self.<span class="func">c2</span>(x, ei))
         x = torch.<span class="func">relu</span>(self.<span class="func">c3</span>(x, ei))
         g = <span class="func">global_mean_pool</span>(x, b)
-        <span class="kw">return</span> self.<span class="func">fc</span>(g)</pre></div>
+        <span class="kw">return</span> self.<span class="func">fc</span>(g)
+
+<span class="comment"># Training loop sketch (logP regression on ESOL)</span>
+opt = torch.optim.<span class="func">Adam</span>(model.<span class="func">parameters</span>(), lr=<span class="num">1e-3</span>)
+<span class="kw">for</span> epoch <span class="kw">in</span> <span class="func">range</span>(<span class="num">200</span>):
+    <span class="kw">for</span> batch <span class="kw">in</span> loader:
+        ŷ = <span class="func">model</span>(batch)
+        loss = nn.<span class="func">MSELoss</span>()(ŷ, batch.y)
+        opt.<span class="func">zero_grad</span>(); loss.<span class="func">backward</span>(); opt.<span class="func">step</span>()</pre></div>
 <div class="code-tab-content" id="h2"><pre><span class="comment"># Chemprop (D-MPNN)：適合 ADMET 性質預測</span>
 <span class="comment"># 安裝：pip install chemprop</span>
-<span class="comment"># 訓練：</span>
+<span class="comment"># Scaffold split + 5-fold CV 訓練 Tox21</span>
 $ chemprop_train \
     --data_path data/tox21.csv \
     --dataset_type classification \
+    --split_type scaffold_balanced \
     --save_dir tox21_ckpts \
-    --epochs 30 --num_folds 5
+    --epochs 30 --num_folds 5 \
+    --ensemble_size 5
 
-<span class="comment"># 預測：</span>
+<span class="comment"># 預測新分子並輸出 uncertainty</span>
 $ chemprop_predict \
     --test_path new_mols.csv \
     --checkpoint_dir tox21_ckpts \
-    --preds_path preds.csv</pre></div>
+    --preds_path preds.csv \
+    --uncertainty_method ensemble
+
+<span class="comment"># Halicin 重現流程關鍵：scaffold-balanced + single-task</span></pre></div>
 <div class="code-tab-content" id="h3"><pre><span class="comment"># DiffDock: SE(3) equivariant diffusion for protein-ligand docking</span>
 $ git clone https://github.com/gcorso/DiffDock
 $ cd DiffDock
@@ -95,11 +525,159 @@ $ python -m inference \
     --protein_path 7nn8.pdb \
     --ligand_smiles  <span class="str">"Cc1ccc2nc(N3CCN(CC3)C(=O)c4ccccc4)nc(N)c2c1"</span> \
     --inference_steps <span class="num">20</span> \
-    --samples_per_complex <span class="num">40</span></pre></div></div>
+    --samples_per_complex <span class="num">40</span> \
+    --batch_size <span class="num">10</span> \
+    --no_final_step_noise
+
+<span class="comment"># Output：top-40 ligand poses (SDF)、按 confidence score 排序</span>
+<span class="comment"># 一般取 top 1–5 + 視覺檢查（PyMol、ChimeraX）</span></pre></div>
+<div class="code-tab-content" id="h4"><pre><span class="kw">from</span> rdkit <span class="kw">import</span> Chem
+<span class="kw">from</span> rdkit.Chem <span class="kw">import</span> AllChem, Draw
+<span class="kw">import</span> torch
+<span class="kw">from</span> torch_geometric.data <span class="kw">import</span> Data
+
+<span class="kw">def</span> <span class="func">smiles_to_graph</span>(smi: str):
+    mol = Chem.<span class="func">MolFromSmiles</span>(smi)
+    <span class="kw">if</span> mol <span class="kw">is</span> <span class="kw">None</span>: <span class="kw">raise</span> <span class="func">ValueError</span>(<span class="str">"invalid SMILES"</span>)
+    <span class="comment"># Atom features: element, formal_charge, num_H, hybridization, aromaticity</span>
+    feats = []
+    <span class="kw">for</span> atom <span class="kw">in</span> mol.<span class="func">GetAtoms</span>():
+        feats.<span class="func">append</span>([
+            atom.<span class="func">GetAtomicNum</span>(),
+            atom.<span class="func">GetFormalCharge</span>(),
+            atom.<span class="func">GetTotalNumHs</span>(),
+            <span class="func">int</span>(atom.<span class="func">GetHybridization</span>()),
+            <span class="func">int</span>(atom.<span class="func">GetIsAromatic</span>()),
+        ])
+    x = torch.<span class="func">tensor</span>(feats, dtype=torch.float)
+    <span class="comment"># Bonds → edge_index (undirected)</span>
+    ei = []
+    <span class="kw">for</span> bond <span class="kw">in</span> mol.<span class="func">GetBonds</span>():
+        i, j = bond.<span class="func">GetBeginAtomIdx</span>(), bond.<span class="func">GetEndAtomIdx</span>()
+        ei += [[i, j], [j, i]]
+    edge_index = torch.<span class="func">tensor</span>(ei, dtype=torch.long).<span class="func">t</span>().<span class="func">contiguous</span>()
+    <span class="kw">return</span> <span class="func">Data</span>(x=x, edge_index=edge_index)
+
+<span class="comment"># Test on caffeine</span>
+data = <span class="func">smiles_to_graph</span>(<span class="str">"Cn1cnc2c1c(=O)n(C)c(=O)n2C"</span>)
+<span class="func">print</span>(data)  <span class="comment"># Data(x=[14, 5], edge_index=[2, 30])</span>
+
+<span class="comment"># Generate 3D conformer (for SchNet / EGNN)</span>
+mol = Chem.<span class="func">AddHs</span>(Chem.<span class="func">MolFromSmiles</span>(<span class="str">"Cn1cnc2c1c(=O)n(C)c(=O)n2C"</span>))
+AllChem.<span class="func">EmbedMolecule</span>(mol, AllChem.<span class="func">ETKDGv3</span>())
+AllChem.<span class="func">MMFFOptimizeMolecule</span>(mol)
+coords = mol.<span class="func">GetConformer</span>().<span class="func">GetPositions</span>()  <span class="comment"># (N_atoms, 3) ndarray</span></pre></div>
+<div class="code-tab-content" id="h5"><pre><span class="comment"># REINVENT 4: SMILES generation with multi-objective RL</span>
+<span class="comment"># pip install reinvent (or via Docker)</span>
+<span class="comment"># Define scoring components in TOML config:</span>
+
+[[component]]
+type = <span class="str">"QED"</span>            <span class="comment"># drug-likeness</span>
+weight = <span class="num">1.0</span>
+
+[[component]]
+type = <span class="str">"SAscore"</span>        <span class="comment"># synthetic accessibility (lower is better)</span>
+weight = <span class="num">0.5</span>
+transform = {type=<span class="str">"reverse_sigmoid"</span>, low=<span class="num">2</span>, high=<span class="num">5</span>, k=<span class="num">0.5</span>}
+
+[[component]]
+type = <span class="str">"DockingScore"</span>   <span class="comment"># custom: AutoDock Vina or DiffDock score</span>
+weight = <span class="num">2.0</span>
+target_pdb = <span class="str">"6lu7.pdb"</span>   <span class="comment"># SARS-CoV-2 Mpro</span>
+
+<span class="comment"># CLI:</span>
+$ reinvent stage_config.toml
+
+<span class="comment"># Outputs: SMILES with composite score; agent learns to bias toward</span>
+<span class="comment"># high-QED + low-SAscore + strong-docking molecules over ~500 epochs.</span>
+
+<span class="comment"># Alternative: GFlowNet for diversity preservation</span>
+<span class="kw">from</span> gflownet <span class="kw">import</span> MolTrainer
+trainer = <span class="func">MolTrainer</span>(reward_fn=composite_reward, n_steps=<span class="num">10_000</span>)
+trainer.<span class="func">train</span>()</pre></div></div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="2"><p data-lang="zh">為什麼 3D 分子建模偏好「等變 GNN (Equivariant GNN)」？</p><p data-lang="en">Why are equivariant GNNs preferred for 3D molecules?</p>
+<!-- ============ Section 20: FAQ 12+ ============ -->
+<section class="section" id="sec-faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2 data-zh="FAQ 12+" data-en="FAQ 12+">FAQ 12+</h2>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q1. ECFP vs GNN——選哪個？" data-en="Q1. ECFP vs GNN — which to pick?">Q1. ECFP vs GNN——選哪個？</span></button><div class="faq-a"><div data-lang="zh">小資料 (<2000 分子) 用 ECFP+RF/XGBoost；中-大資料 (>10000) 用 GNN (Chemprop) 或 chemistry LM embedding。永遠保留 ECFP baseline——若 GNN 在 scaffold split 上沒有顯著贏 ECFP，就回頭檢查 leakage / 過擬合。實務常以「ECFP + GNN + MoLFormer embedding ensemble」表現最穩。</div><div data-lang="en">Small data (<2k) → ECFP+RF/XGBoost; medium-large (>10k) → GNN (Chemprop) or chemistry LM embedding. Always keep ECFP baseline — if GNN doesn't clearly beat ECFP on scaffold split, check for leakage / overfitting. In practice "ECFP + GNN + MoLFormer embedding" ensemble is most robust.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q2. scaffold split 為什麼這麼重要？" data-en="Q2. Why is scaffold split so important?">Q2. scaffold split 為什麼這麼重要？</span></button><div class="faq-a"><div data-lang="zh">藥物發現的真實情境是「拿一個從沒見過 scaffold 的新分子預測它的性質」。隨機切會把同 scaffold 的近親散到 train/test 兩邊，AUC 灌水（學界 0.9，工業 prospective 0.6）。Bemis-Murcko scaffold split 用 RDKit 一鍵切：保證測試集 scaffold 在訓練集從未出現。Yang et al. 2019 證明 scaffold split AUC 平均下降 0.1，但才是真實 generalization。</div><div data-lang="en">The real drug-discovery setting is "predict properties for a molecule whose scaffold has never been seen." Random split leaks close analogs into both sides — academic AUC 0.9, industrial prospective 0.6. Bemis-Murcko scaffold split (one-line RDKit) guarantees test scaffolds never appear in train. Yang et al. 2019 show scaffold-split AUC drops 0.1 on average — but that's the true generalization measure.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q3. GNN 過度平滑怎麼解？" data-en="Q3. How to fix GNN over-smoothing?">Q3. GNN 過度平滑怎麼解？</span></button><div class="faq-a"><div data-lang="zh">(1) 控制深度：K=3 是最常見甜蜜點；(2) JK-Net (Jumping Knowledge)：把每層 hidden state concatenate 起來，保留淺層特徵；(3) GraphNorm / PairNorm：normalize 防止節點向量收斂；(4) residual connection / skip；(5) 把 GNN 與 Transformer hybrid (Graphormer)。最簡單也最有效：先試 K=2/3/4 三組看驗證集，多數時候 K=3 最好。</div><div data-lang="en">(1) Limit depth — K=3 is the most common sweet spot; (2) JK-Net (Jumping Knowledge) — concat all-layer hidden states; (3) GraphNorm / PairNorm — prevent vector collapse; (4) residual / skip connections; (5) GNN-Transformer hybrid (Graphormer). Simplest and most effective: sweep K=2/3/4 on validation; K=3 usually wins.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q4. Chemprop 訓練多少 epoch 合適？" data-en="Q4. How many epochs to train Chemprop?">Q4. Chemprop 訓練多少 epoch 合適？</span></button><div class="faq-a"><div data-lang="zh">Chemprop 預設 30 epochs + early stopping (patience 10)，多數 ADMET 任務在 20–50 epoch 收斂；資料 < 5000 通常 30 夠。<strong>建議</strong>：(1) 開 ensemble_size=5 (Chemprop 自動跑 5 個不同 seed)；(2) 同時記 train/val loss 看 overfit；(3) 大型資料 (>50k) 可拉到 50–100 epoch。記得用 scaffold_balanced split。</div><div data-lang="en">Chemprop default: 30 epochs + early stopping (patience 10). Most ADMET tasks converge in 20–50 epochs; data <5k usually fine at 30. <strong>Tips</strong>: (1) ensemble_size=5 (automatically runs 5 seeds); (2) log train/val loss to detect overfitting; (3) for large data (>50k) stretch to 50–100 epochs. Always use scaffold_balanced split.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q5. 為什麼 DiffDock 勝過 AutoDock Vina？" data-en="Q5. Why does DiffDock beat AutoDock?">Q5. 為什麼 DiffDock 勝過 AutoDock Vina？</span></button><div class="faq-a"><div data-lang="zh">(1) DiffDock 用 SE(3) equivariant GNN 隱式建模 binding pocket geometry，學到 65k+ PDBBind 結構的「真實 pose 機率分布」，而 Vina 是手工 force field——資料驅動勝經驗。(2) DiffDock 直接在 SE(3) × torsion 流形上做 diffusion，搜索效率高；Vina 蒙地卡羅式採樣。(3) DiffDock 30 秒/對，比 Vina 快 5–20×。但 Vina 物理一致、解釋強、cross-docking 還是有用——兩者 ensemble 通常 hit rate 最高。</div><div data-lang="en">(1) DiffDock uses SE(3)-equivariant GNN to implicitly model pocket geometry, learning the true pose distribution from 65k+ PDBBind structures, while Vina is a hand-crafted force field — data-driven beats heuristic. (2) DiffDock runs diffusion directly on SE(3) × torsion manifold, more sample-efficient than Vina's Monte-Carlo. (3) DiffDock is 5–20× faster (~30 s/pair). But Vina is physically consistent, interpretable, and useful for cross-docking — ensembling both usually gives the best hit rate.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q6. AF3 還是 DiffDock？" data-en="Q6. AlphaFold 3 or DiffDock?">Q6. AF3 還是 DiffDock？</span></button><div class="faq-a"><div data-lang="zh">這兩個目的不同：<strong>AF3 預測整個 complex 結構</strong>（蛋白構象 + ligand 位姿全套），適合「我不知道 holo-protein 結構」的情境；<strong>DiffDock 只做 ligand pose 預測</strong>，前提是已知 holo-protein 結構（或可從 PDB 取得）。實務 hybrid 流程：(1) PDB 沒有結構 → AF3 / Chai-1 預測 holo-protein → DiffDock 採樣 ligand pose；(2) 有 holo-protein → 直接 DiffDock。AF3 預測 pose 的精度 (PoseBusters 76%) 略勝 DiffDock (PDBBind 38%)，但 AF3 對 large library screen 太慢。</div><div data-lang="en">Different purposes: <strong>AF3 predicts the entire complex</strong> (protein conformation + ligand pose), good when you don't have holo-protein structure; <strong>DiffDock only predicts ligand pose</strong> assuming holo-protein is given (PDB or predicted). Hybrid: (1) no PDB → AF3 / Chai-1 for holo-protein → DiffDock for ligand pose; (2) holo-protein known → DiffDock directly. AF3 pose accuracy (76% PoseBusters) > DiffDock (38% PDBBind), but AF3 is too slow for large library screens.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q7. 生成的分子怎麼驗證？" data-en="Q7. How to validate generated molecules?">Q7. 生成的分子怎麼驗證？</span></button><div class="faq-a"><div data-lang="zh">逐層 filter：(1) <strong>化學有效</strong>：RDKit MolFromSmiles 不為 None、Valence OK；(2) <strong>新穎性</strong>：與訓練集 Tanimoto < 0.4；(3) <strong>可合成</strong>：SAscore < 5、AiZynthFinder 找到 <10 步路線；(4) <strong>類藥性</strong>：QED > 0.5、滿足 Lipinski rule of five；(5) <strong>無毒</strong>：Tox21 模型 negative；(6) <strong>結合預測</strong>：DiffDock pose + score 在 top；(7) 通過上述 filter 的 top 10–50 進入濕實驗 SPR / 細胞 assay。</div><div data-lang="en">Layered filtering: (1) <strong>chemical validity</strong>: RDKit parses, valence OK; (2) <strong>novelty</strong>: Tanimoto < 0.4 vs training; (3) <strong>synthesizability</strong>: SAscore < 5, AiZynthFinder route < 10 steps; (4) <strong>drug-likeness</strong>: QED > 0.5, Lipinski Ro5; (5) <strong>non-toxicity</strong>: Tox21 model negative; (6) <strong>binding</strong>: DiffDock pose + top score; (7) top 10–50 passing all filters → wet-lab SPR / cellular assays.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q8. SA score (synthetic accessibility) 是什麼？" data-en="Q8. What is SA (synthetic accessibility) score?">Q8. SA score 是什麼？</span></button><div class="faq-a"><div data-lang="zh">Ertl & Schuffenhauer (2009 J. Cheminf.) 提出的合成可及性評分（1–10），1=極易合成、10=極難。基於：(a) <strong>fragment 出現頻率</strong>（在 PubChem 大資料中常見的 fragment = 好合成）；(b) <strong>複雜度懲罰</strong>（環大小、立體中心數、不常見原子）。SAscore < 4 通常被視為 reasonable；> 6 化學家會皺眉。RDKit 內建：<code>from rdkit.Chem import RDConfig; sys.path.append(...); import sascorer</code>。</div><div data-lang="en">Ertl & Schuffenhauer (2009 J. Cheminf.) synthetic-accessibility score (1–10): 1=easy, 10=hard. Based on (a) <strong>fragment frequency</strong> in PubChem (common fragments = easy); (b) <strong>complexity penalty</strong> (ring size, stereocenters, unusual atoms). SAscore < 4 is generally reasonable; > 6 makes chemists frown. RDKit built-in: <code>from rdkit.Chem import RDConfig; sys.path.append(...); import sascorer</code>.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q9. ADMET 公開資料集有哪些？" data-en="Q9. What public ADMET datasets exist?">Q9. ADMET 公開資料集有哪些？</span></button><div class="faq-a"><div data-lang="zh"><strong>MoleculeNet</strong> (Wu 2018) 17 個 benchmark，最常用的 ADMET 子集：ESOL (1144 溶解度)、FreeSolv (642 溶劑化能)、Lipo (4200 親脂性)、BBBP (2050 腦血屏障)、Tox21 (8014 毒性 12 任務)、SIDER (1427 副作用)、ClinTox (1491 臨床毒性)。其他：<strong>TDC (Therapeutics Data Commons)</strong> Huang 2021 整合 60+ 資料集統一介面、<strong>OGB-MolHIV</strong> (41k 抗 HIV)。新資料：<strong>Polaris</strong> (2024 industry consortium) 致力於高品質 prospective benchmark。</div><div data-lang="en"><strong>MoleculeNet</strong> (Wu 2018) 17 benchmarks; most-used ADMET subsets: ESOL (1144 solubility), FreeSolv (642), Lipo (4200 lipophilicity), BBBP (2050 BBB), Tox21 (8014, 12 tasks), SIDER (1427 side effects), ClinTox (1491). Others: <strong>TDC</strong> (Huang 2021) unifies 60+ datasets; <strong>OGB-MolHIV</strong> (41k anti-HIV). New: <strong>Polaris</strong> (2024 industry consortium) for high-quality prospective benchmarks.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q10. 用 AI 設計的藥真的會通過 FDA 嗎？" data-en="Q10. Will AI-designed drugs really pass FDA?">Q10. 用 AI 設計的藥真的會通過 FDA 嗎？</span></button><div class="faq-a"><div data-lang="zh">FDA 並不審查「設計過程」，而是審查<strong>分子本身的安全與療效</strong>——所以「AI 設計」對 FDA 來說與「化學家設計」無別，重點是 Phase I/II/III 數據。2024 已有多個 AI 主導分子進 Phase II/III (Insilico、Exscientia 等)，預計 2026–2028 看到第一波 Phase III 讀出。FDA 對 AI 在 <strong>drug development tool</strong>（如用 AI 預測 biomarker）有獨立指引；對 AI 用於 drug substance 本身 (這是我們這章重點) 是「不直接管」。</div><div data-lang="en">FDA does not review the "design process" — it reviews the <strong>molecule's safety and efficacy</strong>. So "AI-designed" is no different from "chemist-designed" to FDA; what matters is Phase I/II/III data. As of 2024 multiple AI-led molecules are in Phase II/III (Insilico, Exscientia), with first Phase III readouts expected 2026–2028. FDA has separate guidance for AI as <strong>drug development tool</strong> (e.g. AI-predicted biomarkers); for AI used in the drug substance itself (this chapter's focus), it is "not directly regulated".</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q11. equivariant GNN 一定比 augmentation 好？" data-en="Q11. Is equivariant GNN always better than data augmentation?">Q11. equivariant GNN 一定比 augmentation 好？</span></button><div class="faq-a"><div data-lang="zh">理論上：等變模型在「樣本效率」與「inference 一致性」上必然贏 augmentation——後者只是近似且推論時仍可能不一致。實務上：當資料量極大 (>1M 3D 構象) augmentation 的非等變 Transformer 可能逼近等變 GNN；但對 chemistry 常見的 ~10k 級訓練資料，等變幾乎一定贏 (SchNet、EGNN、NequIP 為 ML force field 與 QM9 SOTA)。建議：3D 任務一律從 EGNN 起步，需求 ML potential 用 NequIP / Allegro。</div><div data-lang="en">Theoretically: equivariant models always win on sample efficiency and inference consistency — augmentation is only approximate and inference may still be inconsistent. Practically: with huge data (>1M 3D conformers) augmented non-equivariant Transformers can approach equivariant GNNs; but with chemistry's typical ~10k training data, equivariance almost always wins (SchNet, EGNN, NequIP are SOTA on ML force fields and QM9). Recommendation: for 3D tasks start with EGNN; for ML potentials use NequIP / Allegro.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q12. 我要從哪裡學藥物 AI？" data-en="Q12. Where to learn drug AI?">Q12. 我要從哪裡學藥物 AI？</span></button><div class="faq-a"><div data-lang="zh">建議路線：(1) 讀 Gilmer 2017 MPNN + Yang 2019 Chemprop 兩篇——掌握 GNN-for-chemistry 基本盤；(2) 跑 DeepChem / Chemprop tutorial Notebook (BBBP / Tox21)；(3) 讀 Stokes 2020 Cell halicin paper——體會工業化流程；(4) 讀 Corso 2023 DiffDock + Abramson 2024 AF3——掌握 docking SOTA；(5) 進階：Bengio 2021 GFlowNet、Hoogeboom 2022 EDM、Satorras 2021 EGNN——掌握生成與等變；(6) 訂閱 <em>Practical Cheminformatics</em> blog (Greg Landrum)；MIT 6.S898 / Stanford CS25。資料集：先用 MoleculeNet 入門，再用 TDC / Polaris。</div><div data-lang="en">Suggested roadmap: (1) Read Gilmer 2017 MPNN + Yang 2019 Chemprop — fundamentals of GNN-for-chemistry; (2) run DeepChem / Chemprop tutorial notebooks (BBBP / Tox21); (3) read Stokes 2020 Cell halicin — feel the industrial workflow; (4) read Corso 2023 DiffDock + Abramson 2024 AF3 — current docking SOTA; (5) advanced: Bengio 2021 GFlowNet, Hoogeboom 2022 EDM, Satorras 2021 EGNN — generative + equivariance; (6) subscribe to <em>Practical Cheminformatics</em> (Greg Landrum); MIT 6.S898 / Stanford CS25. Data: start with MoleculeNet, then TDC / Polaris.</div></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Q13. 全 AI vs 傳統藥廠的成本差多少？" data-en="Q13. AI vs traditional pharma — how much cost saved?">Q13. 全 AI vs 傳統藥廠的成本差多少？</span></button><div class="faq-a"><div data-lang="zh">Insilico 公開：ISM001-055 從靶點發現到先導耗時 <strong>18 個月、預算約 270 萬美元</strong>（傳統 4–6 年、3000 萬+）。Exscientia 報告類似 cycle time 縮短。但「全週期（含 Phase I-III）」AI 對成本的真正影響仍未明朗——多數成本在臨床試驗，AI 對減少這部分還很有限。BCG 2023 報告估計：AI 可把 lead identification 階段成本降 50%、Phase I 失敗率降 20–30%、但 Phase III 改善目前 < 10%。</div><div data-lang="en">Insilico publicly: ISM001-055 took <strong>18 months and ~$2.7M</strong> from target to lead (traditional: 4–6 years, $30M+). Exscientia reports similar cycle-time compression. But for the <strong>full cycle (incl. Phase I-III)</strong> AI's real cost impact is still unclear — most cost is clinical, where AI's help is limited. BCG 2023: AI may cut lead-ID cost 50%, Phase I failure 20–30%, but Phase III improvement currently < 10%.</div></div></div>
+
+</section>
+
+<!-- ============ Section 21: Further Reading ============ -->
+<section class="section" id="sec-further"><div class="section-label" data-zh="延伸閱讀" data-en="FURTHER READING">延伸閱讀</div><h2 data-zh="延伸閱讀" data-en="Further Reading">延伸閱讀</h2>
+
+<div data-lang="zh">
+<ul style="line-height:1.95;font-size:.93rem">
+<li><strong>Gilmer J. et al. (2017)</strong> Neural Message Passing for Quantum Chemistry. <em>ICML</em>. — MPNN 統一框架奠基。</li>
+<li><strong>Yang K. et al. (2019)</strong> Analyzing Learned Molecular Representations for Property Prediction. <em>JCIM</em>. — Chemprop / D-MPNN 主文。</li>
+<li><strong>Stokes J.M. et al. (2020)</strong> A Deep Learning Approach to Antibiotic Discovery. <em>Cell</em> 180:688–702. — halicin 發現。</li>
+<li><strong>Jin W., Barzilay R., Jaakkola T. (2018)</strong> Junction Tree VAE for Molecular Graph Generation. <em>ICML</em>. — JT-VAE。</li>
+<li><strong>Corso G. et al. (2023)</strong> DiffDock: Diffusion Steps, Twists, and Turns for Molecular Docking. <em>ICLR</em>. — docking diffusion。</li>
+<li><strong>Stärk H. et al. (2022)</strong> EquiBind: Geometric Deep Learning for Drug Binding. <em>ICML</em>. — equivariant docking 回歸。</li>
+<li><strong>Abramson J. et al. (2024)</strong> Accurate structure prediction of biomolecular interactions with AlphaFold 3. <em>Nature</em> 630:493–500. — AF3。</li>
+<li><strong>Ross J. et al. (2022)</strong> Large-scale chemical language representations capture molecular structure and properties. <em>Nat MI</em>. — MoLFormer-XL。</li>
+<li><strong>Hoogeboom E. et al. (2022)</strong> Equivariant Diffusion for Molecule Generation in 3D. <em>ICML</em>. — EDM。</li>
+<li><strong>Satorras V.G., Hoogeboom E., Welling M. (2021)</strong> E(n) Equivariant Graph Neural Networks. <em>ICML</em>. — EGNN。</li>
+<li><strong>Schwaller P. et al. (2019)</strong> Molecular Transformer: A Model for Uncertainty-Calibrated Chemical Reaction Prediction. <em>ACS Cent. Sci.</em> 5:1572. — 反應 Transformer。</li>
+<li><strong>Bengio Y. et al. (2021)</strong> Flow Network based Generative Models for Non-Iterative Diverse Candidate Generation. <em>NeurIPS</em>. — GFlowNet。</li>
+<li><strong>Wu Z. et al. (2018)</strong> MoleculeNet: a benchmark for molecular machine learning. <em>Chem. Sci.</em> 9:513. — 標準 benchmark。</li>
+<li><strong>Huang K. et al. (2021)</strong> Therapeutic Data Commons. <em>NeurIPS Datasets</em>. — 60+ 統一資料集。</li>
+<li><strong>Bender A., Cortés-Ciriano I. (2021)</strong> Artificial intelligence in drug discovery: what is realistic, what are illusions? <em>Drug Discov Today</em>. — 批判性綜述。</li>
+<li>📚 完整參考清單見 <a href="references/index.html">references/index.html</a>。</li>
+</ul>
+</div>
+<div data-lang="en">
+<ul style="line-height:1.95;font-size:.93rem">
+<li><strong>Gilmer J. et al. (2017)</strong> Neural Message Passing for Quantum Chemistry. <em>ICML</em>. — The MPNN unifying framework.</li>
+<li><strong>Yang K. et al. (2019)</strong> Analyzing Learned Molecular Representations for Property Prediction. <em>JCIM</em>. — Chemprop / D-MPNN paper.</li>
+<li><strong>Stokes J.M. et al. (2020)</strong> A Deep Learning Approach to Antibiotic Discovery. <em>Cell</em> 180:688–702. — halicin.</li>
+<li><strong>Jin W., Barzilay R., Jaakkola T. (2018)</strong> Junction Tree VAE for Molecular Graph Generation. <em>ICML</em>. — JT-VAE.</li>
+<li><strong>Corso G. et al. (2023)</strong> DiffDock: Diffusion Steps, Twists, and Turns for Molecular Docking. <em>ICLR</em>.</li>
+<li><strong>Stärk H. et al. (2022)</strong> EquiBind: Geometric DL for Drug Binding. <em>ICML</em>.</li>
+<li><strong>Abramson J. et al. (2024)</strong> Accurate structure prediction of biomolecular interactions with AlphaFold 3. <em>Nature</em> 630:493–500.</li>
+<li><strong>Ross J. et al. (2022)</strong> Large-scale chemical language representations capture molecular structure and properties. <em>Nat MI</em>. — MoLFormer-XL.</li>
+<li><strong>Hoogeboom E. et al. (2022)</strong> Equivariant Diffusion for Molecule Generation in 3D. <em>ICML</em>. — EDM.</li>
+<li><strong>Satorras V.G., Hoogeboom E., Welling M. (2021)</strong> E(n) Equivariant Graph Neural Networks. <em>ICML</em>.</li>
+<li><strong>Schwaller P. et al. (2019)</strong> Molecular Transformer. <em>ACS Cent. Sci.</em> 5:1572.</li>
+<li><strong>Bengio Y. et al. (2021)</strong> Flow Network based Generative Models. <em>NeurIPS</em>. — GFlowNet.</li>
+<li><strong>Wu Z. et al. (2018)</strong> MoleculeNet. <em>Chem. Sci.</em> 9:513.</li>
+<li><strong>Huang K. et al. (2021)</strong> Therapeutic Data Commons. <em>NeurIPS Datasets</em>.</li>
+<li><strong>Bender A., Cortés-Ciriano I. (2021)</strong> AI in drug discovery: what is realistic, what are illusions? <em>Drug Discov Today</em>.</li>
+<li>📚 Full list at <a href="references/index.html">references/index.html</a>.</li>
+</ul>
+</div>
+
+</section>
+
+<!-- ============ Section 22: Quiz 8 ============ -->
+<section class="quiz-section" id="sec-quiz"><h3>📝 <span data-zh="自我檢測 8 題" data-en="Self-Check 8 Qs">自我檢測 8 題</span></h3>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q1. 為什麼 3D 分子建模偏好「等變 GNN (Equivariant GNN)」？</p><p data-lang="en">Q1. Why are equivariant GNNs preferred for 3D molecules?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 計算更快</span><span data-lang="en">A. They run faster</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 不需要鄰接矩陣</span><span data-lang="en">B. They don't need adjacency matrices</span></div>
@@ -107,34 +685,447 @@ $ python -m inference \
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 它們不需要訓練</span><span data-lang="en">D. They need no training</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="1"><p data-lang="zh">給定 K=3 輪 message passing，一個節點能「看見」幾跳？</p><p data-lang="en">After K=3 rounds of message passing, a node sees neighbors up to how many hops?</p>
+<div class="quiz-q" data-answer="1"><p data-lang="zh">Q2. 給定 K=3 輪 message passing，一個節點能「看見」幾跳？</p><p data-lang="en">Q2. After K=3 rounds of message passing, a node sees neighbors up to how many hops?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 1 跳</span><span data-lang="en">A. 1 hop</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 3 跳</span><span data-lang="en">B. 3 hops</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 整張圖</span><span data-lang="en">C. The whole graph</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 6 跳</span><span data-lang="en">D. 6 hops</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q3. ADMET 模型評估時，為什麼要用 scaffold split 而不是 random split？</p><p data-lang="en">Q3. Why use scaffold split rather than random split for ADMET model evaluation?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. random split 訓練速度太慢</span><span data-lang="en">A. Random split trains too slowly</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. random split 不能用 ECFP</span><span data-lang="en">B. Random split is incompatible with ECFP</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. random split 讓近親洩漏到測試集，灌水 AUC</span><span data-lang="en">C. Random split leaks close analogs to test, inflating AUC</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. random split 不能 cross-validate</span><span data-lang="en">D. Random split cannot be cross-validated</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">Q4. 2020 年用 Chemprop 從 ZINC 篩出的新抗生素叫什麼？</p><p data-lang="en">Q4. The 2020 antibiotic discovered by Chemprop from ZINC is called?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Penicillin-X</span><span data-lang="en">A. Penicillin-X</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. halicin</span><span data-lang="en">B. halicin</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. amoxicillin</span><span data-lang="en">C. amoxicillin</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. doxycycline</span><span data-lang="en">D. doxycycline</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">Q5. DiffDock 採樣的流形是？</p><p data-lang="en">Q5. DiffDock samples on what manifold?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. SE(3) × torsion 流形</span><span data-lang="en">A. SE(3) × torsion product manifold</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 歐氏空間 ℝ³</span><span data-lang="en">B. Euclidean ℝ³</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Riemann 流形</span><span data-lang="en">C. Riemannian manifold (generic)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 球面 S²</span><span data-lang="en">D. Sphere S²</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Q6. ECFP fingerprint 最大缺點？</p><p data-lang="en">Q6. ECFP fingerprint's biggest weakness?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 太慢</span><span data-lang="en">A. Too slow</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 只能用在大分子</span><span data-lang="en">B. Only works for large molecules</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 新 scaffold 性能差、不可微 (無法反向設計)</span><span data-lang="en">C. Poor on novel scaffolds, non-differentiable (no inverse design)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 需要 GPU</span><span data-lang="en">D. Requires GPU</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">Q7. GNN 「over-smoothing」最常出現在？</p><p data-lang="en">Q7. GNN over-smoothing happens when?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. K 太小</span><span data-lang="en">A. K is too small</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. K 太大 (>4)，所有節點向量趨同</span><span data-lang="en">B. K is too large (>4), all node vectors converge</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. learning rate 太低</span><span data-lang="en">C. learning rate too low</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. batch size 過大</span><span data-lang="en">D. batch size too large</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">Q8. 生成模型「可合成性」評分通常用？</p><p data-lang="en">Q8. Synthesizability of generated molecules is usually scored by?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. QED</span><span data-lang="en">A. QED</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. logP</span><span data-lang="en">B. logP</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Lipinski rule of five</span><span data-lang="en">C. Lipinski rule of five</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. SA score (Ertl 2009) / AiZynthFinder route length</span><span data-lang="en">D. SA score (Ertl 2009) / AiZynthFinder route length</span></div>
+</div><div class="quiz-feedback" id="fb8"></div></div>
+
 </section>
 
-<nav class="page-nav"><a href="single-cell-dl.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.13 單細胞 DL" data-en="Ch.13 Single-cell DL">Ch.13 單細胞 DL</span></a><a href="references.html"><span class="nav-dir" data-zh="參考資料 →" data-en="References →">參考資料 →</span><span class="nav-title" data-zh="References" data-en="References">References</span></a></nav>
+<nav class="page-nav"><a href="single-cell-dl.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.13 單細胞 DL" data-en="Ch.13 Single-cell DL">Ch.13 單細胞 DL</span></a><a href="references/index.html"><span class="nav-dir" data-zh="參考資料 →" data-en="References →">參考資料 →</span><span class="nav-title" data-zh="References" data-en="References">References</span></a></nav>
 </main>
 <footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
 <script>
+// ---------- progress bar ----------
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+
+// ---------- code tabs ----------
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// Toy 9-atom molecule graph (positions + edges)
-const nodes=[{x:60,y:110},{x:130,y:80},{x:130,y:140},{x:200,y:60},{x:200,y:160},{x:270,y:110},{x:340,y:80},{x:340,y:140},{x:410,y:110}];
-const edges=[[0,1],[0,2],[1,3],[2,4],[3,5],[4,5],[5,6],[5,7],[6,8],[7,8]];
-const adj={};nodes.forEach((_,i)=>adj[i]=[]);edges.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a);});
-const root=0;
-function bfsHop(){const dist=Array(nodes.length).fill(Infinity);dist[root]=0;let q=[root];while(q.length){const u=q.shift();<!---->for(const v of adj[u])if(dist[v]===Infinity){dist[v]=dist[u]+1;q.push(v);}}return dist;}
-const hops=bfsHop();
-function drawMol(K){const svg=document.getElementById('molSvg');svg.innerHTML='';edges.forEach(([a,b])=>{const e=document.createElementNS('http://www.w3.org/2000/svg','line');e.setAttribute('x1',nodes[a].x);e.setAttribute('y1',nodes[a].y);e.setAttribute('x2',nodes[b].x);e.setAttribute('y2',nodes[b].y);e.setAttribute('stroke','#bbb');e.setAttribute('stroke-width','2');svg.appendChild(e);});nodes.forEach((p,i)=>{const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',16);const reached=hops[i]<=K;c.setAttribute('fill',i===root?'#c0392b':(reached?'#1a6b5a':'#ddd'));c.setAttribute('stroke','#333');c.setAttribute('stroke-width','1');svg.appendChild(c);const t=document.createElementNS('http://www.w3.org/2000/svg','text');t.setAttribute('x',p.x);t.setAttribute('y',p.y+4);t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff');t.setAttribute('font-size','11');t.setAttribute('font-weight','700');t.textContent=i===root?'★':(reached?hops[i]:'');svg.appendChild(t);});}
-function upGNN(){const K=+document.getElementById('sliderK').value;document.getElementById('valK').textContent=K;drawMol(K);const reached=hops.filter(h=>h<=K).length;const L=I18n.get();document.getElementById('gnnDesc').innerHTML=(L==='zh'?'從 ★ 節點出發，K='+K+' 輪後可達 ':'From ★ node, after K='+K+' rounds: ')+'<strong>'+reached+'/9</strong>'+(L==='zh'?' 個原子':' atoms reached');}
-document.getElementById('sliderK').addEventListener('input',upGNN);document.addEventListener('langchange',upGNN);upGNN();
+// ---------- Interactive 1: MPNN on multiple molecules ----------
+const MOLS = {
+  water:    {nodes:[{x:280,y:140,el:'O'},{x:220,y:200,el:'H'},{x:340,y:200,el:'H'}], edges:[[0,1,1],[0,2,1]]},
+  methane:  {nodes:[{x:280,y:140,el:'C'},{x:220,y:80,el:'H'},{x:340,y:80,el:'H'},{x:220,y:200,el:'H'},{x:340,y:200,el:'H'}], edges:[[0,1,1],[0,2,1],[0,3,1],[0,4,1]]},
+  ethanol:  {nodes:[{x:160,y:140,el:'C'},{x:260,y:140,el:'C'},{x:360,y:140,el:'O'},{x:430,y:90,el:'H'}], edges:[[0,1,1],[1,2,1],[2,3,1]]},
+  caffeine: {nodes:[{x:80,y:80,el:'C'},{x:140,y:130,el:'N'},{x:120,y:200,el:'C'},{x:190,y:230,el:'N'},{x:230,y:170,el:'C'},{x:200,y:100,el:'C'},{x:260,y:60,el:'N'},{x:330,y:80,el:'C'},{x:340,y:150,el:'C'},{x:300,y:210,el:'N'},{x:360,y:255,el:'C'},{x:410,y:115,el:'O'},{x:255,y:265,el:'O'},{x:90,y:30,el:'C'}], edges:[[0,1,1],[1,2,1],[2,3,1],[3,4,2],[4,5,1],[5,1,1],[5,6,1],[6,7,1],[7,8,1],[8,9,1],[9,4,1],[8,11,2],[9,10,1],[12,3,2],[0,13,1]]},
+  aspirin:  {nodes:[{x:60,y:180,el:'C'},{x:120,y:140,el:'C'},{x:120,y:80,el:'O'},{x:180,y:170,el:'O'},{x:240,y:140,el:'C'},{x:300,y:170,el:'C'},{x:360,y:140,el:'C'},{x:360,y:80,el:'C'},{x:300,y:50,el:'C'},{x:240,y:80,el:'C'},{x:420,y:170,el:'C'},{x:480,y:140,el:'O'},{x:420,y:230,el:'O'}], edges:[[0,1,1],[1,2,2],[1,3,1],[3,4,1],[4,5,2],[5,6,1],[6,7,2],[7,8,1],[8,9,2],[9,4,1],[6,10,1],[10,11,1],[10,12,2]]}
+};
+const elColor = {C:'#444', N:'#1e6fbf', O:'#c0392b', H:'#aaa'};
 
-window._QF={zh:{q1_y:'正確！等變 GNN 內建幾何對稱性，不需資料增強就能學到一致預測。',q1_n:'答案是 C。等變性保證物理一致並提升資料效率。',q2_y:'正確！每輪傳播範圍 +1 hop，K 輪 = K hop。',q2_n:'答案是 B。message passing 每輪向外擴 1 跳，K 輪 = K 跳。'},en:{q1_y:'Correct — equivariant GNNs bake in geometric symmetry, achieving consistent predictions without augmentation.',q1_n:'Answer: C. Equivariance ensures physical consistency and data efficiency.',q2_y:'Correct — each round extends 1 hop, K rounds = K hops.',q2_n:'Answer: B. Message passing reaches K-hop neighbors after K rounds.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
-</script></body></html>
+function bfsHopGen(adj, root, N){const d=Array(N).fill(Infinity);d[root]=0;const q=[root];while(q.length){const u=q.shift();for(const v of adj[u])if(d[v]===Infinity){d[v]=d[u]+1;q.push(v);}}return d;}
+
+function drawMol1(){
+  const molName = document.getElementById('molPick').value;
+  const M = MOLS[molName];
+  const K = +document.getElementById('sliderK').value;
+  document.getElementById('valK').textContent=K;
+  const N = M.nodes.length;
+  const adj = {}; for(let i=0;i<N;i++) adj[i]=[];
+  M.edges.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a);});
+  const root = 0;
+  const hops = bfsHopGen(adj, root, N);
+  const svg = document.getElementById('molSvg');
+  svg.innerHTML='';
+  M.edges.forEach(([a,b,bo])=>{
+    const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1',M.nodes[a].x);ln.setAttribute('y1',M.nodes[a].y);
+    ln.setAttribute('x2',M.nodes[b].x);ln.setAttribute('y2',M.nodes[b].y);
+    ln.setAttribute('stroke','#888');ln.setAttribute('stroke-width', bo===2 ? '4' : '2');
+    svg.appendChild(ln);
+    if(bo===2){
+      const dx = M.nodes[b].x-M.nodes[a].x, dy=M.nodes[b].y-M.nodes[a].y;
+      const len = Math.hypot(dx,dy); const ox = -dy/len*4, oy = dx/len*4;
+      const ln2 = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln2.setAttribute('x1',M.nodes[a].x+ox);ln2.setAttribute('y1',M.nodes[a].y+oy);
+      ln2.setAttribute('x2',M.nodes[b].x+ox);ln2.setAttribute('y2',M.nodes[b].y+oy);
+      ln2.setAttribute('stroke','#fff');ln2.setAttribute('stroke-width','1.5');
+      svg.appendChild(ln2);
+    }
+  });
+  M.nodes.forEach((p,i)=>{
+    const reached = hops[i]<=K;
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',15);
+    c.setAttribute('fill', i===root?'#c0392b':(reached?'#1a6b5a':'#ddd'));
+    c.setAttribute('stroke','#222');c.setAttribute('stroke-width','1.2');
+    svg.appendChild(c);
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',p.x);t.setAttribute('y',p.y+4);
+    t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff');
+    t.setAttribute('font-size','11');t.setAttribute('font-weight','700');
+    t.textContent = i===root ? '★' : (reached ? (p.el+hops[i]) : p.el);
+    svg.appendChild(t);
+  });
+  const reachedN = hops.filter(h=>h<=K).length;
+  const L = (window.I18n && I18n.get()) || (document.documentElement.lang==='en'?'en':'zh');
+  document.getElementById('gnnDesc').innerHTML = (L==='zh'?'從 ★ 原子出發，K='+K+' 輪後可達 ':'From ★ atom, after K='+K+' rounds: ')+'<strong>'+reachedN+'/'+N+'</strong>'+(L==='zh'?' 個原子':' atoms reached');
+  const os = document.getElementById('osAlert');
+  if(K>=5){ os.innerHTML = '<span style="color:#c0392b;font-weight:600">'+(L==='zh'?'⚠️ Over-smoothing 區域：K≥5，所有節點向量趨同，模型失去區辨力。實務 K=3 最佳。':'⚠️ Over-smoothing zone: K≥5, all node vectors converge, model loses expressivity. K=3 is the practical sweet spot.')+'</span>'; }
+  else if(K===4){ os.innerHTML = '<span style="color:#d97706;font-weight:600">'+(L==='zh'?'⚠ K=4 邊界區，建議加 JK-Net / GraphNorm。':'⚠ K=4 borderline; consider JK-Net / GraphNorm.')+'</span>'; }
+  else { os.innerHTML = '<span style="color:#1a6b5a">'+(L==='zh'?'✓ K='+K+' 在安全範圍':'✓ K='+K+' is in safe range')+'</span>'; }
+}
+document.getElementById('sliderK').addEventListener('input',drawMol1);
+document.getElementById('molPick').addEventListener('change',drawMol1);
+document.addEventListener('langchange',drawMol1);
+drawMol1();
+
+// ---------- Interactive 2: SMILES → graph (minimal parser) ----------
+function setSmi(s){document.getElementById('smiInput').value=s; parseSmiles();}
+function parseSmiles(){
+  const smi = document.getElementById('smiInput').value.trim();
+  // Minimal parser: handles single-letter atoms (C N O S P F Cl Br I), aromatic (c n o s), =, #, ring labels 1-9, branches ( )
+  const atoms = []; const bonds = [];
+  const ringMap = {}; let prev = -1; let nextBondOrder = 1; const stack = [];
+  let i = 0;
+  try {
+    while(i < smi.length){
+      const ch = smi[i];
+      if(ch==='('){ stack.push(prev); i++; continue; }
+      if(ch===')'){ prev = stack.pop(); i++; continue; }
+      if(ch==='='){ nextBondOrder = 2; i++; continue; }
+      if(ch==='#'){ nextBondOrder = 3; i++; continue; }
+      if(ch==='-'){ nextBondOrder = 1; i++; continue; }
+      if(/[0-9]/.test(ch)){
+        const r = ch;
+        if(ringMap[r]===undefined){ ringMap[r] = prev; }
+        else { bonds.push([ringMap[r], prev, 1]); delete ringMap[r]; }
+        i++; continue;
+      }
+      // two-letter halogens
+      let el;
+      if(ch==='C' && smi[i+1]==='l'){el='Cl'; i+=2;}
+      else if(ch==='B' && smi[i+1]==='r'){el='Br'; i+=2;}
+      else if(/[A-Z]/.test(ch)){ el = ch; i++; }
+      else if(/[a-z]/.test(ch)){ el = ch.toUpperCase(); i++; } // aromatic to uppercase for display
+      else { i++; continue; }
+      const idx = atoms.length;
+      atoms.push({el, x:0, y:0});
+      if(prev >= 0){ bonds.push([prev, idx, nextBondOrder]); }
+      prev = idx; nextBondOrder = 1;
+    }
+  } catch(e){ /* ignore */ }
+  // simple force-directed layout
+  const N = atoms.length;
+  if(N===0){ document.getElementById('smiSvg').innerHTML=''; document.getElementById('smiInfo').textContent='(empty)'; return; }
+  // initialize in circle
+  for(let j=0;j<N;j++){ const a = 2*Math.PI*j/N; atoms[j].x = 300 + 120*Math.cos(a); atoms[j].y = 160 + 100*Math.sin(a); }
+  // build adj
+  const adj = {}; for(let j=0;j<N;j++) adj[j]=[];
+  bonds.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a);});
+  // 80 iter force-directed
+  for(let it=0; it<80; it++){
+    const fx = Array(N).fill(0), fy = Array(N).fill(0);
+    for(let a=0; a<N; a++){
+      for(let b=a+1; b<N; b++){
+        const dx = atoms[b].x-atoms[a].x, dy = atoms[b].y-atoms[a].y;
+        const d2 = dx*dx+dy*dy+1; const d = Math.sqrt(d2);
+        const rep = 4000/d2; fx[a] -= rep*dx/d; fy[a] -= rep*dy/d; fx[b] += rep*dx/d; fy[b] += rep*dy/d;
+      }
+    }
+    bonds.forEach(([a,b])=>{
+      const dx = atoms[b].x-atoms[a].x, dy = atoms[b].y-atoms[a].y; const d = Math.sqrt(dx*dx+dy*dy)+0.01;
+      const att = (d-50)*0.15; fx[a] += att*dx/d; fy[a] += att*dy/d; fx[b] -= att*dx/d; fy[b] -= att*dy/d;
+    });
+    for(let j=0;j<N;j++){ atoms[j].x += fx[j]*0.05; atoms[j].y += fy[j]*0.05;
+      atoms[j].x = Math.max(30, Math.min(570, atoms[j].x));
+      atoms[j].y = Math.max(30, Math.min(290, atoms[j].y));
+    }
+  }
+  const svg = document.getElementById('smiSvg'); svg.innerHTML='';
+  bonds.forEach(([a,b,bo])=>{
+    const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1',atoms[a].x);ln.setAttribute('y1',atoms[a].y);
+    ln.setAttribute('x2',atoms[b].x);ln.setAttribute('y2',atoms[b].y);
+    ln.setAttribute('stroke','#666');ln.setAttribute('stroke-width', bo===2 ? '4' : (bo===3 ? '6' : '2'));
+    svg.appendChild(ln);
+    if(bo>=2){
+      const dx = atoms[b].x-atoms[a].x, dy = atoms[b].y-atoms[a].y; const len = Math.hypot(dx,dy);
+      const ox = -dy/len*4, oy = dx/len*4;
+      const ln2 = document.createElementNS('http://www.w3.org/2000/svg','line');
+      ln2.setAttribute('x1',atoms[a].x+ox);ln2.setAttribute('y1',atoms[a].y+oy);
+      ln2.setAttribute('x2',atoms[b].x+ox);ln2.setAttribute('y2',atoms[b].y+oy);
+      ln2.setAttribute('stroke','#fff');ln2.setAttribute('stroke-width','1.5');
+      svg.appendChild(ln2);
+    }
+  });
+  atoms.forEach((a,j)=>{
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',a.x);c.setAttribute('cy',a.y);c.setAttribute('r',13);
+    c.setAttribute('fill', elColor[a.el] || '#777');
+    c.setAttribute('stroke','#222');c.setAttribute('stroke-width','1.2');
+    svg.appendChild(c);
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',a.x);t.setAttribute('y',a.y+4);
+    t.setAttribute('text-anchor','middle');t.setAttribute('fill','#fff');
+    t.setAttribute('font-size','11');t.setAttribute('font-weight','700');
+    t.textContent = a.el;
+    svg.appendChild(t);
+  });
+  const L = (window.I18n && I18n.get()) || 'zh';
+  document.getElementById('smiInfo').innerHTML = (L==='zh'? 'Atoms ' : 'Atoms ') + '<strong>'+N+'</strong>' + (L==='zh'?'，Bonds ':', Bonds ') + '<strong>'+bonds.length+'</strong>' + (L==='zh'?'（極簡 parser；複雜立體化學/H+/同位素不支援）':' (minimal parser; no stereo / H+ / isotope support)');
+}
+document.getElementById('smiInput').addEventListener('input',parseSmiles);
+document.addEventListener('langchange',parseSmiles);
+parseSmiles();
+
+// ---------- Interactive 3: Applicability Domain confidence ----------
+let adChart = null;
+function drawAD(){
+  const sim = +document.getElementById('sliderSim').value / 100;
+  document.getElementById('valSim').textContent = sim.toFixed(2);
+  const prop = document.getElementById('admetPick').value;
+  // base RMSE in-distribution
+  const baseRMSE = {logS:0.4, logP:0.45, bbb:0.3, herg:0.35}[prop];
+  // RMSE blows up as similarity drops: RMSE = base * (1 + 6 * (1-sim)^2)
+  const rmse = baseRMSE * (1 + 6*Math.pow(1-sim,2));
+  // confidence ~ exp(-decay*(1-sim))
+  const conf = Math.exp(-3.5*(1-sim));
+  const L = (window.I18n && I18n.get()) || 'zh';
+  const adStatus = sim>=0.6 ? (L==='zh'?'✓ AD 內可信':'✓ Within AD') : sim>=0.35 ? (L==='zh'?'⚠ 邊界區，謹慎':'⚠ Borderline, caution') : (L==='zh'?'⛔ 超出 AD，不可靠':'⛔ Outside AD, untrustworthy');
+  const color = sim>=0.6 ? '#1a6b5a' : sim>=0.35 ? '#d97706' : '#c0392b';
+  document.getElementById('adInfo').innerHTML = '<span style="color:'+color+'">'+adStatus+'</span> &nbsp; · &nbsp; '+(L==='zh'?'RMSE ≈ ':'RMSE ≈ ')+'<strong>'+rmse.toFixed(2)+'</strong> &nbsp; · &nbsp; '+(L==='zh'?'信心 ':'Confidence ')+'<strong>'+(conf*100).toFixed(0)+'%</strong>';
+  // chart: predicted value with confidence interval as sim varies
+  const sims = []; const preds = []; const upper = []; const lower = [];
+  const center = {logS:-2.5, logP:2.5, bbb:0.5, herg:0.3}[prop];
+  for(let s=0; s<=1.001; s+=0.05){
+    const r = baseRMSE * (1 + 6*Math.pow(1-s,2));
+    sims.push(s.toFixed(2));
+    preds.push(center);
+    upper.push(center + 1.96*r);
+    lower.push(center - 1.96*r);
+  }
+  if(adChart){adChart.destroy();}
+  adChart = new Chart(document.getElementById('adChart'),{
+    type:'line',
+    data:{labels:sims, datasets:[
+      {label: (L==='zh'?'預測值':'Prediction'), data:preds, borderColor:'#1a6b5a', borderWidth:2, fill:false, pointRadius:0},
+      {label: '+1.96σ', data:upper, borderColor:'#c0392b', borderDash:[6,4], borderWidth:1.5, fill:'+1', backgroundColor:'rgba(192,57,43,0.07)', pointRadius:0},
+      {label: '−1.96σ', data:lower, borderColor:'#c0392b', borderDash:[6,4], borderWidth:1.5, fill:false, pointRadius:0},
+      {label: (L==='zh'?'目前位置':'Current'), data: sims.map(s => parseFloat(s)===Math.round(sim*20)/20 ? center : null), backgroundColor:'#d97706', borderColor:'#d97706', pointRadius:8, type:'scatter', showLine:false}
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{
+        x:{title:{display:true,text:(L==='zh'?'與訓練集 Tanimoto 相似度':'Tanimoto similarity to training')}},
+        y:{title:{display:true,text:(L==='zh'?'預測值 (附 95% CI)':'Prediction (with 95% CI)')}}
+      },
+      plugins:{ legend:{position:'bottom'} }
+    }
+  });
+}
+document.getElementById('sliderSim').addEventListener('input',drawAD);
+document.getElementById('admetPick').addEventListener('change',drawAD);
+document.addEventListener('langchange',drawAD);
+drawAD();
+
+// ---------- Interactive 4: Drug-Target Binding ----------
+function drawDock(){
+  const dx = +document.getElementById('sliderDX').value;
+  const dy = +document.getElementById('sliderDY').value;
+  const dr = +document.getElementById('sliderDR').value;
+  document.getElementById('valDX').textContent = dx;
+  document.getElementById('valDY').textContent = dy;
+  document.getElementById('valDR').textContent = dr;
+  const ftD = document.getElementById('ftDonor').checked;
+  const ftA = document.getElementById('ftAcceptor').checked;
+  const ftH = document.getElementById('ftHydro').checked;
+  const svg = document.getElementById('dockSvg'); svg.innerHTML='';
+  // pocket = arc
+  const pocket = document.createElementNS('http://www.w3.org/2000/svg','path');
+  pocket.setAttribute('d','M 100,150 Q 100,40 300,40 Q 500,40 500,150 Q 500,260 300,260 Q 100,260 100,150 Z');
+  pocket.setAttribute('fill','rgba(180,200,220,0.4)');
+  pocket.setAttribute('stroke','#345');
+  pocket.setAttribute('stroke-width','2');
+  svg.appendChild(pocket);
+  const labelP = document.createElementNS('http://www.w3.org/2000/svg','text');
+  labelP.setAttribute('x',300);labelP.setAttribute('y',32);labelP.setAttribute('text-anchor','middle');
+  labelP.setAttribute('font-size','12');labelP.setAttribute('fill','#234');labelP.setAttribute('font-weight','600');
+  labelP.textContent = 'Protein pocket';
+  svg.appendChild(labelP);
+  // 3 polar residues (yellow): Asp(acceptor-like), Lys(donor-like), Phe(hydrophobe)
+  const residues = [
+    {x:180, y:100, type:'A', name:'Asp'},   // pairs with donor
+    {x:420, y:100, type:'D', name:'Lys'},   // pairs with acceptor
+    {x:300, y:230, type:'H', name:'Phe'}    // pairs with hydrophobe
+  ];
+  residues.forEach(r=>{
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',r.x);c.setAttribute('cy',r.y);c.setAttribute('r',12);
+    c.setAttribute('fill','#f0c040');c.setAttribute('stroke','#a67900');c.setAttribute('stroke-width','1.5');
+    svg.appendChild(c);
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',r.x);t.setAttribute('y',r.y+4);t.setAttribute('text-anchor','middle');
+    t.setAttribute('font-size','10');t.setAttribute('fill','#000');t.setAttribute('font-weight','600');
+    t.textContent = r.name;
+    svg.appendChild(t);
+  });
+  // ligand: three features around center (300+dx, 150+dy), rotated by dr
+  const cx = 300+dx, cy = 150+dy;
+  const rad = dr*Math.PI/180;
+  const feats = [];
+  if(ftD) feats.push({type:'D', dx:-30, dy:0, color:'#1e6fbf', label:'D'});
+  if(ftA) feats.push({type:'A', dx:30, dy:0, color:'#c0392b', label:'A'});
+  if(ftH) feats.push({type:'H', dx:0, dy:25, color:'#777', label:'H'});
+  // backbone connecting points (rotated)
+  const pts = feats.map(f=>{
+    const rx = f.dx*Math.cos(rad) - f.dy*Math.sin(rad);
+    const ry = f.dx*Math.sin(rad) + f.dy*Math.cos(rad);
+    return {x:cx+rx, y:cy+ry, color:f.color, label:f.label, type:f.type};
+  });
+  // backbone bonds
+  for(let i=0;i<pts.length-1;i++){
+    const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1',pts[i].x);ln.setAttribute('y1',pts[i].y);
+    ln.setAttribute('x2',pts[i+1].x);ln.setAttribute('y2',pts[i+1].y);
+    ln.setAttribute('stroke','#444');ln.setAttribute('stroke-width','2');
+    svg.appendChild(ln);
+  }
+  pts.forEach(p=>{
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',11);
+    c.setAttribute('fill',p.color);c.setAttribute('stroke','#222');c.setAttribute('stroke-width','1.5');
+    svg.appendChild(c);
+    const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',p.x);t.setAttribute('y',p.y+4);t.setAttribute('text-anchor','middle');
+    t.setAttribute('font-size','11');t.setAttribute('fill','#fff');t.setAttribute('font-weight','700');
+    t.textContent = p.label;
+    svg.appendChild(t);
+  });
+  // scoring: pair complementary features; score = sum over matched pairs of (1 - dist/optimal)
+  let score = 0; const matches = [];
+  pts.forEach(p=>{
+    const tgt = residues.find(r => r.type===p.type);
+    if(tgt){
+      const d = Math.hypot(p.x-tgt.x, p.y-tgt.y);
+      const contrib = Math.max(0, 1 - d/120) * 4; // up to ~4 kcal/mol per pair
+      score -= contrib; // binding energy, lower = better
+      if(d<150){
+        const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+        ln.setAttribute('x1',p.x);ln.setAttribute('y1',p.y);
+        ln.setAttribute('x2',tgt.x);ln.setAttribute('y2',tgt.y);
+        ln.setAttribute('stroke',p.color);ln.setAttribute('stroke-width','1.5');
+        ln.setAttribute('stroke-dasharray','4,4');ln.setAttribute('opacity','0.6');
+        svg.appendChild(ln);
+      }
+      matches.push({type:p.type, d:d.toFixed(0), contrib:contrib.toFixed(2)});
+    }
+  });
+  const L = (window.I18n && I18n.get()) || 'zh';
+  const qual = score < -8 ? (L==='zh'?'✓ 強結合':'✓ Strong binding') : score < -4 ? (L==='zh'?'~ 中等結合':'~ Moderate binding') : (L==='zh'?'⛔ 弱/無結合':'⛔ Weak / no binding');
+  document.getElementById('dockInfo').innerHTML = (L==='zh'?'Binding score (toy ΔG ≈ ':'Binding score (toy ΔG ≈ ')+'<strong>'+score.toFixed(2)+' kcal/mol</strong>) · '+qual;
+}
+['sliderDX','sliderDY','sliderDR'].forEach(id=>document.getElementById(id).addEventListener('input',drawDock));
+['ftDonor','ftAcceptor','ftHydro'].forEach(id=>document.getElementById(id).addEventListener('change',drawDock));
+document.addEventListener('langchange',drawDock);
+drawDock();
+
+// ---------- FAQ accordion ----------
+document.querySelectorAll(".faq-q").forEach(btn=>btn.addEventListener("click",()=>{btn.classList.toggle("open");btn.nextElementSibling.classList.toggle("open");}));
+
+// ---------- Quiz ----------
+window._QF={zh:{
+  q1_y:'正確！等變 GNN 內建幾何對稱性，不需資料增強就能學到一致預測。',
+  q1_n:'答案是 C。等變性保證物理一致並提升資料效率。',
+  q2_y:'正確！每輪傳播範圍 +1 hop，K 輪 = K hop。',
+  q2_n:'答案是 B。message passing 每輪向外擴 1 跳，K 輪 = K 跳。',
+  q3_y:'正確！scaffold split 防止近親洩漏，更貼近真實的 prospective screen。',
+  q3_n:'答案是 C。random split 在小分子資料上常嚴重灌水 AUC。',
+  q4_y:'正確！halicin (SU3327) 是 2020 年 Stokes et al. 用 Chemprop 從 ZINC 篩出，對多重抗藥菌有效。',
+  q4_n:'答案是 B。halicin 出自 Stokes 2020 Cell 論文。',
+  q5_y:'正確！DiffDock 在 SE(3) × torsion-product 流形上做 diffusion——這就是它的核心創新。',
+  q5_n:'答案是 A。DiffDock 不是在歐氏空間採樣，而是在 SE(3) × torsion 流形。',
+  q6_y:'正確！ECFP 對新 scaffold 表現差且不可微，不能用來反向設計分子。',
+  q6_n:'答案是 C。ECFP 是 hash 後的 bit 向量，不可微也丟失全局拓樸。',
+  q7_y:'正確！K>4 後所有節點向量趨同，模型失去區辨力。實務 K=3 最佳。',
+  q7_n:'答案是 B。K 太大導致過度平滑，加 JK-Net / GraphNorm 可緩解。',
+  q8_y:'正確！SA score (Ertl 2009) 與 retrosynthesis 模型是公認的可合成性評分。',
+  q8_n:'答案是 D。QED / logP / Lipinski 是類藥性指標，不評估「能不能合成」。'
+},en:{
+  q1_y:'Correct — equivariant GNNs bake in geometric symmetry, achieving consistent predictions without augmentation.',
+  q1_n:'Answer: C. Equivariance ensures physical consistency and data efficiency.',
+  q2_y:'Correct — each round extends 1 hop, K rounds = K hops.',
+  q2_n:'Answer: B. Message passing reaches K-hop neighbors after K rounds.',
+  q3_y:'Correct — scaffold split prevents close-analog leakage and reflects real prospective screening.',
+  q3_n:'Answer: C. Random split often inflates AUC on small molecule data.',
+  q4_y:'Correct — halicin (SU3327) was discovered by Stokes 2020 (Cell) using Chemprop on ZINC.',
+  q4_n:'Answer: B. halicin comes from Stokes 2020 Cell paper.',
+  q5_y:'Correct — DiffDock diffuses on the SE(3) × torsion-product manifold; that is its core innovation.',
+  q5_n:'Answer: A. DiffDock samples on SE(3) × torsion, not raw Euclidean space.',
+  q6_y:'Correct — ECFP is poor on novel scaffolds and is non-differentiable, blocking inverse design.',
+  q6_n:'Answer: C. ECFP is a hashed bit vector — non-differentiable, loses global topology.',
+  q7_y:'Correct — beyond K=4 all node vectors converge, model loses expressivity. K=3 is the sweet spot.',
+  q7_n:'Answer: B. Too-large K causes over-smoothing; JK-Net / GraphNorm helps.',
+  q8_y:'Correct — SA score (Ertl 2009) and retrosynthesis models are the accepted synthesizability metrics.',
+  q8_n:'Answer: D. QED / logP / Lipinski measure drug-likeness, not "can we make it".'
+}};
+const QF=window._QF||{};
+document.querySelectorAll(".quiz-q").forEach((q,qi)=>{
+  const ans=+q.dataset.answer;
+  q.querySelectorAll(".quiz-opt").forEach(o=>{
+    o.addEventListener("click",()=>{
+      if(q.classList.contains("answered"))return;
+      q.classList.add("answered");
+      const fb=document.getElementById("fb"+(qi+1));
+      const ok=+o.dataset.idx===ans;
+      o.classList.add(ok?"correct":"wrong");
+      if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");
+      const L=(window.I18n && I18n.get())||'zh';
+      fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");
+      fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");
+    });
+  });
+});
+</script>
+</body></html>

@@ -3,46 +3,231 @@
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 2 / 14</div><h1 data-zh="神經網路基礎" data-en="Neural Network Foundations">神經網路基礎</h1><p class="subtitle" data-lang="zh">從感知器到多層感知器（MLP）——理解前向傳播與通用近似定理。</p><p class="subtitle" data-lang="en">From the perceptron to the MLP — forward propagation and the universal approximation theorem.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 2 / 14</div><h1 data-zh="神經網路基礎" data-en="Neural Network Foundations">神經網路基礎</h1><p class="subtitle" data-lang="zh">從單顆神經元到多層感知器（MLP）——理解前向傳播、激活函數、通用近似定理與初始化的全貌。</p><p class="subtitle" data-lang="en">From a single neuron to the multi-layer perceptron — forward propagation, activations, universal approximation, and initialization in one chapter.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="核心概念" data-en="CONCEPT">核心概念</div><h2 data-zh="人工神經元" data-en="Artificial Neuron">人工神經元</h2>
-<div data-lang="zh"><p>單個神經元接收輸入向量 <span class="eq-inline">x ∈ ℝⁿ</span>，計算線性組合再經過<strong>激活函數</strong>。這是整個 DL 的基本單元。</p></div>
-<div data-lang="en"><p>A single neuron takes input <span class="eq-inline">x ∈ ℝⁿ</span>, computes a linear combination, then applies a nonlinear <strong>activation</strong>. This is the atom of deep learning.</p></div>
 
-<div class="math-block"><span class="math-label">EQ 2.1 · Neuron output</span>
-<div style="font-size:1.1rem;text-align:center;padding:8px 0;">
-y = σ( <strong>w</strong>ᵀ <strong>x</strong> + b ) = σ( Σᵢ wᵢ xᵢ + b )
-</div>
-<div class="math-note" data-lang="zh"><strong>w</strong> 為權重向量，<strong>b</strong> 為偏置，σ 為激活函數。若 σ=sign 即為 Rosenblatt 1958 年提出的感知器；若 σ=ReLU/sigmoid/tanh，則為現代神經元。</div>
-<div class="math-note" data-lang="en"><strong>w</strong> are weights, <strong>b</strong> is bias, σ is the activation. With σ=sign you get Rosenblatt's 1958 perceptron; with σ=ReLU/sigmoid/tanh you get a modern neuron.</div>
+<div class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="概覽：為什麼要模擬神經元？" data-en="Overview: Why model neurons?">概覽：為什麼要模擬神經元？</a></li>
+<li><a href="#biovsart" data-zh="生物 vs 人工神經元" data-en="Biological vs Artificial Neurons">生物 vs 人工神經元</a></li>
+<li><a href="#math" data-zh="人工神經元的數學" data-en="Math of an Artificial Neuron">人工神經元的數學</a></li>
+<li><a href="#timeline" data-zh="歷史脈絡（1943→2020s）" data-en="Historical Context (1943→2020s)">歷史脈絡</a></li>
+<li><a href="#activations" data-zh="激活函數百科" data-en="Activation Function Encyclopedia">激活函數百科</a></li>
+<li><a href="#interact1" data-zh="互動：激活函數視覺化" data-en="Interactive: Activation Visualizer">互動：激活函數視覺化</a></li>
+<li><a href="#interact2" data-zh="互動：感知器決策邊界" data-en="Interactive: Perceptron Boundary">互動：感知器決策邊界</a></li>
+<li><a href="#interact3" data-zh="互動：MLP 解 XOR" data-en="Interactive: MLP solves XOR">互動：MLP 解 XOR</a></li>
+<li><a href="#mlp" data-zh="MLP 架構深入" data-en="MLP Architecture Deep-Dive">MLP 架構深入</a></li>
+<li><a href="#uat" data-zh="通用近似定理" data-en="Universal Approximation">通用近似定理</a></li>
+<li><a href="#depthwidth" data-zh="深度 vs 寬度" data-en="Depth vs Width">深度 vs 寬度</a></li>
+<li><a href="#init" data-zh="初始化方法" data-en="Weight Initialization">初始化方法</a></li>
+<li><a href="#glossary" data-zh="名詞表" data-en="Glossary">名詞表</a></li>
+<li><a href="#pitfalls" data-zh="常見陷阱" data-en="Common Pitfalls">常見陷阱</a></li>
+<li><a href="#discussion" data-zh="討論點" data-en="Discussion Points">討論點</a></li>
+<li><a href="#cases" data-zh="案例研究" data-en="Case Studies">案例研究</a></li>
+<li><a href="#bio" data-zh="生物應用" data-en="Bio Applications">生物應用</a></li>
+<li><a href="#code" data-zh="程式碼範例" data-en="Code Examples">程式碼範例</a></li>
+<li><a href="#faq" data-zh="FAQ" data-en="FAQ">FAQ</a></li>
+<li><a href="#further" data-zh="延伸閱讀" data-en="Further Reading">延伸閱讀</a></li>
+<li><a href="#quiz" data-zh="自我檢測" data-en="Self-Check">自我檢測</a></li>
+</ol>
 </div>
 
-<h3 data-zh="常見激活函數" data-en="Common Activations">常見激活函數</h3>
-<table class="comp-table">
-<thead><tr><th>Name</th><th>Formula</th><th data-zh="特性" data-en="Property">特性</th></tr></thead>
-<tbody>
-<tr><td>Sigmoid</td><td>σ(x)=1/(1+e⁻ˣ)</td><td data-zh="輸出 0–1，易飽和導致梯度消失" data-en="Output 0–1, saturates → vanishing gradient">易飽和</td></tr>
-<tr><td>tanh</td><td>(eˣ−e⁻ˣ)/(eˣ+e⁻ˣ)</td><td data-zh="零中心，但仍會飽和" data-en="Zero-centered but still saturates">零中心</td></tr>
-<tr><td>ReLU</td><td>max(0, x)</td><td data-zh="計算快，不飽和但有 dying ReLU" data-en="Fast, no upper saturation but dying ReLU">主流選擇</td></tr>
-<tr><td>LeakyReLU</td><td>max(αx, x), α=0.01</td><td data-zh="解決 dying ReLU" data-en="Mitigates dying ReLU">改進版</td></tr>
-<tr><td>GELU</td><td>x·Φ(x)</td><td data-zh="Transformer/BERT 採用，平滑近似 ReLU" data-en="Used in Transformer/BERT, smooth ReLU">Smooth</td></tr>
-<tr><td>Swish/SiLU</td><td>x·σ(x)</td><td data-zh="EfficientNet、AlphaFold 採用" data-en="Used in EfficientNet, AlphaFold">Self-gated</td></tr>
-<tr><td>Softmax</td><td>eˣⁱ/Σⱼeˣʲ</td><td data-zh="多類分類輸出層" data-en="Multi-class classification output">分類用</td></tr>
-</tbody></table>
+<section class="section" id="overview"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="為什麼要模擬神經元？" data-en="Why model neurons?">為什麼要模擬神經元？</span></h2>
+<div data-lang="zh"><p>1940 年代，神經生理學家發現大腦由約 860 億顆神經元構成，每顆神經元接收多個輸入訊號，當輸入總和超過一個閾值就會「發火」（fire），把訊號傳遞給下游。這個「<strong>多輸入 → 加總 → 閾值 → 輸出</strong>」的簡潔行為，啟發了人工神經元的設計。</p><p>關鍵動機並不是「模仿大腦」（artificial neuron 與生物神經元差距巨大），而是發現：把大量這種簡單、可微分的單元堆疊起來，搭配反向傳播，就能學到非常複雜的函數。MLP 是 DL 一切架構（CNN、RNN、Transformer）的<strong>基本骨架</strong>——Transformer 的 FFN 子層、Vision Transformer 的 patch embedding、AlphaFold 的最終預測 head，本質都是 MLP。</p></div>
+<div data-lang="en"><p>In the 1940s, neuroscientists realized that the brain has ~86 billion neurons, each accepting many input signals; when the weighted sum exceeds a threshold, it <em>fires</em> and propagates a signal downstream. This "<strong>many-in → sum → threshold → out</strong>" pattern inspired the artificial neuron.</p><p>The motivation is not to truly mimic biology (artificial neurons are crude caricatures) but to exploit a discovery: stack many simple, differentiable units and train with backprop, and the result can learn surprisingly complex functions. The MLP is the <strong>skeleton</strong> behind every modern architecture — the FFN sub-layer in a Transformer, the patch embedding in a ViT, the final prediction head of AlphaFold are all MLPs in disguise.</p></div>
+
+<div class="analogy-box" data-lang-marker="zh">
+<h4>🎯 投票委員會 / Voting committee</h4>
+<p data-lang="zh">想像一位神經元像是「投票委員會」：每位委員（輸入特徵 xᵢ）有不同的權重 wᵢ（資深委員票數更多）。委員會把所有加權選票加總、再加上一個「事先傾向」b（偏置 bias）；最後由一位主席（激活函數 σ）決定：總和夠不夠喊「通過」？輸出的就是激活值 y = σ(Σwᵢxᵢ + b)。</p>
+<p data-lang="en">Picture a neuron as a <em>voting committee</em>: each voter (input feature xᵢ) has a different vote-weight wᵢ (senior voters count more). The committee sums all weighted votes plus a prior bias b; then a chairperson (the activation σ) decides whether the total is strong enough to fire a "yes". The output is y = σ(Σwᵢxᵢ + b).</p>
+</div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="架構" data-en="ARCHITECTURE">架構</div><h2 data-zh="MLP：多層感知器" data-en="MLP: Multi-Layer Perceptron">MLP：多層感知器</h2>
-<div data-lang="zh"><p>把神經元組成層（layer），多層堆疊就是 MLP（也叫 fully connected network、dense network）。前向傳播是一連串「線性 → 非線性」的合成。</p></div>
-<div data-lang="en"><p>Stacking neurons into layers gives an MLP (a.k.a. fully connected / dense network). Forward propagation is a chain of "linear → nonlinear" compositions.</p></div>
+<section class="section" id="biovsart"><div class="section-label" data-zh="對比" data-en="COMPARE">對比</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="生物 vs 人工神經元" data-en="Biological vs Artificial Neurons">生物 vs 人工神經元</span></h2>
+<div data-lang="zh"><p>許多入門書把人工神經元說成「大腦的數學模型」——這是行銷話術。真正的生物神經元複雜得多：發火是<strong>隨機的、非同步的、有時間動力學的</strong>，而人工神經元是<strong>確定性、批次同步、無時間維度</strong>的浮點數計算。</p></div>
+<div data-lang="en"><p>Many intros call the artificial neuron "a mathematical model of the brain" — that's marketing. Real biological neurons are far richer: firing is <strong>stochastic, asynchronous, and time-dependent</strong>, while artificial neurons are <strong>deterministic, batch-synchronous, time-less</strong> floating-point math.</p></div>
 
-<div class="math-block"><span class="math-label">EQ 2.2 · Forward pass (layer l)</span>
+<div class="compare-twoside">
+<div class="cmp-pane good"><h5 data-zh="共同之處 Similarities" data-en="Similarities">共同之處 Similarities</h5>
+<ul>
+<li data-lang="zh">多輸入加權求和（突觸權重 ↔ wᵢ）。</li>
+<li data-lang="en">Many weighted inputs (synaptic weights ↔ wᵢ).</li>
+<li data-lang="zh">有閾值/門檻才有輸出（膜電位 ↔ bias）。</li>
+<li data-lang="en">A threshold-like gate (membrane potential ↔ bias).</li>
+<li data-lang="zh">輸出可被下游使用（軸突 ↔ 下一層輸入）。</li>
+<li data-lang="en">Output feeds downstream units (axon ↔ next layer).</li>
+<li data-lang="zh">學習透過調整連接強度（LTP ↔ 梯度更新 wᵢ）。</li>
+<li data-lang="en">Learning adjusts connection strength (LTP ↔ gradient updates of wᵢ).</li>
+</ul></div>
+<div class="cmp-pane bad"><h5 data-zh="關鍵差異 Crucial Differences" data-en="Crucial Differences">關鍵差異 Crucial Differences</h5>
+<ul>
+<li data-lang="zh">生物神經元發放<strong>離散尖峰</strong>（spike），人工神經元輸出<strong>連續浮點</strong>。</li>
+<li data-lang="en">Biological neurons emit <strong>discrete spikes</strong>; artificial neurons output <strong>continuous floats</strong>.</li>
+<li data-lang="zh">生物神經元<strong>非同步、隨機</strong>；人工神經元<strong>同步、確定性</strong>。</li>
+<li data-lang="en">Biological neurons are <strong>asynchronous and stochastic</strong>; artificial ones are <strong>synchronous and deterministic</strong>.</li>
+<li data-lang="zh">生物有時間動力學（refractory period、STDP）；人工無時間維度（除非用 RNN/SNN）。</li>
+<li data-lang="en">Biology has temporal dynamics (refractory period, STDP); artificial nets have no time axis (unless RNN/SNN).</li>
+<li data-lang="zh">生物學習機制（Hebb、predictive coding）<strong>不是</strong>反向傳播。</li>
+<li data-lang="en">Biological learning (Hebb, predictive coding) is <strong>not</strong> backpropagation.</li>
+<li data-lang="zh">大腦約 20 W、人工 GPU 訓練數百 kW。</li>
+<li data-lang="en">The brain runs on ~20 W; training a GPU cluster takes hundreds of kW.</li>
+</ul></div>
+</div>
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">所以「人工神經網路像大腦」是寬鬆的隱喻，真正讓 DL 成功的是<strong>可微分、可規模化的合成函數</strong>——而不是與神經科學的相似度。</div><div data-lang="en">So "ANNs are like the brain" is a loose metaphor. DL's success comes from being <strong>differentiable and scalable composition</strong>, not from neuroscientific fidelity.</div></div>
+</section>
+
+<section class="section" id="math"><div class="section-label" data-zh="數學" data-en="MATH">數學</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="人工神經元的數學" data-en="Math of an Artificial Neuron">人工神經元的數學</span></h2>
+<div data-lang="zh"><p>單顆神經元接收輸入向量 <span class="eq-inline">x ∈ ℝⁿ</span>，內含 n 個特徵；學習得到的權重向量 <span class="eq-inline">w ∈ ℝⁿ</span> 與偏置 <span class="eq-inline">b ∈ ℝ</span>；輸出是一個純量 y。</p></div>
+<div data-lang="en"><p>A neuron takes input vector <span class="eq-inline">x ∈ ℝⁿ</span> with n features; learnable parameters are weights <span class="eq-inline">w ∈ ℝⁿ</span> and bias <span class="eq-inline">b ∈ ℝ</span>; the output is a scalar y.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 2.1 · Neuron output (scalar form)</span>
+<div style="font-size:1.15rem;text-align:center;padding:10px 0;">
+y = σ( <strong>w</strong>ᵀ <strong>x</strong> + b ) = σ( Σᵢ wᵢ xᵢ + b )
+</div>
+<div class="math-note" data-lang="zh">三個步驟：(1) 線性組合 z = Σ wᵢxᵢ + b — 等同「加權投票 + 事前傾向」；(2) 非線性 σ(z) — 加入決策曲線；(3) 輸出 y 傳給下一顆神經元。沒有 σ 的話，無論堆幾層都只是線性映射。</div>
+<div class="math-note" data-lang="en">Three steps: (1) linear combination z = Σ wᵢxᵢ + b — a weighted vote plus prior; (2) nonlinearity σ(z) — the decision curve; (3) output y feeds downstream. Without σ, any stack of layers collapses to one linear map.</div>
+</div>
+
+<div class="derive-step"><span class="ds-num">1</span><div class="ds-body" data-lang="zh">先看「<strong>加權投票</strong>」：把 n 個輸入乘上各自的權重再相加，<code>z = w₁x₁ + w₂x₂ + … + wₙxₙ</code>。權重大表示該特徵影響力強，可正可負（正向支持、負向反對）。</div><div class="ds-body" data-lang="en">Step 1 — <strong>weighted vote</strong>: multiply each input by its weight and sum, <code>z = w₁x₁ + w₂x₂ + … + wₙxₙ</code>. Large positive weight = strong support; negative = opposition.</div></div>
+<div class="derive-step"><span class="ds-num">2</span><div class="ds-body" data-lang="zh">加偏置 b：可視為決策邊界的平移量。若 b 很大，即使所有 x 為 0 神經元仍能激活（偏好預測「是」）；若 b 很負則需要更強輸入才激活。</div><div class="ds-body" data-lang="en">Step 2 — add bias b: this shifts the decision boundary. Large b means the neuron fires even when all xᵢ=0 (prior toward "yes"); strongly negative b raises the activation threshold.</div></div>
+<div class="derive-step"><span class="ds-num">3</span><div class="ds-body" data-lang="zh">套用激活 σ：若 σ=sign(·) 即 1958 年 Rosenblatt 的感知器（硬閾值）；若 σ=ReLU/sigmoid/tanh/GELU 即現代神經元（軟可微）。</div><div class="ds-body" data-lang="en">Step 3 — apply σ: σ=sign(·) gives Rosenblatt's 1958 perceptron (hard threshold); σ=ReLU/sigmoid/tanh/GELU gives a modern, differentiable neuron.</div></div>
+<div class="derive-step"><span class="ds-num">4</span><div class="ds-body" data-lang="zh">推廣到一整層：把 n 顆神經元堆成一層，權重變矩陣 <strong>W</strong>，輸出變向量 <strong>a</strong>=σ(<strong>W</strong>x+<strong>b</strong>)。這就是 fully-connected / dense 層。</div><div class="ds-body" data-lang="en">Step 4 — generalize to a layer: stack m neurons, weights become a matrix <strong>W</strong>, output is a vector <strong>a</strong>=σ(<strong>W</strong>x+<strong>b</strong>). This is the fully-connected / dense layer.</div></div>
+
+<div class="math-block"><span class="math-label">EQ 2.2 · Forward pass for layer ℓ (vectorized)</span>
 <div style="font-size:1.1rem;text-align:center;padding:8px 0;">
-<strong>z</strong>⁽ˡ⁾ = <strong>W</strong>⁽ˡ⁾ <strong>a</strong>⁽ˡ⁻¹⁾ + <strong>b</strong>⁽ˡ⁾ &nbsp;&nbsp;,&nbsp;&nbsp; <strong>a</strong>⁽ˡ⁾ = σ⁽ˡ⁾(<strong>z</strong>⁽ˡ⁾)
+<strong>z</strong>⁽ˡ⁾ = <strong>W</strong>⁽ˡ⁾ <strong>a</strong>⁽ˡ⁻¹⁾ + <strong>b</strong>⁽ˡ⁾ &nbsp;,&nbsp; <strong>a</strong>⁽ˡ⁾ = σ⁽ˡ⁾(<strong>z</strong>⁽ˡ⁾)
 </div>
-<div class="math-note" data-lang="zh"><strong>W</strong>⁽ˡ⁾ ∈ ℝ<sup>nₗ×nₗ₋₁</sup> 為權重矩陣，<strong>a</strong>⁽⁰⁾=<strong>x</strong> 為輸入，<strong>a</strong>⁽ᴸ⁾ 為網路輸出。每層作用後維度從 nₗ₋₁ 變到 nₗ。</div>
-<div class="math-note" data-lang="en"><strong>W</strong>⁽ˡ⁾ ∈ ℝ<sup>nₗ×nₗ₋₁</sup> is the weight matrix, <strong>a</strong>⁽⁰⁾=<strong>x</strong> is the input, <strong>a</strong>⁽ᴸ⁾ is the network output. Each layer maps from nₗ₋₁ to nₗ.</div>
+<div class="math-note" data-lang="zh"><strong>W</strong>⁽ˡ⁾ ∈ ℝ<sup>nₗ×nₗ₋₁</sup>，<strong>a</strong>⁽⁰⁾=<strong>x</strong> 為輸入，<strong>a</strong>⁽ᴸ⁾ 為輸出。整個 MLP 是 a^L = σ(W^L σ(W^(L-1) ⋯ σ(W^1 x + b^1) ⋯) + b^L) ——一連串的「線性 → 非線性」合成。</div>
+<div class="math-note" data-lang="en"><strong>W</strong>⁽ˡ⁾ ∈ ℝ<sup>nₗ×nₗ₋₁</sup>, <strong>a</strong>⁽⁰⁾=<strong>x</strong> is input, <strong>a</strong>⁽ᴸ⁾ is output. The whole MLP is a^L = σ(W^L σ(W^(L-1) ⋯ σ(W^1 x + b^1) ⋯) + b^L) — a chain of "linear→nonlinear" compositions.</div>
 </div>
+</section>
+
+<section class="section" id="timeline"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="歷史脈絡（1943 → 2020s）" data-en="Historical Context (1943 → 2020s)">歷史脈絡（1943 → 2020s）</span></h2>
+
+<div class="timeline">
+<div class="tl-event milestone"><span class="tl-year">1943</span><h4 data-zh="McCulloch–Pitts 神經元" data-en="McCulloch–Pitts neuron">McCulloch–Pitts 神經元</h4><p data-lang="zh">Warren McCulloch（神經生理學家）與 Walter Pitts（數學邏輯家）合作，提出二元邏輯神經元——輸出 0/1，可組合成任何布林函數。這是「神經 + 計算」的奠基論文。</p><p data-lang="en">Warren McCulloch (neuroscientist) and Walter Pitts (logician) proposed a binary logic neuron — 0/1 output, capable of computing any Boolean function. The founding paper of neuro-computing.</p></div>
+<div class="tl-event milestone"><span class="tl-year">1958</span><h4 data-zh="Rosenblatt's Perceptron Mark I" data-en="Rosenblatt's Perceptron Mark I">Rosenblatt's Perceptron Mark I</h4><p data-lang="zh">Frank Rosenblatt 把神經元變成可學習機器（學習率 + 規則更新），並造出實體機器 Mark I，能從像素學會辨識字母。當時《紐約時報》宣稱機器將能「走、講話、寫」——預言提早了 60 年。</p><p data-lang="en">Frank Rosenblatt turned the neuron into a learning machine (with a learning rule) and built the physical Mark I perceptron that recognized letters from pixels. The New York Times claimed it would soon "walk, talk, see, write" — a 60-year-early forecast.</p></div>
+<div class="tl-event"><span class="tl-year">1969</span><h4 data-zh="Minsky–Papert XOR 批判" data-en="Minsky–Papert XOR critique">Minsky–Papert XOR 批判</h4><p data-lang="zh">Marvin Minsky 與 Seymour Papert 出版《Perceptrons》，證明單層感知器無法表示 XOR——觸發第一次「AI 寒冬」，神經網路研究幾乎停擺 15 年。</p><p data-lang="en">Minsky and Papert's "Perceptrons" proved that single-layer perceptrons cannot represent XOR — triggering the first "AI winter" that stalled neural research for ~15 years.</p></div>
+<div class="tl-event milestone"><span class="tl-year">1986</span><h4 data-zh="反向傳播復興" data-en="Backprop revival">反向傳播復興</h4><p data-lang="zh">Rumelhart, Hinton, Williams 在 Nature 上發表 backprop（雖然 Werbos 1974、Linnainmaa 1970 早有雛形）。多層網路能訓練了，XOR 不再是障礙。</p><p data-lang="en">Rumelhart, Hinton & Williams published backprop in Nature (Werbos 1974 and Linnainmaa 1970 had earlier versions). Multi-layer nets became trainable — XOR was no longer a wall.</p></div>
+<div class="tl-event"><span class="tl-year">2006</span><h4 data-zh="Deep Belief Networks" data-en="Deep Belief Networks">Deep Belief Networks</h4><p data-lang="zh">Hinton & Salakhutdinov 用「貪婪層級預訓練」突破深度網路訓練難題，重新點燃學術界對深度學習的興趣，「DL」一詞開始流行。</p><p data-lang="en">Hinton & Salakhutdinov used greedy layer-wise pretraining to escape deep-net training difficulties, reigniting academic interest. The term "deep learning" went mainstream.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2012</span><h4 data-zh="AlexNet — ImageNet 革命" data-en="AlexNet — ImageNet revolution">AlexNet — ImageNet 革命</h4><p data-lang="zh">Krizhevsky, Sutskever, Hinton 在 ImageNet 把錯誤率從 26% 砍到 15%，靠的是 ReLU + GPU + Dropout。深度學習正式統治電腦視覺。</p><p data-lang="en">Krizhevsky, Sutskever & Hinton cut ImageNet error from 26% → 15% using ReLU + GPU + Dropout. Deep learning took over computer vision overnight.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2017</span><h4 data-zh="Transformer 「Attention is All You Need」" data-en="Transformer">Transformer</h4><p data-lang="zh">Vaswani et al. 用 self-attention + 大量 MLP（FFN sublayer）擊敗 RNN。注意：Transformer 的 FFN 本質就是兩層 MLP。</p><p data-lang="en">Vaswani et al. used self-attention + many MLPs (FFN sublayers) to beat RNNs. Note: the Transformer's FFN is literally a 2-layer MLP.</p></div></div>
+<div class="tl-event milestone"><span class="tl-year">2020s</span><h4 data-zh="Scaling Era — GPT、AlphaFold、ESM" data-en="Scaling Era — GPT, AlphaFold, ESM">Scaling Era — GPT、AlphaFold、ESM</h4><p data-lang="zh">從 GPT-3 (175B) → GPT-4/Claude/Gemini，從 AlphaFold2 → AlphaFold3 / ESM3，DL 在語言、結構、單細胞、藥物全面爆發。基礎仍是堆滿了 MLP 的 Transformer。</p><p data-lang="en">GPT-3 (175B) → GPT-4/Claude/Gemini, AlphaFold2 → AlphaFold3, ESM3 — DL now spans language, structure, single-cell, drugs. The skeleton remains: Transformers built from stacks of MLPs.</p></div>
+</div>
+</section> a 2-layer MLP.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2020s</span><h4 data-zh="Scaling Era — GPT、AlphaFold、ESM" data-en="Scaling Era — GPT, AlphaFold, ESM">Scaling Era — GPT、AlphaFold、ESM</h4><p data-lang="zh">從 GPT-3 (175B) → GPT-4/Claude/Gemini，從 AlphaFold2 → AlphaFold3 / ESM3，DL 在語言、結構、單細胞、藥物全面爆發。基礎仍是堆滿了 MLP 的 Transformer。</p><p data-lang="en">GPT-3 (175B) → GPT-4/Claude/Gemini, AlphaFold2 → AlphaFold3, ESM3 — DL now spans language, structure, single-cell, drugs. The skeleton remains: Transformers built from stacks of MLPs.</p></div>
+</div>
+</section>
+
+<section class="section" id="activations"><div class="section-label" data-zh="參考" data-en="REFERENCE">參考</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="激活函數百科" data-en="Activation Function Encyclopedia">激活函數百科</span></h2>
+<div data-lang="zh"><p>激活函數的選擇影響梯度流、收斂速度、表現上限。下表整理 12 種常見激活的公式、導數、適用場景與陷阱；下一節的互動圖可以視覺化每一個。</p></div>
+<div data-lang="en"><p>Activation choice shapes gradient flow, convergence speed, and ceiling performance. Below: formulas, derivatives, when to use, when to avoid, for 12 popular activations. The next section lets you visualize each.</p></div>
+
+<table class="comp-table">
+<thead><tr><th>Name</th><th>Formula</th><th>Derivative</th><th data-zh="適用" data-en="Use when">適用</th><th data-zh="陷阱" data-en="Pitfall">陷阱</th></tr></thead>
+<tbody>
+<tr><td>Sigmoid</td><td>1/(1+e⁻ˣ)</td><td>σ(1−σ)</td><td data-zh="二元分類輸出層" data-en="Binary output">二元輸出</td><td data-zh="易飽和、非零中心 → 梯度消失" data-en="Saturates, non-zero-centered → vanishing">飽和+非零中心</td></tr>
+<tr><td>tanh</td><td>(eˣ−e⁻ˣ)/(eˣ+e⁻ˣ)</td><td>1−tanh²</td><td data-zh="RNN 隱藏層、零中心需求" data-en="RNN hidden, zero-centered">零中心 RNN</td><td data-zh="仍會飽和" data-en="Still saturates">飽和</td></tr>
+<tr><td>ReLU</td><td>max(0,x)</td><td>1[x&gt;0]</td><td data-zh="CNN 隱藏層、現代預設" data-en="CNN hidden, default">現代預設</td><td data-zh="Dying ReLU（負區永久死）" data-en="Dying ReLU">死神經元</td></tr>
+<tr><td>LeakyReLU</td><td>max(αx,x), α=.01</td><td>1 or α</td><td data-zh="解決 dying ReLU" data-en="Fix dying ReLU">替代 ReLU</td><td data-zh="α 為手選超參" data-en="α is a hyperparameter">需調 α</td></tr>
+<tr><td>PReLU</td><td>max(αx,x), α learnable</td><td>1 or α</td><td data-zh="α 可學習版本（He 2015）" data-en="Learnable α (He 2015)">可學習 α</td><td data-zh="可能過擬合 α" data-en="May overfit α">過擬合風險</td></tr>
+<tr><td>ELU</td><td>x if x&gt;0 else α(eˣ−1)</td><td>1 or α·eˣ</td><td data-zh="負區平滑、零均值" data-en="Smooth negative, zero-mean">平滑負區</td><td data-zh="exp 較慢" data-en="exp is slower">exp 開銷</td></tr>
+<tr><td>SELU</td><td>λ·ELU(x,α), λ≈1.05, α≈1.67</td><td>—</td><td data-zh="自正規化 NN（Klambauer 2017）" data-en="Self-normalizing nets (Klambauer 2017)">SNN 專用</td><td data-zh="須搭 Lecun init+alpha dropout" data-en="Needs Lecun init+alpha dropout">嚴格條件</td></tr>
+<tr><td>GELU</td><td>x·Φ(x)</td><td>Φ(x)+x·φ(x)</td><td data-zh="Transformer/BERT/GPT 主流" data-en="Transformer/BERT/GPT mainstream">Transformer 預設</td><td data-zh="運算稍重" data-en="Slightly more compute">略慢</td></tr>
+<tr><td>Swish/SiLU</td><td>x·σ(x)</td><td>σ+xσ(1−σ)</td><td data-zh="EfficientNet、AlphaFold、SD" data-en="EfficientNet, AlphaFold, SD">大型視覺模型</td><td data-zh="與 GELU 接近" data-en="Close to GELU">差異小</td></tr>
+<tr><td>Mish</td><td>x·tanh(softplus(x))</td><td>—</td><td data-zh="YOLOv4、平滑度高" data-en="YOLOv4, very smooth">物件偵測</td><td data-zh="計算最重" data-en="Heaviest compute">慢</td></tr>
+<tr><td>Softplus</td><td>ln(1+eˣ)</td><td>σ(x)</td><td data-zh="需平滑 ReLU、VAE 變異數參數化" data-en="Smooth ReLU, VAE variance">VAE 用</td><td data-zh="梯度比 ReLU 小" data-en="Smaller gradients than ReLU">梯度較小</td></tr>
+<tr><td>Softmax</td><td>eˣⁱ/Σⱼeˣʲ</td><td>對角 sᵢ(1−sᵢ)−sᵢsⱼ</td><td data-zh="多類分類輸出層" data-en="Multi-class output">分類輸出</td><td data-zh="不適合隱藏層" data-en="Not for hidden layers">勿放隱層</td></tr>
+</tbody></table>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh">2024 年「<strong>沒有萬靈丹</strong>」結論依然成立：CNN 仍多用 ReLU/SiLU，Transformer 多用 GELU/SwiGLU，VAE/GAN 用 Softplus/LeakyReLU。請依架構選擇，不要盲跟潮流。</div><div data-lang="en">As of 2024, the "<strong>no silver bullet</strong>" rule still holds: CNNs prefer ReLU/SiLU, Transformers use GELU/SwiGLU, VAEs/GANs use Softplus/LeakyReLU. Choose by architecture, not by hype.</div></div>
+</section>
+
+<section class="section" id="interact1"><div class="section-label" data-zh="互動模擬 1" data-en="INTERACTIVE 1">互動模擬 1</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="激活函數視覺化" data-en="Activation Visualizer">激活函數視覺化</span></h2>
+<div data-lang="zh"><p>點擊按鈕切換 12 種激活函數，觀察輸出曲線（實線）與導數曲線（虛線）。打開「比較模式」可以兩兩並排；勾選「只看導數」可比較梯度行為。</p></div>
+<div data-lang="en"><p>Click any of the 12 activations to view output (solid) and derivative (dashed). Use Compare-mode to overlay two activations; toggle "derivative-only" to compare gradient behavior.</p></div>
+
+<div class="interactive-panel">
+<div class="toggle-row" id="actBtns">
+<button class="toggle-btn active" data-k="relu">ReLU</button>
+<button class="toggle-btn" data-k="sigmoid">Sigmoid</button>
+<button class="toggle-btn" data-k="tanh">tanh</button>
+<button class="toggle-btn" data-k="leaky">LeakyReLU</button>
+<button class="toggle-btn" data-k="prelu">PReLU</button>
+<button class="toggle-btn" data-k="elu">ELU</button>
+<button class="toggle-btn" data-k="selu">SELU</button>
+<button class="toggle-btn" data-k="gelu">GELU</button>
+<button class="toggle-btn" data-k="swish">Swish</button>
+<button class="toggle-btn" data-k="mish">Mish</button>
+<button class="toggle-btn" data-k="softplus">Softplus</button>
+</div>
+<div class="toggle-row">
+<button class="toggle-btn toggle-btn-sm active" id="modeBoth" data-zh="輸出+導數" data-en="Output+Derivative">輸出+導數</button>
+<button class="toggle-btn toggle-btn-sm" id="modeDer" data-zh="只看導數" data-en="Derivative-only">只看導數</button>
+<button class="toggle-btn toggle-btn-sm" id="modeCmp" data-zh="比較兩個" data-en="Compare two">比較兩個</button>
+</div>
+<div id="actDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:340px;"><canvas id="actChart"></canvas></div>
+</div>
+</section>
+
+<section class="section" id="interact2"><div class="section-label" data-zh="互動模擬 2" data-en="INTERACTIVE 2">互動模擬 2</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="感知器決策邊界" data-en="Perceptron Decision Boundary">感知器決策邊界</span></h2>
+<div data-lang="zh"><p>下方是 2D 散點圖（藍色 vs 橘色兩類）。單顆神經元 y = sign(w₁x₁ + w₂x₂ + b)，分類邊界即直線 w₁x₁ + w₂x₂ + b = 0。拖動滑桿觀察直線如何移動、分類準確率如何變化。</p><p>請切換「線性可分資料」與「XOR 資料」——你會發現：<strong>單層神經元只能畫一條直線，無法解 XOR</strong>。這是 1969 年 Minsky 批判的核心。</p></div>
+<div data-lang="en"><p>Below is a 2D scatter (blue vs orange). A single neuron y = sign(w₁x₁ + w₂x₂ + b) places a line w₁x₁+w₂x₂+b=0. Drag sliders to move the line; watch accuracy change.</p><p>Toggle "Linear data" and "XOR data" — you'll see that <strong>a single neuron can only draw one line and cannot solve XOR</strong>. This is the heart of Minsky's 1969 critique.</p></div>
+
+<div class="interactive-panel">
+<div class="toggle-row">
+<button class="toggle-btn active" id="dsLin" data-zh="線性可分" data-en="Linearly separable">線性可分</button>
+<button class="toggle-btn" id="dsXor" data-zh="XOR 資料" data-en="XOR data">XOR 資料</button>
+</div>
+<div class="slider-group"><label>w₁ <span id="vW1">1.00</span></label><input type="range" id="sW1" min="-3" max="3" step="0.05" value="1"></div>
+<div class="slider-group"><label>w₂ <span id="vW2">1.00</span></label><input type="range" id="sW2" min="-3" max="3" step="0.05" value="1"></div>
+<div class="slider-group"><label>b <span id="vB">0.00</span></label><input type="range" id="sB" min="-3" max="3" step="0.05" value="0"></div>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="kpAcc">—</span><span class="kpi-label" data-zh="準確率" data-en="Accuracy">準確率</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpCor">—</span><span class="kpi-label" data-zh="正確分類" data-en="Correct">正確分類</span></div>
+<div class="kpi-card warn"><span class="kpi-val" id="kpWro">—</span><span class="kpi-label" data-zh="錯誤分類" data-en="Wrong">錯誤分類</span></div>
+</div>
+<div class="chart-container" style="height:340px;"><canvas id="percChart"></canvas></div>
+</div>
+</section>
+
+<section class="section" id="interact3"><div class="section-label" data-zh="互動模擬 3" data-en="INTERACTIVE 3">互動模擬 3</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="MLP 解 XOR" data-en="MLP solves XOR">MLP 解 XOR</span></h2>
+<div data-lang="zh"><p>單顆神經元解不了 XOR，那麼<strong>兩個</strong>呢？把 2 個隱藏神經元接上輸出，就構成 2-2-1 的 MLP。下圖把兩個隱藏神經元各自畫的直線同時顯示——它們把平面切成 4 區，輸出神經元只要學「兩條線之間 = 正類，其他 = 負類」就解了 XOR。</p><p>點擊「自動訓練」會跑 200 步梯度下降；也可以拖動滑桿手動設定。</p></div>
+<div data-lang="en"><p>One neuron can't solve XOR — but <strong>two</strong>? With 2 hidden neurons feeding an output, we have a 2-2-1 MLP. Below, the two hidden neurons each draw a line; together they carve the plane into 4 regions, and the output neuron only needs to label "between the lines = positive, otherwise negative".</p><p>Click "Auto-train" to run 200 gradient steps, or set weights manually.</p></div>
+
+<div class="interactive-panel">
+<div class="toggle-row">
+<button class="toggle-btn active" id="xorTrain" data-zh="▶ 自動訓練" data-en="▶ Auto-train">▶ 自動訓練</button>
+<button class="toggle-btn" id="xorReset" data-zh="🔄 重置" data-en="🔄 Reset">🔄 重置</button>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+<div class="slider-group"><label>h1.w₁ <span id="vH1W1">1.0</span></label><input type="range" class="xorS" id="sH1W1" min="-4" max="4" step="0.1" value="1.0"></div>
+<div class="slider-group"><label>h1.w₂ <span id="vH1W2">1.0</span></label><input type="range" class="xorS" id="sH1W2" min="-4" max="4" step="0.1" value="1.0"></div>
+<div class="slider-group"><label>h1.b <span id="vH1B">-0.5</span></label><input type="range" class="xorS" id="sH1B" min="-4" max="4" step="0.1" value="-0.5"></div>
+<div class="slider-group"><label>h2.w₁ <span id="vH2W1">1.0</span></label><input type="range" class="xorS" id="sH2W1" min="-4" max="4" step="0.1" value="1.0"></div>
+<div class="slider-group"><label>h2.w₂ <span id="vH2W2">1.0</span></label><input type="range" class="xorS" id="sH2W2" min="-4" max="4" step="0.1" value="1.0"></div>
+<div class="slider-group"><label>h2.b <span id="vH2B">-1.5</span></label><input type="range" class="xorS" id="sH2B" min="-4" max="4" step="0.1" value="-1.5"></div>
+</div>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="xorAcc">—</span><span class="kpi-label" data-zh="XOR 準確率" data-en="XOR Acc">XOR Acc</span></div>
+<div class="kpi-card"><span class="kpi-val" id="xorEp">0</span><span class="kpi-label" data-zh="訓練步" data-en="Epoch">Epoch</span></div>
+<div class="kpi-card"><span class="kpi-val" id="xorLoss">—</span><span class="kpi-label" data-zh="損失" data-en="Loss">Loss</span></div>
+</div>
+<div class="chart-container" style="height:340px;"><canvas id="xorChart"></canvas></div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 試試看 Try it" data-en="🧪 Try it">🧪 試試看 Try it</h4>
+<p data-lang="zh">把 h1 設成 w₁=1, w₂=1, b=−0.5（OR 閘），h2 設成 w₁=1, w₂=1, b=−1.5（AND 閘）。再讓輸出神經元學「OR 而非 AND」——這就是 XOR 的經典分解 <code>XOR = OR ∧ ¬AND</code>。</p>
+<p data-lang="en">Set h1 to w₁=1, w₂=1, b=−0.5 (OR gate) and h2 to w₁=1, w₂=1, b=−1.5 (AND gate). The output neuron then learns "OR but not AND" — the classic XOR decomposition <code>XOR = OR ∧ ¬AND</code>.</p>
+</div>
+</section>
+
+<section class="section" id="mlp"><div class="section-label" data-zh="架構" data-en="ARCHITECTURE">架構</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="MLP 架構深入" data-en="MLP Architecture Deep-Dive">MLP 架構深入</span></h2>
+<div data-lang="zh"><p>把神經元組成層（layer），多層堆疊就是 MLP（也叫 fully connected network、dense network）。下圖為 4-5-5-2 的 MLP；每條線都是一個權重，每個圓都是一個神經元。</p></div>
+<div data-lang="en"><p>Stack neurons into layers to get an MLP (a.k.a. fully connected / dense net). Below is a 4-5-5-2 MLP; every line is a weight, every circle is a neuron.</p></div>
 
 <div class="arch-diagram">
 <svg viewBox="0 0 700 260" xmlns="http://www.w3.org/2000/svg">
@@ -69,53 +254,364 @@ y = σ( <strong>w</strong>ᵀ <strong>x</strong> + b ) = σ( Σᵢ wᵢ xᵢ + b
 </g>
 <text x="170" y="255" fill="#888">W⁽¹⁾</text><text x="350" y="255" fill="#888">W⁽²⁾</text><text x="530" y="255" fill="#888">W⁽³⁾</text>
 </g></svg>
-</div></section>
+</div>
 
-<section class="section"><div class="section-label" data-zh="定理" data-en="THEOREM">定理</div><h2 data-zh="通用近似定理" data-en="Universal Approximation Theorem">通用近似定理</h2>
-<div data-lang="zh"><p>Cybenko (1989) 與 Hornik (1991) 證明：<strong>任何 ℝⁿ 上的連續函數都能被「一個包含足夠多神經元的單隱藏層 MLP」以任意精度近似</strong>，只要激活函數是非常數、有界、單調遞增（後續推廣到 ReLU 等）。</p><p>啟示：MLP 「能表示」幾乎任何函數，但「能學到」是另一回事——所以深度與優化器至關重要。</p></div>
-<div data-lang="en"><p>Cybenko (1989) and Hornik (1991) proved: <strong>any continuous function on ℝⁿ can be approximated to arbitrary accuracy by an MLP with one hidden layer containing enough neurons</strong>, provided the activation is non-constant, bounded, monotone increasing (later extended to ReLU).</p><p>Lesson: MLPs <em>can represent</em> almost any function, but <em>learning</em> it is another matter — depth and optimizers matter.</p></div>
+<h3 data-zh="具體例子：MNIST 分類器的維度" data-en="Concrete example: MNIST classifier shapes">具體例子：MNIST 分類器的維度</h3>
+<div data-lang="zh"><p>輸入 784 像素（28×28 攤平），經過 256 → 128 隱層後輸出 10 類分數，矩陣形狀如下（B = batch size）：</p></div>
+<div data-lang="en"><p>Input is 784 pixels (28×28 flattened); two hidden layers of 256 → 128 produce 10 class scores. Shapes (B = batch):</p></div>
+
+<div class="matrix-vis">x  : (B, 784)           ← input
+W¹ : (784, 256)          a¹ = ReLU(x @ W¹ + b¹)   shape (B, 256)
+W² : (256, 128)          a² = ReLU(a¹ @ W² + b²)  shape (B, 128)
+W³ : (128, 10)           ŷ  = a² @ W³ + b³        shape (B, 10)
+
+<span class="hl-col">parameters</span> = 784·256 + 256·128 + 128·10 + (256+128+10) biases
+            = 200,704 + 32,768 + 1,280 + 394
+            = <span class="hl-row">235,146 trainable weights</span></div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">第一層幾乎包辦了 85% 的參數（784→256），所以實務上會在輸入端做 PCA、word-embedding、CNN feature extractor 來壓縮維度。</div><div data-lang="en">The first layer hogs ~85% of the parameters (784→256). In practice, people compress the input first with PCA, embeddings, or a CNN feature extractor.</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="激活函數視覺化" data-en="Activation Visualizer">激活函數視覺化</h2>
-<div data-lang="zh"><p>切換不同激活函數，觀察輸出曲線與導數曲線（虛線）。</p></div>
-<div data-lang="en"><p>Toggle activations and inspect output (solid) and derivative (dashed).</p></div>
-<div class="interactive-panel">
-<div class="toggle-row"><button class="toggle-btn active" onclick="setAct(this,'relu')">ReLU</button><button class="toggle-btn" onclick="setAct(this,'sigmoid')">Sigmoid</button><button class="toggle-btn" onclick="setAct(this,'tanh')">tanh</button><button class="toggle-btn" onclick="setAct(this,'leaky')">LeakyReLU</button><button class="toggle-btn" onclick="setAct(this,'gelu')">GELU</button><button class="toggle-btn" onclick="setAct(this,'swish')">Swish</button></div>
-<div id="actDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
-<div class="chart-container" style="height:320px;"><canvas id="actChart"></canvas></div>
-</div></section>
+<section class="section" id="uat"><div class="section-label" data-zh="定理" data-en="THEOREM">定理</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="通用近似定理" data-en="Universal Approximation Theorem">通用近似定理</span></h2>
+<div data-lang="zh"><p>「神經網路能學任何東西嗎？」<strong>通用近似定理（UAT）</strong> 給的答案是：<em>表達能力上</em>可以，<em>實際能不能學到</em>是另一回事。歷史上有四個重要版本：</p></div>
+<div data-lang="en"><p>"Can neural nets learn anything?" The <strong>Universal Approximation Theorem (UAT)</strong> says: yes <em>in representational power</em>, but actually <em>learning</em> it is another story. Four key versions:</p></div>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
+<div class="term-glossary"><h5 data-zh="四大 UAT 版本" data-en="Four UAT theorems">四大 UAT 版本</h5>
+<dl>
+<dt>Cybenko 1989</dt><dd data-lang="zh">單隱藏層 + sigmoid 激活 → 任意 ℝⁿ 上的連續函數可被任意精度逼近（在緊集上）。最經典版本，前提是無限寬度。</dd><dd data-lang="en">One hidden layer + sigmoid activations can approximate any continuous function on ℝⁿ to arbitrary accuracy (on a compact set). The classic version — provided unbounded width.</dd>
+<dt>Hornik 1991</dt><dd data-lang="zh">把激活條件放寬到「非常數、有界、單調遞增」即可。涵蓋 tanh、sigmoid。</dd><dd data-lang="en">Relaxed activation condition: any non-constant, bounded, monotone-increasing function works. Covers tanh and sigmoid.</dd>
+<dt>Leshno et al. 1993</dt><dd data-lang="zh">更寬鬆：激活只需<strong>非多項式</strong>且可測——這就把 ReLU 也納入 UAT。</dd><dd data-lang="en">Even looser: activations need only be <strong>non-polynomial</strong> and measurable — bringing ReLU into the UAT fold.</dd>
+<dt>Lu et al. 2017</dt><dd data-lang="zh">證明「<strong>有限寬度的深度</strong> ReLU 網路」也是通用近似器（深度 → 任意精度）。深度與寬度可以互換為近似資源。</dd><dd data-lang="en">"Bounded-width, deep" ReLU nets are also universal approximators — depth and width are interchangeable as approximation resources.</dd>
+</dl></div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh">UAT 的<strong>誤導之處</strong>：「能近似」≠「學得到」。定理只保證存在某組權重能逼近 f，沒說梯度下降找得到、沒說泛化、沒說樣本複雜度。所以實務上深度、優化、正則化、資料量依然關鍵。</div><div data-lang="en">UAT's <strong>misleading bit</strong>: "can approximate" ≠ "will learn". The theorem only guarantees the existence of weights that approximate f — it says nothing about whether SGD finds them, generalization, or sample complexity. Depth, optimization, regularization, and data still matter.</div></div>
+</section>
+
+<section class="section" id="depthwidth"><div class="section-label" data-zh="權衡" data-en="TRADEOFF">權衡</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="深度 vs 寬度" data-en="Depth vs Width">深度 vs 寬度</span></h2>
+<div data-lang="zh"><p>UAT 說一層就夠（夠寬），但實務上沒人這樣做。為什麼？Telgarsky 2016 證明：存在某些函數，<strong>深 k 層需要寬度 O(k)；用一層淺網路逼近相同精度需寬度 O(2^k)——指數爆炸</strong>。深度提供「組合式特徵」，淺寬網路無法以多項式參數量複製。</p></div>
+<div data-lang="en"><p>UAT says one layer suffices (if wide enough), but no one does that. Why? Telgarsky (2016) proved: certain functions need only width O(k) at depth k, while approximating them with a single hidden layer needs width O(2^k) — exponential blow-up. Depth enables <strong>compositional features</strong> that shallow-wide nets can't match within polynomial parameter budgets.</p></div>
+
+<div class="compare-twoside">
+<div class="cmp-pane good"><h5 data-zh="深度的優點 Pros of Depth" data-en="Pros of Depth">深度的優點 Pros of Depth</h5>
+<ul>
+<li data-lang="zh">指數級表達力（Telgarsky 2016）。</li>
+<li data-lang="en">Exponential expressivity (Telgarsky 2016).</li>
+<li data-lang="zh">階層式特徵：邊緣→部件→物件（CNN 證明）。</li>
+<li data-lang="en">Hierarchical features: edges→parts→objects (CNN evidence).</li>
+<li data-lang="zh">參數效率高（同精度所需參數較少）。</li>
+<li data-lang="en">Parameter efficient (fewer params for same accuracy).</li>
+<li data-lang="zh">與「先驗組合性」吻合（語言、影像、序列均具組合結構）。</li>
+<li data-lang="en">Matches the compositional prior of language, vision, sequences.</li>
+</ul></div>
+<div class="cmp-pane bad"><h5 data-zh="深度的代價 Cost of Depth" data-en="Cost of Depth">深度的代價 Cost of Depth</h5>
+<ul>
+<li data-lang="zh">梯度消失/爆炸（Sigmoid 8 層後幾乎死掉）。</li>
+<li data-lang="en">Vanishing/exploding gradients (Sigmoid dies after 8 layers).</li>
+<li data-lang="zh">需要 BatchNorm / LayerNorm / 殘差連接才能訓練。</li>
+<li data-lang="en">Requires BatchNorm / LayerNorm / residuals to train.</li>
+<li data-lang="zh">優化地景更崎嶇（saddle points）。</li>
+<li data-lang="en">Bumpier loss landscape (saddle points abound).</li>
+<li data-lang="zh">解釋性更差、debug 更難。</li>
+<li data-lang="en">Lower interpretability, harder debugging.</li>
+</ul></div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 想一想 Think about it" data-en="🧪 Think about it">🧪 想一想 Think about it</h4>
+<p data-lang="zh">為什麼語言任務的 Transformer 需要 12+ 層而不是 1 層 12,000 維寬？提示：句子的語意是「片語的組合」，再由「片語的片語」組合；這種層級結構與深度天然契合，淺寬網路必須記住所有組合，組合數隨句長指數成長。</p>
+<p data-lang="en">Why does a language Transformer use 12+ layers instead of a single 12,000-wide layer? Hint: sentence meaning is a "composition of phrases", which themselves are "compositions of phrases" — this hierarchy maps naturally to depth. A shallow-wide net must memorize every combination, and combinations explode with sentence length.</p>
+</div>
+</section>
+
+<section class="section" id="init"><div class="section-label" data-zh="實務" data-en="PRACTICE">實務</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="權重初始化方法" data-en="Weight Initialization">權重初始化方法</span></h2>
+<div data-lang="zh"><p>初始化看似小事，實則決定能不能訓練。隨機初始化太大 → 激活爆炸；太小 → 信號消失。好的初始化讓<strong>每一層的激活方差近似不變</strong>，這樣信號才不會層層衰減。</p></div>
+<div data-lang="en"><p>Init looks minor but decides whether you can train at all. Too large → exploding activations; too small → vanishing signal. Good init keeps the <strong>variance of activations roughly constant across layers</strong> so signal doesn't decay through depth.</p></div>
+
+<table class="comp-table">
+<thead><tr><th data-zh="方法" data-en="Method">方法</th><th>Var(W)</th><th data-zh="適用激活" data-en="Activation">適用激活</th><th data-zh="出處" data-en="Reference">出處</th></tr></thead>
+<tbody>
+<tr><td>Xavier / Glorot</td><td>2/(nᵢₙ+nₒᵤₜ)</td><td>tanh, sigmoid</td><td>Glorot &amp; Bengio 2010</td></tr>
+<tr><td>He / Kaiming</td><td>2/nᵢₙ</td><td>ReLU 家族</td><td>He et al. 2015</td></tr>
+<tr><td>LeCun</td><td>1/nᵢₙ</td><td>SELU</td><td>LeCun 1998</td></tr>
+<tr><td>Orthogonal</td><td>QR(N(0,1))</td><td>RNN, 深層</td><td>Saxe 2014</td></tr>
+<tr><td>LSUV</td><td data-zh="逐層尺度校正" data-en="layer-wise scaling">逐層尺度校正</td><td data-zh="任意架構" data-en="any">任意架構</td><td>Mishkin 2016</td></tr>
+</tbody></table>
+
+<div class="math-block"><span class="math-label">EQ 2.3 · He initialization for ReLU</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;">
+W ~ 𝒩(0, 2/nᵢₙ) &nbsp; or &nbsp; W ~ 𝒰(−√(6/nᵢₙ), √(6/nᵢₙ))
+</div>
+<div class="math-note" data-lang="zh">推導：對 ReLU 激活，Var(y) = (1/2)·nᵢₙ·Var(W)·Var(x)。要讓 Var(y) = Var(x)，需 Var(W) = 2/nᵢₙ。</div>
+<div class="math-note" data-lang="en">Derivation: under ReLU, Var(y) = (1/2)·nᵢₙ·Var(W)·Var(x). Setting Var(y) = Var(x) gives Var(W) = 2/nᵢₙ.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱：全部初始化為 0" data-en="Pitfall: zero init">陷阱：全部初始化為 0</h5>
+<p data-lang="zh">如果把 W=0、b=0，每顆神經元都會收到同樣的輸入、計算同樣的輸出、得到同樣的梯度——學完還是完全相同，<strong>對稱性永遠打不破</strong>。</p>
+<p data-lang="en">With W=0, b=0, every neuron sees the same input, makes the same output, gets the same gradient — and stays identical forever. <strong>Symmetry never breaks</strong>.</p>
+<div class="fix" data-lang="zh">用 He/Xavier 隨機初始化打破對稱；bias 可以從 0 開始（單一 bias 不會引起對稱問題）。</div>
+<div class="fix" data-lang="en">Random init (He/Xavier) breaks symmetry; bias=0 is fine since each neuron has its own bias.</div>
+</div>
+</section>
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞" data-en="GLOSSARY">名詞</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見專有名詞" data-en="Glossary">常見專有名詞</span></h2>
+<div class="term-glossary"><dl>
+<dt>weight (w)</dt><dd data-lang="zh">可學習參數，代表「該特徵對下一層的重要性」。形狀為 (nₒᵤₜ, nᵢₙ) 的矩陣。</dd><dd data-lang="en">Learnable parameter capturing "how much this feature matters to the next layer"; matrix of shape (nₒᵤₜ, nᵢₙ).</dd>
+<dt>bias (b)</dt><dd data-lang="zh">每顆神經元的常數偏移，平移決策邊界，類似「事先傾向」。</dd><dd data-lang="en">Per-neuron constant offset that shifts the decision boundary — like a prior preference.</dd>
+<dt>activation</dt><dd data-lang="zh">指激活函數 σ，也指激活後的輸出值 a = σ(z)。前者是函數，後者是張量。</dd><dd data-lang="en">Either the function σ or the post-σ output a = σ(z). One is a function, the other a tensor.</dd>
+<dt>hidden layer</dt><dd data-lang="zh">非輸入、非輸出的中間層；隱層的激活是模型「自學的特徵」。</dd><dd data-lang="en">Any layer that isn't input or output; their activations are the model's "learned features".</dd>
+<dt>output layer</dt><dd data-lang="zh">最後一層；常配合 softmax（分類）或 identity（迴歸）激活。</dd><dd data-lang="en">The final layer; commonly with softmax (classification) or identity (regression) activation.</dd>
+<dt>logits</dt><dd data-lang="zh">輸出層 softmax 之前的原始分數，可正可負；softmax(logits) = probabilities。</dd><dd data-lang="en">Raw scores before softmax, can be any real; softmax(logits) → probabilities.</dd>
+<dt>softmax</dt><dd data-lang="zh">多類分類的「正規化指數」函數：把任意實數向量轉成總和為 1 的機率分布。</dd><dd data-lang="en">The "normalized exponential": maps an arbitrary real vector to a probability distribution summing to 1.</dd>
+<dt>cross-entropy</dt><dd data-lang="zh">分類常用損失 −Σ yᵢ log(p̂ᵢ)；當預測機率偏離真實標籤越多，損失越大。</dd><dd data-lang="en">Standard classification loss −Σ yᵢ log(p̂ᵢ); the further the predicted probability strays from the true label, the higher the loss.</dd>
+<dt>MLP</dt><dd data-lang="zh">Multi-Layer Perceptron，多層感知器；fully-connected 的同義詞。</dd><dd data-lang="en">Multi-Layer Perceptron; synonym for a fully-connected network.</dd>
+<dt>fully-connected</dt><dd data-lang="zh">指每顆神經元都與下一層每顆相連的層（密集連結，Dense in Keras）。</dd><dd data-lang="en">A layer where every neuron connects to every neuron in the next layer (Dense in Keras).</dd>
+<dt>parameter</dt><dd data-lang="zh">所有可學習的數（weights + biases）。MLP 參數量 ≈ Σₗ (nₗ·nₗ₋₁ + nₗ)。</dd><dd data-lang="en">All learnable numbers (weights + biases). MLP param count ≈ Σₗ (nₗ·nₗ₋₁ + nₗ).</dd>
+<dt>learnable</dt><dd data-lang="zh">指「會在訓練中被梯度更新的張量」。對比 buffer（不更新，例如 BatchNorm 的 running_mean）。</dd><dd data-lang="en">Tensors updated by gradients during training; contrast with buffers (e.g. BatchNorm's running_mean which is not learned).</dd>
+</dl></div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="常見陷阱" data-en="Common Pitfalls">常見陷阱</span></h2>
+
+<div class="pitfall-card"><h5>Dying ReLU</h5>
+<p data-lang="zh">若某 ReLU 在訓練中所有輸入都變負，輸出永遠 0、梯度永遠 0——神經元「永久死亡」。可能讓某層 30–50% 神經元失效。</p>
+<p data-lang="en">If a ReLU's pre-activation goes permanently negative, its output is 0 and its gradient is 0 — the neuron is permanently dead. 30–50% of a layer can die.</p>
+<div class="fix" data-lang="zh">改用 LeakyReLU(α=0.01)、PReLU、GELU；或降低學習率；或加 BatchNorm 穩定輸入分布。</div>
+<div class="fix" data-lang="en">Switch to LeakyReLU(α=0.01), PReLU, or GELU; lower learning rate; or add BatchNorm to stabilize the input distribution.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="梯度消失（堆疊 Sigmoid）" data-en="Vanishing gradients with stacked Sigmoid">梯度消失（堆疊 Sigmoid）</h5>
+<p data-lang="zh">Sigmoid 的最大導數為 0.25。8 層 sigmoid 後，乘積 ≤ 0.25⁸ ≈ 1.5×10⁻⁵——梯度幾乎全消，前幾層無法更新。</p>
+<p data-lang="en">Sigmoid's max derivative is 0.25. Stack 8 of them and the product is ≤ 0.25⁸ ≈ 1.5×10⁻⁵ — the gradient nearly vanishes, early layers can't update.</p>
+<div class="fix" data-lang="zh">用 ReLU/GELU + 殘差連接 + LayerNorm；輸出層才使用 sigmoid（用於二元分類）。</div>
+<div class="fix" data-lang="en">Use ReLU/GELU + residual connections + LayerNorm; keep sigmoid only for the binary output layer.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="梯度爆炸（壞初始化）" data-en="Exploding outputs (bad init)">梯度爆炸（壞初始化）</h5>
+<p data-lang="zh">若 W 太大（例如 N(0,1) 而沒除以 √nᵢₙ），每層方差放大 nᵢₙ 倍；20 層後激活值像火箭一樣飛升，loss 變 NaN。</p>
+<p data-lang="en">If W is too large (e.g. N(0,1) without dividing by √nᵢₙ), variance multiplies by nᵢₙ each layer; after 20 layers activations explode and loss becomes NaN.</p>
+<div class="fix" data-lang="zh">採 He/Xavier 初始化、加上梯度裁剪（clip_grad_norm=1.0）、BatchNorm。</div>
+<div class="fix" data-lang="en">Use He/Xavier init, gradient clipping (clip_grad_norm=1.0), and BatchNorm.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="忘記 bias 項" data-en="Forgetting the bias">忘記 bias 項</h5>
+<p data-lang="zh">沒有 bias，神經元的決策邊界必過原點。許多任務的最佳決策邊界並不過原點——強迫過原點的話即使 w 學到最佳也無解。</p>
+<p data-lang="en">Without bias, the decision boundary must pass through the origin. Many tasks have an optimal boundary off-origin — even the best w can't compensate.</p>
+<div class="fix" data-lang="zh">除非後接 BatchNorm（BN 自帶可學偏移），否則永遠保留 bias。BN 後 bias 可以省略。</div>
+<div class="fix" data-lang="en">Always keep bias unless followed by BatchNorm (BN has its own learnable shift). After BN, bias is redundant.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="混用 Softmax 於隱藏層" data-en="Softmax on a hidden layer">混用 Softmax 於隱藏層</h5>
+<p data-lang="zh">Softmax 強制輸出總和為 1，會把隱藏層變成「機率瓶頸」，極度限制表達力，幾乎一定壓垮性能。</p>
+<p data-lang="en">Softmax forces outputs to sum to 1, turning a hidden layer into a probability bottleneck that severely caps expressiveness — almost always tanks performance.</p>
+<div class="fix" data-lang="zh">Softmax 只用在最終輸出層（多類分類）。隱藏層用 ReLU/GELU。</div>
+<div class="fix" data-lang="en">Use softmax only at the final output (multi-class classification). Hidden layers use ReLU/GELU.</div>
+</div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論" data-en="DISCUSS">討論</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="討論點" data-en="Discussion Points">討論點</span></h2>
+<div class="discussion-box">
+<h4 data-zh="本章開放問題" data-en="Open questions for this chapter">本章開放問題</h4>
+<ol>
+<li data-lang="zh">為什麼非線性激活是必要的？如果用 σ(x)=x 會發生什麼事？嘗試證明 N 層線性層 = 1 層線性層。</li>
+<li data-lang="en">Why are nonlinearities necessary? What happens if σ(x)=x? Prove that N linear layers collapse to one linear layer.</li>
+<li data-lang="zh">如果激活換成 Hadamard 乘法（element-wise multiply），會比 ReLU 強嗎？提示：GLU 與 SwiGLU 確實採用這條路。</li>
+<li data-lang="en">If activation became element-wise multiplication (Hadamard), would it beat ReLU? Hint: GLU and SwiGLU do exactly this.</li>
+<li data-lang="zh">在純 MLP 中加入 skip / residual connection 有意義嗎？理論上 MLP 已經是 UAT，為什麼還要加？（提示：優化、不是表達。）</li>
+<li data-lang="en">Does adding skip / residual connections to a plain MLP help? UAT already says MLPs are universal — so why add them? (Hint: optimization, not expressivity.)</li>
+<li data-lang="zh">大腦並不使用反向傳播——它如何學習？閱讀 predictive coding（Friston 2010）、forward-forward（Hinton 2022）、equilibrium propagation 等替代方案。</li>
+<li data-lang="en">The brain doesn't use backprop — how does it learn? Read predictive coding (Friston 2010), forward-forward (Hinton 2022), equilibrium propagation, etc.</li>
+<li data-lang="zh">如果參數量遠超過資料量（過參數化），為什麼模型還能泛化？這正是「double descent」與 NTK 理論研究的對象。</li>
+<li data-lang="en">If parameters far exceed data (over-parameterized), why does the model still generalize? This is the heart of "double descent" and NTK theory.</li>
+<li data-lang="zh">為什麼現代 Transformer 的 FFN 子層通常用 4× 隱層寬度（hidden_dim = 4·model_dim）？是經驗還是有理論？</li>
+<li data-lang="en">Why is the Transformer FFN sub-layer typically 4× model_dim? Empirical or theoretical?</li>
+</ol>
+</div>
+</section>
+
+<section class="section" id="cases"><div class="section-label" data-zh="案例" data-en="CASES">案例</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="案例研究" data-en="Case Studies">案例研究</span></h2>
+
+<div class="case-study">
+<h4 data-zh="案例 A：Transformer 裡藏著兩層 MLP" data-en="Case A: Transformers hide a 2-layer MLP">案例 A：Transformer 裡藏著兩層 MLP</h4>
+<div class="case-meta"><span>NLP</span><span>Vaswani 2017</span><span>FFN sub-layer</span></div>
+<div data-lang="zh"><p>Transformer 的每個 block 都由「Multi-Head Attention」+「FFN」組成。FFN（Feed-Forward Network）公式：<code>FFN(x) = W₂ · GELU(W₁ x + b₁) + b₂</code> — 這就是兩層 MLP！</p><ul>
+<li>GPT-3 的 FFN 佔總參數量約 <strong>65%</strong>（attention 約 35%）。</li>
+<li>升級 Transformer 的關鍵之一就是改善這個 MLP：SwiGLU（PaLM/LLaMA）、Mixture-of-Experts（Switch Transformer、Mixtral）都是把這個 FFN 替換成更強版本。</li>
+<li>啟示：學好 MLP，等於學好 LLM 的 65%。</li>
+</ul></div>
+<div data-lang="en"><p>Each Transformer block stacks "Multi-Head Attention" + "FFN". The FFN formula is <code>FFN(x) = W₂ · GELU(W₁ x + b₁) + b₂</code> — that's literally a 2-layer MLP.</p><ul>
+<li>~<strong>65%</strong> of GPT-3's parameters live in FFN (attention is only ~35%).</li>
+<li>Key Transformer upgrades target this MLP: SwiGLU (PaLM/LLaMA), Mixture-of-Experts (Switch, Mixtral) — all replace the FFN with a stronger MLP.</li>
+<li>Lesson: master MLPs and you've mastered 65% of an LLM.</li>
+</ul></div>
+</div>
+
+<div class="case-study">
+<h4 data-zh="案例 B：PointNet — 對點雲用 MLP" data-en="Case B: PointNet — MLPs for 3D point clouds">案例 B：PointNet — 對點雲用 MLP</h4>
+<div class="case-meta"><span>3D Vision</span><span>Qi et al. 2017</span><span>分子幾何</span></div>
+<div data-lang="zh"><p>PointNet 處理「無順序、可變長度」的 3D 點雲（例如 LiDAR、蛋白原子座標）。它把每個點分別丟進<strong>共享權重的 MLP</strong>得到特徵，再做 max-pooling 聚合——簡單到不可思議，卻在 ModelNet40 拿到 SOTA。</p><ul>
+<li>對置換不變（permutation-invariant）：max-pool 的對稱性質。</li>
+<li>後續被 PointNet++、DGCNN、EGNN 改進，仍是 3D 分子表示的基石（被 SchNet、DimeNet 等吸收）。</li>
+</ul></div>
+<div data-lang="en"><p>PointNet handles unordered, variable-length 3D point clouds (LiDAR, protein atoms). Each point goes through a <strong>shared-weight MLP</strong>, then a max-pool aggregates — embarrassingly simple, yet SOTA on ModelNet40.</p><ul>
+<li>Permutation-invariant via max-pool symmetry.</li>
+<li>Extended by PointNet++, DGCNN, EGNN; still a backbone for 3D molecular representation (SchNet, DimeNet).</li>
+</ul></div>
+</div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物應用" data-en="BIO">生物應用</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="MLP 在生物資訊的角色" data-en="MLP in Bioinformatics">MLP 在生物資訊的角色</span></h2>
+<div data-lang="zh"><p>不要被「Transformer/CNN 才酷」誤導——MLP 仍是現代生物資訊管線最常見的元件：</p>
+<ul>
+<li><strong>TabPFN</strong>（Hollmann 2025 Nature）：用 Transformer 預訓練做表格分類，預測 head 是 MLP——在臨床表格資料上常勝過 XGBoost。</li>
+<li><strong>DeepSEA / DanQ</strong>：CNN 提取序列特徵後，<strong>後接 MLP</strong> 預測 919 種染色質效應。</li>
+<li><strong>蛋白屬性預測</strong>（thermostability、solubility）：把 ESM-2 embedding 餵 MLP 就能擊敗從零訓練的大型模型——所謂 "PLM + MLP head" 範式。</li>
+<li><strong>單細胞註解</strong>：scANVI、Celltypist 等多以 MLP 做為細胞型別分類器。</li>
+<li><strong>藥物-靶點交互作用</strong>：DeepPurpose / 蛋白-小分子 dock 排序常用 MLP 作最終 scoring head。</li>
+</ul>
+<p>學會 MLP，等於拿到生物資訊 90% 任務的入場券。</p></div>
+<div data-lang="en"><p>Don't let "Transformer/CNN are cool" fool you — the MLP is still the most common component in modern bio pipelines:</p>
+<ul>
+<li><strong>TabPFN</strong> (Hollmann 2025 Nature): Transformer-pretrained tabular classifier with an MLP prediction head; routinely beats XGBoost on clinical tables.</li>
+<li><strong>DeepSEA / DanQ</strong>: CNN extracts sequence features, then <strong>MLP</strong> predicts 919 chromatin effects.</li>
+<li><strong>Protein property prediction</strong> (thermostability, solubility): feed an ESM-2 embedding into an MLP and beat much larger from-scratch models — the "PLM + MLP head" paradigm.</li>
+<li><strong>Single-cell annotation</strong>: scANVI, Celltypist mostly use MLPs as the cell-type classifier.</li>
+<li><strong>Drug-target interaction</strong>: DeepPurpose and small-molecule docking rerankers end in an MLP scoring head.</li>
+</ul>
+<p>Master MLPs and you've unlocked ~90% of bioinformatics tasks.</p></div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="實作範例" data-en="Code Examples">實作範例</span></h2>
+
+<div class="code-tabs"><div class="code-tab-btns">
+<button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button>
+<button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button>
+<button class="code-tab-btn" onclick="switchTab(this,'np1')">NumPy (from scratch)</button>
+</div>
 <div class="code-tab-content active" id="pt1"><pre><span class="kw">import</span> torch
 <span class="kw">import</span> torch.nn <span class="kw">as</span> nn
 
 <span class="kw">class</span> <span class="func">MLP</span>(nn.Module):
-    <span class="kw">def</span> __init__(self, in_dim=<span class="num">784</span>, hidden=[<span class="num">256</span>,<span class="num">128</span>], out_dim=<span class="num">10</span>):
+    <span class="kw">def</span> __init__(self, in_dim=<span class="num">784</span>, hidden=[<span class="num">256</span>,<span class="num">128</span>], out_dim=<span class="num">10</span>,
+                 activation=nn.<span class="func">GELU</span>):
         <span class="func">super</span>().__init__()
         layers, prev = [], in_dim
         <span class="kw">for</span> h <span class="kw">in</span> hidden:
-            layers += [nn.<span class="func">Linear</span>(prev, h), nn.<span class="func">ReLU</span>()]
+            layers += [nn.<span class="func">Linear</span>(prev, h), <span class="func">activation</span>()]
             prev = h
         layers += [nn.<span class="func">Linear</span>(prev, out_dim)]
         self.net = nn.<span class="func">Sequential</span>(*layers)
+        self.<span class="func">_init_weights</span>()
+    <span class="kw">def</span> <span class="func">_init_weights</span>(self):              <span class="comment"># He init for ReLU-family</span>
+        <span class="kw">for</span> m <span class="kw">in</span> self.<span class="func">modules</span>():
+            <span class="kw">if</span> <span class="func">isinstance</span>(m, nn.Linear):
+                nn.init.<span class="func">kaiming_normal_</span>(m.weight, nonlinearity=<span class="str">'relu'</span>)
+                nn.init.<span class="func">zeros_</span>(m.bias)
     <span class="kw">def</span> <span class="func">forward</span>(self, x): <span class="kw">return</span> self.net(x)
 
 model = <span class="func">MLP</span>()
-y = model(torch.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">784</span>))   <span class="comment"># (B=32, out=10)</span></pre></div>
+print(<span class="func">sum</span>(p.<span class="func">numel</span>() <span class="kw">for</span> p <span class="kw">in</span> model.<span class="func">parameters</span>()))  <span class="comment"># 235,146</span>
+y = model(torch.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">784</span>))                  <span class="comment"># (32, 10)</span></pre></div>
 <div class="code-tab-content" id="tf1"><pre><span class="kw">import</span> tensorflow <span class="kw">as</span> tf
-<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers, Model
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers, Model, initializers
 
-inputs = tf.keras.<span class="func">Input</span>(shape=(<span class="num">784</span>,))
-x = layers.<span class="func">Dense</span>(<span class="num">256</span>, activation=<span class="str">'relu'</span>)(inputs)
-x = layers.<span class="func">Dense</span>(<span class="num">128</span>, activation=<span class="str">'relu'</span>)(x)
-outputs = layers.<span class="func">Dense</span>(<span class="num">10</span>)(x)
+inputs  = tf.keras.<span class="func">Input</span>(shape=(<span class="num">784</span>,))
+he      = initializers.<span class="func">HeNormal</span>()
+x = layers.<span class="func">Dense</span>(<span class="num">256</span>, activation=<span class="str">'gelu'</span>, kernel_initializer=he)(inputs)
+x = layers.<span class="func">Dense</span>(<span class="num">128</span>, activation=<span class="str">'gelu'</span>, kernel_initializer=he)(x)
+outputs = layers.<span class="func">Dense</span>(<span class="num">10</span>)(x)            <span class="comment"># logits</span>
 model = <span class="func">Model</span>(inputs, outputs)
-model.<span class="func">summary</span>()</pre></div></div>
+model.<span class="func">summary</span>()    <span class="comment"># Total params: 235,146</span></pre></div>
+<div class="code-tab-content" id="np1"><pre><span class="kw">import</span> numpy <span class="kw">as</span> np
+
+<span class="kw">def</span> <span class="func">relu</span>(z): <span class="kw">return</span> np.<span class="func">maximum</span>(<span class="num">0</span>, z)
+<span class="kw">def</span> <span class="func">softmax</span>(z):
+    e = np.<span class="func">exp</span>(z - z.<span class="func">max</span>(axis=-<span class="num">1</span>, keepdims=<span class="kw">True</span>))
+    <span class="kw">return</span> e / e.<span class="func">sum</span>(axis=-<span class="num">1</span>, keepdims=<span class="kw">True</span>)
+
+<span class="kw">def</span> <span class="func">init_layer</span>(n_in, n_out):
+    <span class="comment"># He initialization for ReLU</span>
+    W = np.random.<span class="func">randn</span>(n_in, n_out) * np.<span class="func">sqrt</span>(<span class="num">2.0</span> / n_in)
+    b = np.<span class="func">zeros</span>(n_out)
+    <span class="kw">return</span> W, b
+
+<span class="kw">def</span> <span class="func">mlp_forward</span>(x, params):
+    W1, b1, W2, b2, W3, b3 = params
+    a1 = <span class="func">relu</span>(x @ W1 + b1)         <span class="comment"># (B, 256)</span>
+    a2 = <span class="func">relu</span>(a1 @ W2 + b2)        <span class="comment"># (B, 128)</span>
+    logits = a2 @ W3 + b3            <span class="comment"># (B, 10)</span>
+    <span class="kw">return</span> <span class="func">softmax</span>(logits)
+
+<span class="comment"># Build &amp; test</span>
+np.random.<span class="func">seed</span>(<span class="num">0</span>)
+params = (*<span class="func">init_layer</span>(<span class="num">784</span>,<span class="num">256</span>), *<span class="func">init_layer</span>(<span class="num">256</span>,<span class="num">128</span>), *<span class="func">init_layer</span>(<span class="num">128</span>,<span class="num">10</span>))
+x = np.random.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">784</span>)
+probs = <span class="func">mlp_forward</span>(x, params)
+print(probs.shape, probs.<span class="func">sum</span>(axis=<span class="num">1</span>))   <span class="comment"># (32, 10), all ones</span></pre></div></div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="2"><p data-lang="zh">激活函數最主要的角色是？</p><p data-lang="en">The main role of an activation function is?</p>
+<section class="section" id="faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見問題" data-en="Frequently Asked Questions">常見問題</span></h2>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="bias 是必要的嗎？什麼時候可以省略？" data-en="Is bias necessary? When can I drop it?">bias 是必要的嗎？什麼時候可以省略？</button>
+<div class="faq-a"><div data-lang="zh">幾乎一定必要——沒 bias 的話決策邊界必過原點，限制非常大。<strong>唯一</strong>可以省略的時機是後面緊接 BatchNorm，因為 BN 自帶可學偏移（β），bias 變成冗餘。</div><div data-lang="en">Almost always yes — without bias, the decision boundary must pass through the origin, a severe constraint. The <strong>only</strong> safe time to drop it is when followed immediately by BatchNorm, since BN's learned β covers the role of bias.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="層數越多越好嗎？" data-en="Are more layers always better?">層數越多越好嗎？</button>
+<div class="faq-a"><div data-lang="zh">不是。在沒有殘差連接或 BatchNorm 的純 MLP 中，超過 6–10 層通常變難訓練（梯度消失/爆炸）。深度真正發威是在 CNN/Transformer 等有歸納偏置的架構上。對小資料、表格任務，2–4 層 MLP 通常已足夠。</div><div data-lang="en">No. In a plain MLP without residuals or BatchNorm, more than 6–10 layers usually breaks training (vanishing/exploding gradients). Depth shines in CNNs/Transformers with strong inductive biases. For small data or tabular tasks, 2–4 layers usually suffice.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="隱藏層寬度怎麼選？" data-en="How wide should hidden layers be?">隱藏層寬度怎麼選？</button>
+<div class="faq-a"><div data-lang="zh">啟發式規則：(1) 介於 input 與 output 維度之間；(2) Transformer FFN 用 4×model_dim；(3) 表格資料常用 128 或 256；(4) 想嚴謹的話，做學習率掃描 + 寬度掃描，看 dev 集表現。記得加 dropout/weight decay 避免過擬合。</div><div data-lang="en">Heuristics: (1) between input and output dim; (2) Transformer FFN uses 4×model_dim; (3) tabular tasks often 128 or 256; (4) for rigor, sweep both LR and width on a dev set. Pair with dropout/weight decay to avoid overfitting.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="MLP 中該用 BatchNorm 還是 LayerNorm？" data-en="BatchNorm or LayerNorm in MLPs?">MLP 中該用 BatchNorm 還是 LayerNorm？</button>
+<div class="faq-a"><div data-lang="zh">大 batch、靜態任務（如圖像分類的 dense head）用 <strong>BatchNorm</strong>；小 batch、序列任務、Transformer 用 <strong>LayerNorm</strong>。LayerNorm 對 batch size 不敏感，更穩定。實務上現代 LLM 全部都改用 LayerNorm 或 RMSNorm。</div><div data-lang="en">Use <strong>BatchNorm</strong> for large batches and static tasks (e.g. image classifier dense head); use <strong>LayerNorm</strong> for small batches, sequence tasks, and Transformers. LayerNorm is insensitive to batch size and far more stable. Modern LLMs all use LayerNorm or RMSNorm.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="ReLU 是不是已經被 GELU 取代了？" data-en="Has ReLU been replaced by GELU?">ReLU 是不是已經被 GELU 取代了？</button>
+<div class="faq-a"><div data-lang="zh">分場景：Transformer/NLP 幾乎都改用 GELU/SwiGLU；CNN 仍以 ReLU 或 SiLU 為主；表格資料兩者差異很小。如果不確定，先用 ReLU 做 baseline，再換 GELU 看是否進步 ≥ 0.5%；不要為了潮流盲跟。</div><div data-lang="en">Context-dependent: Transformers/NLP largely use GELU/SwiGLU; CNNs still favor ReLU or SiLU; for tabular tasks the gap is tiny. Try ReLU as baseline, then swap GELU and check if you gain ≥ 0.5% — don't follow hype blindly.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="可以混用不同激活函數嗎？" data-en="Can I mix activations across layers?">可以混用不同激活函數嗎？</button>
+<div class="faq-a"><div data-lang="zh">技術上可以，實務上通常統一以簡化設計。例外：輸出層常用不同激活（迴歸→identity，二元→sigmoid，多類→softmax）；某些 Mixture-of-Experts 路由器用 softmax，experts 用 GELU——這是設計上的「混合」而非隨意混用。</div><div data-lang="en">Technically yes; in practice we unify for simplicity. Exception: the output layer typically differs (regression→identity, binary→sigmoid, multi-class→softmax); MoE routers may use softmax while experts use GELU — that's by design, not random mixing.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="如何快速估算 MLP 的參數量？" data-en="Quick rule for MLP parameter count?">如何快速估算 MLP 的參數量？</button>
+<div class="faq-a"><div data-lang="zh">公式：Σₗ (nₗ₋₁·nₗ + nₗ)。例如 784→256→128→10：784·256+256 + 256·128+128 + 128·10+10 = 235,146。記住第一層通常吃掉大頭，所以實務上會先壓縮輸入維度。</div><div data-lang="en">Formula: Σₗ (nₗ₋₁·nₗ + nₗ). E.g. 784→256→128→10 gives 784·256+256 + 256·128+128 + 128·10+10 = 235,146. The first layer typically dominates, so practitioners compress input dimensions first.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="MLP 能處理圖像嗎？為什麼還要 CNN？" data-en="Can MLPs handle images? Why CNN?">MLP 能處理圖像嗎？為什麼還要 CNN？</button>
+<div class="faq-a"><div data-lang="zh">理論上可以（把像素攤平餵 MLP），但會放棄空間不變性，參數量爆炸，且樣本效率差。CNN 透過卷積共享權重 + 平移不變引入歸納偏置，遠勝純 MLP。有趣的是，<strong>MLP-Mixer</strong>（Tolstikhin 2021）用兩個 MLP（patch-wise + channel-wise）也能逼近 CNN 表現，證明歸納偏置不一定要靠卷積實現。</div><div data-lang="en">Technically yes (flatten pixels), but you lose spatial invariance, blow up parameters, and waste samples. CNNs share weights via convolution + translation invariance — far better. Interestingly, <strong>MLP-Mixer</strong> (Tolstikhin 2021) uses two MLPs (patch-wise + channel-wise) to nearly match CNN performance, showing the inductive bias doesn't strictly require convolutions.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="MLP 為什麼會過擬合？怎麼預防？" data-en="Why do MLPs overfit, and how to prevent?">MLP 為什麼會過擬合？怎麼預防？</button>
+<div class="faq-a"><div data-lang="zh">MLP 通常參數量遠大於資料量，容易記住訓練集。預防：dropout（0.1–0.5）、weight decay（1e-4 ~ 1e-2）、early stopping、資料擴增、減層數或寬度。詳見 Ch.5 正則化。</div><div data-lang="en">MLPs often have far more parameters than data and easily memorize. Prevention: dropout (0.1–0.5), weight decay (1e-4 to 1e-2), early stopping, data augmentation, fewer layers or narrower width. See Ch.5 Regularization.</div></div>
+</div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸閱讀" data-en="READING">延伸閱讀</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="延伸閱讀" data-en="Further Reading">延伸閱讀</span></h2>
+<ul class="ref-list">
+<li><a href="https://www.deeplearningbook.org/" target="_blank">Goodfellow, Bengio, Courville — <em>Deep Learning</em> (2016)</a> · <span data-zh="第 6 章專講 MLP，免費線上閱讀。" data-en="Chapter 6 covers MLPs, free online.">第 6 章專講 MLP，免費線上閱讀。</span></li>
+<li><a href="https://doi.org/10.1038/323533a0" target="_blank">Rumelhart, Hinton, Williams (1986) Nature</a> · <span data-zh="反向傳播奠基論文。" data-en="The original backprop paper.">反向傳播奠基論文。</span></li>
+<li><a href="https://doi.org/10.1007/BF02551274" target="_blank">Cybenko (1989) — UAT for sigmoid</a> · <span data-zh="通用近似定理原版。" data-en="UAT original.">通用近似定理原版。</span></li>
+<li><a href="https://arxiv.org/abs/1502.01852" target="_blank">He et al. (2015) — Kaiming init</a> · <span data-zh="ReLU 網路初始化必讀。" data-en="Must-read for ReLU init.">ReLU 網路初始化必讀。</span></li>
+<li><a href="https://arxiv.org/abs/1606.08415" target="_blank">Hendrycks &amp; Gimpel (2016) — GELU</a> · <span data-zh="Transformer 預設激活的起點。" data-en="The activation Transformers chose.">Transformer 預設激活的起點。</span></li>
+<li><a href="https://arxiv.org/abs/1602.04485" target="_blank">Telgarsky (2016) — Benefits of Depth</a> · <span data-zh="深度為何指數壓榨寬度。" data-en="Why depth exponentially beats width.">深度為何指數壓榨寬度。</span></li>
+<li><a href="https://arxiv.org/abs/2105.01601" target="_blank">Tolstikhin et al. (2021) — MLP-Mixer</a> · <span data-zh="純 MLP 也能逼近 ViT。" data-en="Pure MLP rivals ViT.">純 MLP 也能逼近 ViT。</span></li>
+<li><a href="https://www.3blue1brown.com/topics/neural-networks" target="_blank">3Blue1Brown — Neural Networks series</a> · <span data-zh="絕佳視覺化入門。" data-en="Outstanding visual introduction.">絕佳視覺化入門。</span></li>
+</ul>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh"><span class="level-tag beg">初級</span> 激活函數最主要的角色是？</p><p data-lang="en"><span class="level-tag beg">BEG</span> The main role of an activation function is?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 加快矩陣乘法</span><span data-lang="en">A. Speed up matrix multiplication</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 控制輸出範圍到 [0,1]</span><span data-lang="en">B. Squash output to [0,1]</span></div>
@@ -123,13 +619,53 @@ model.<span class="func">summary</span>()</pre></div></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 取代偏置項 b</span><span data-lang="en">D. Replace the bias term b</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="1"><p data-lang="zh">通用近似定理告訴我們什麼？</p><p data-lang="en">What does the universal approximation theorem tell us?</p>
+<div class="quiz-q" data-answer="1"><p data-lang="zh"><span class="level-tag beg">初級</span> 通用近似定理告訴我們什麼？</p><p data-lang="en"><span class="level-tag beg">BEG</span> What does the universal approximation theorem tell us?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 深層網路一定優於淺層網路</span><span data-lang="en">A. Deeper is always better than shallower</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 單隱藏層 MLP 能近似任意連續函數（神經元夠多）</span><span data-lang="en">B. A single-hidden-layer MLP can approximate any continuous function (with enough neurons)</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. ReLU 是最佳激活函數</span><span data-lang="en">C. ReLU is the optimal activation</span></div>
-<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 神經網路收斂到全域最小值</span><span data-lang="en">D. Neural nets converge to global minimum</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 神經網路一定收斂到全域最小值</span><span data-lang="en">D. Neural nets always converge to global minimum</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh"><span class="level-tag int">進階</span> 下列何者是 ReLU 在深層網路中常見的問題？</p><p data-lang="en"><span class="level-tag int">INT</span> Which is a common ReLU problem in deep networks?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 梯度爆炸</span><span data-lang="en">A. Exploding gradient</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 過於平滑導致無法擬合</span><span data-lang="en">B. Too smooth to fit</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 輸出永遠在 [0,1]</span><span data-lang="en">C. Output always in [0,1]</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Dying ReLU——神經元永久輸出 0</span><span data-lang="en">D. Dying ReLU — neurons permanently output 0</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh"><span class="level-tag int">進階</span> 為什麼把所有權重初始化為 0 是錯的？</p><p data-lang="en"><span class="level-tag int">INT</span> Why is initializing all weights to 0 wrong?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 所有神經元收到相同梯度，永遠保持對稱</span><span data-lang="en">A. All neurons receive identical gradients and remain symmetric forever</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 0 不是有效浮點數</span><span data-lang="en">B. 0 is not a valid float</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 會導致記憶體溢位</span><span data-lang="en">C. It causes memory overflow</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 0 在 sigmoid 下不可微</span><span data-lang="en">D. 0 is non-differentiable under sigmoid</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh"><span class="level-tag adv">研究</span> Telgarsky 2016 證明的「深度優勢」是？</p><p data-lang="en"><span class="level-tag adv">ADV</span> Telgarsky 2016's "depth advantage" states that:</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 深層網路收斂更快</span><span data-lang="en">A. Deep nets converge faster</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 深層網路的 loss 更低</span><span data-lang="en">B. Deep nets have lower training loss</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 存在函數，淺寬網路逼近所需寬度是深網路的指數倍</span><span data-lang="en">C. Some functions require exponentially wider shallow nets vs. deeper ones</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 深層網路不需要激活函數</span><span data-lang="en">D. Deep nets don't need activations</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh"><span class="level-tag int">進階</span> Transformer 的 FFN sub-layer 在數學上是什麼？</p><p data-lang="en"><span class="level-tag int">INT</span> Mathematically, what is the Transformer's FFN sub-layer?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Self-attention 的別名</span><span data-lang="en">A. An alias for self-attention</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 一個兩層 MLP（含 GELU/SwiGLU 激活）</span><span data-lang="en">B. A 2-layer MLP (with GELU/SwiGLU activation)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 一種卷積層</span><span data-lang="en">C. A convolutional layer</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 一種 LSTM 變體</span><span data-lang="en">D. An LSTM variant</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh"><span class="level-tag beg">初級</span> 為什麼單顆神經元無法解 XOR？</p><p data-lang="en"><span class="level-tag beg">BEG</span> Why can't a single neuron solve XOR?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. XOR 不是布林函數</span><span data-lang="en">A. XOR is not Boolean</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 神經元的輸入太少</span><span data-lang="en">B. The neuron has too few inputs</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. XOR 不是線性可分的</span><span data-lang="en">C. XOR is not linearly separable</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. XOR 需要 softmax</span><span data-lang="en">D. XOR requires softmax</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
 </section>
 
 <nav class="page-nav"><a href="introduction.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.1 導論" data-en="Ch.1 Introduction">Ch.1 導論</span></a><a href="backpropagation.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.3 反向傳播" data-en="Ch.3 Backpropagation">Ch.3 反向傳播</span></a></nav>
@@ -140,19 +676,937 @@ model.<span class="func">summary</span>()</pre></div></div>
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// Activation chart
+/* ========== Activation visualizer (12 funcs + 3 modes) ========== */
 const xs=[];for(let x=-6;x<=6;x+=0.1)xs.push(x);
-const Phi=z=>0.5*(1+ Math.sign(z)*Math.sqrt(1-Math.exp(-2*z*z/Math.PI)));
-const fns={relu:[x=>Math.max(0,x), x=>x>0?1:0,'ReLU: max(0,x)，導數階躍 0/1'],
-sigmoid:[x=>1/(1+Math.exp(-x)), x=>{const s=1/(1+Math.exp(-x));return s*(1-s);},'Sigmoid: 1/(1+e⁻ˣ)，最大導數=0.25 → 易梯度消失'],
-tanh:[x=>Math.tanh(x), x=>1-Math.tanh(x)**2,'tanh: 零中心，導數最大=1'],
-leaky:[x=>x>0?x:0.1*x, x=>x>0?1:0.1,'LeakyReLU: α=0.1，解決 dying ReLU'],
-gelu:[x=>x*Phi(x), x=>Phi(x)+x*(Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)),'GELU: x·Φ(x)，Transformer 主流'],
-swish:[x=>x/(1+Math.exp(-x)), x=>{const s=1/(1+Math.exp(-x));return s+x*s*(1-s);},'Swish/SiLU: x·σ(x)，AlphaFold 採用']};
-const actChart=new Chart(document.getElementById('actChart'),{type:'line',data:{labels:xs.map(x=>x.toFixed(1)),datasets:[{label:'σ(x)',data:xs.map(fns.relu[0]),borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.1,fill:false,pointRadius:0},{label:"σ'(x)",data:xs.map(fns.relu[1]),borderColor:'#d4a03c',borderDash:[6,4],tension:0.1,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{ticks:{maxTicksLimit:13}},y:{min:-2,max:3}}}});
-function setAct(b,k){document.querySelectorAll('.toggle-btn').forEach(x=>x.classList.remove('active'));b.classList.add('active');const [f,d,desc]=fns[k];actChart.data.datasets[0].data=xs.map(f);actChart.data.datasets[1].data=xs.map(d);actChart.update('none');document.getElementById('actDesc').textContent=desc;}
-setAct(document.querySelector('.toggle-btn'),'relu');
+const Phi=z=>0.5*(1+Math.sign(z)*Math.sqrt(1-Math.exp(-2*z*z/Math.PI)));
+const sigm=x=>1/(1+Math.exp(-x));
+const sp=x=>Math.log(1+Math.exp(Math.min(x,40)));
+const fns={
+ relu:[x=>Math.max(0,x), x=>x>0?1:0, {zh:'ReLU: max(0,x)，導數階躍 0/1。負區死亡。', en:'ReLU: max(0,x), step derivative. Dies in negative region.'}],
+ sigmoid:[x=>sigm(x), x=>sigm(x)*(1-sigm(x)), {zh:'Sigmoid: 1/(1+e⁻ˣ)，max grad=0.25 → 易梯度消失。', en:'Sigmoid: 1/(1+e⁻ˣ), max grad=0.25 → vanishing.'}],
+ tanh:[x=>Math.tanh(x), x=>1-Math.tanh(x)**2, {zh:'tanh: 零中心，導數最大=1。', en:'tanh: zero-centered, max derivative=1.'}],
+ leaky:[x=>x>0?x:0.1*x, x=>x>0?1:0.1, {zh:'LeakyReLU: α=0.1，解決 dying ReLU。', en:'LeakyReLU: α=0.1, fixes dying ReLU.'}],
+ prelu:[x=>x>0?x:0.25*x, x=>x>0?1:0.25, {zh:'PReLU: α 可學習，這裡示意 α=0.25。', en:'PReLU: learnable α, shown α=0.25.'}],
+ elu:[x=>x>0?x:1.0*(Math.exp(x)-1), x=>x>0?1:Math.exp(x), {zh:'ELU: α=1，負區平滑、零均值附近。', en:'ELU: α=1, smooth negative tail.'}],
+ selu:[x=>1.0507*(x>0?x:1.673*(Math.exp(x)-1)), x=>1.0507*(x>0?1:1.673*Math.exp(x)), {zh:'SELU: 自正規化，須配 Lecun init+α-dropout。', en:'SELU: self-normalizing, needs Lecun init + α-dropout.'}],
+ gelu:[x=>x*Phi(x), x=>Phi(x)+x*(Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)), {zh:'GELU: x·Φ(x)，Transformer/BERT/GPT 主流。', en:'GELU: x·Φ(x), Transformer/BERT/GPT mainstream.'}],
+ swish:[x=>x*sigm(x), x=>{const s=sigm(x);return s+x*s*(1-s);}, {zh:'Swish/SiLU: x·σ(x)，EfficientNet、AlphaFold 採用。', en:'Swish/SiLU: x·σ(x), EfficientNet, AlphaFold.'}],
+ mish:[x=>x*Math.tanh(sp(x)), x=>{const s=sp(x),t=Math.tanh(s);return t+x*(1-t*t)*sigm(x);}, {zh:'Mish: 極平滑，YOLOv4 採用。', en:'Mish: very smooth, used by YOLOv4.'}],
+ softplus:[x=>sp(x), x=>sigm(x), {zh:'Softplus: ln(1+eˣ)，平滑 ReLU，VAE 變異數參數化常用。', en:'Softplus: ln(1+eˣ), smooth ReLU, used in VAE variance.'}]
+};
+let curAct='relu', mode='both', cmpAct=null;
+const actChart=new Chart(document.getElementById('actChart'),{type:'line',data:{labels:xs.map(x=>x.toFixed(1)),datasets:[]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{ticks:{maxTicksLimit:13}},y:{min:-2,max:3}}}});
+function rebuildChart(){
+  const ds=[];
+  const [f,d,info]=fns[curAct];
+  const labelOut=curAct.toUpperCase();
+  if(mode==='der'){ ds.push({label:labelOut+"'(x)",data:xs.map(d),borderColor:'#1a6b5a',tension:0.1,fill:false,pointRadius:0}); }
+  else if(mode==='cmp' && cmpAct){
+    const [f2,d2]=fns[cmpAct];
+    ds.push({label:labelOut,data:xs.map(f),borderColor:'#1a6b5a',tension:0.1,fill:false,pointRadius:0});
+    ds.push({label:cmpAct.toUpperCase(),data:xs.map(f2),borderColor:'#d4a03c',tension:0.1,fill:false,pointRadius:0});
+  } else {
+    ds.push({label:labelOut+'(x)',data:xs.map(f),borderColor:'#1a6b5a',tension:0.1,fill:false,pointRadius:0});
+    ds.push({label:labelOut+"'(x)",data:xs.map(d),borderColor:'#d4a03c',borderDash:[6,4],tension:0.1,fill:false,pointRadius:0});
+  }
+  actChart.data.datasets=ds;
+  actChart.update('none');
+  const L=(window.I18n&&I18n.get&&I18n.get())||'zh';
+  document.getElementById('actDesc').textContent=info[L]||info.zh;
+}
+document.querySelectorAll('#actBtns .toggle-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    if(mode==='cmp'){
+      cmpAct=btn.dataset.k===curAct?null:btn.dataset.k;
+      document.querySelectorAll('#actBtns .toggle-btn').forEach(b=>{b.classList.remove('active');if(b.dataset.k===curAct||b.dataset.k===cmpAct)b.classList.add('active');});
+    } else {
+      curAct=btn.dataset.k;
+      document.querySelectorAll('#actBtns .toggle-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    rebuildChart();
+  });
+});
+function setMode(m){mode=m;cmpAct=null;document.getElementById('modeBoth').classList.toggle('active',m==='both');document.getElementById('modeDer').classList.toggle('active',m==='der');document.getElementById('modeCmp').classList.toggle('active',m==='cmp');rebuildChart();}
+document.getElementById('modeBoth').onclick=()=>setMode('both');
+document.getElementById('modeDer').onclick=()=>setMode('der');
+document.getElementById('modeCmp').onclick=()=>setMode('cmp');
+rebuildChart();
+document.addEventListener('langchange',rebuildChart);
 
-window._QF={zh:{q1_y:'正確！沒有激活函數，多層線性疊加等於單層。',q1_n:'答案是 C。激活函數提供非線性，是 DL 的關鍵。',q2_y:'正確！但「能表示」不代表「能學到」。',q2_n:'答案是 B。「能表示」≠「能學到」，所以深度與優化仍重要。'},en:{q1_y:'Correct! Without activations, stacking linear layers collapses to one linear layer.',q1_n:'Answer: C. Activations provide nonlinearity — the core idea of DL.',q2_y:'Correct! But "can represent" ≠ "can learn".',q2_n:'Answer: B. Representable ≠ learnable, so depth and optimization still matter.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+/* ========== Perceptron decision boundary ========== */
+let percData='lin';
+const linPts=[];const xorPts=[];
+for(let i=0;i<40;i++){linPts.push({x:Math.random()*4-2,y:Math.random()*4-2});}
+linPts.forEach(p=>p.c=(p.x+p.y>0)?1:-1);
+const xorBase=[{x:-1,y:-1,c:-1},{x:-1,y:1,c:1},{x:1,y:-1,c:1},{x:1,y:1,c:-1}];
+xorBase.forEach(b=>{for(let i=0;i<10;i++){xorPts.push({x:b.x+(Math.random()-.5)*.6,y:b.y+(Math.random()-.5)*.6,c:b.c});}});
+const percChart=new Chart(document.getElementById('percChart'),{type:'scatter',data:{datasets:[
+  {label:'Class +1',data:[],backgroundColor:'#1a6b5a',pointRadius:5},
+  {label:'Class −1',data:[],backgroundColor:'#d4a03c',pointRadius:5},
+  {label:'Boundary',type:'line',data:[],borderColor:'#c0392b',borderWidth:2,fill:false,pointRadius:0,tension:0}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{min:-3,max:3,title:{display:true,text:'x₁'}},y:{min:-3,max:3,title:{display:true,text:'x₂'}}}}});
+function updPerc(){
+  const w1=+document.getElementById('sW1').value,w2=+document.getElementById('sW2').value,b=+document.getElementById('sB').value;
+  document.getElementById('vW1').textContent=w1.toFixed(2);document.getElementById('vW2').textContent=w2.toFixed(2);document.getElementById('vB').textContent=b.toFixed(2);
+  const pts=percData==='lin'?linPts:xorPts;
+  const pos=pts.filter(p=>p.c>0),neg=pts.filter(p=>p.c<0);
+  percChart.data.datasets[0].data=pos.map(p=>({x:p.x,y:p.y}));
+  percChart.data.datasets[1].data=neg.map(p=>({x:p.x,y:p.y}));
+  let bd=[];
+  if(Math.abs(w2)>1e-3){bd=[{x:-3,y:-(w1*-3+b)/w2},{x:3,y:-(w1*3+b)/w2}];}
+  else if(Math.abs(w1)>1e-3){const xc=-b/w1;bd=[{x:xc,y:-3},{x:xc,y:3}];}
+  percChart.data.datasets[2].data=bd;
+  let cor=0;pts.forEach(p=>{const pred=(w1*p.x+w2*p.y+b)>0?1:-1;if(pred===p.c)cor++;});
+  document.getElementById('kpAcc').textContent=(cor/pts.length*100).toFixed(0)+'%';
+  document.getElementById('kpCor').textContent=cor;
+  document.getElementById('kpWro').textContent=pts.length-cor;
+  percChart.update('none');
+}
+['sW1','sW2','sB'].forEach(id=>document.getElementById(id).addEventListener('input',updPerc));
+document.getElementById('dsLin').onclick=()=>{percData='lin';document.getElementById('dsLin').classList.add('active');document.getElementById('dsXor').classList.remove('active');updPerc();};
+document.getElementById('dsXor').onclick=()=>{percData='xor';document.getElementById('dsXor').classList.add('active');document.getElementById('dsLin').classList.remove('active');updPerc();};
+updPerc();
+
+/* ========== XOR MLP solver ========== */
+const xorTrainData=[{x:[0,0],y:0},{x:[0,1],y:1},{x:[1,0],y:1},{x:[1,1],y:0}];
+let xorState={h1:[1,1,-0.5],h2:[1,1,-1.5],out:[1,-1,0],ep:0,training:false};
+const xorChart=new Chart(document.getElementById('xorChart'),{type:'scatter',data:{datasets:[
+ {label:'XOR=1',data:[{x:0,y:1},{x:1,y:0}],backgroundColor:'#1a6b5a',pointRadius:8},
+ {label:'XOR=0',data:[{x:0,y:0},{x:1,y:1}],backgroundColor:'#d4a03c',pointRadius:8},
+ {label:'h1 line',type:'line',data:[],borderColor:'#3b82f6',borderWidth:2,fill:false,pointRadius:0,borderDash:[6,4]},
+ {label:'h2 line',type:'line',data:[],borderColor:'#c0392b',borderWidth:2,fill:false,pointRadius:0,borderDash:[6,4]}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{min:-0.5,max:1.5,title:{display:true,text:'x₁'}},y:{min:-0.5,max:1.5,title:{display:true,text:'x₂'}}}}});
+function readXorSliders(){
+  xorState.h1[0]=+document.getElementById('sH1W1').value;xorState.h1[1]=+document.getElementById('sH1W2').value;xorState.h1[2]=+document.getElementById('sH1B').value;
+  xorState.h2[0]=+document.getElementById('sH2W1').value;xorState.h2[1]=+document.getElementById('sH2W2').value;xorState.h2[2]=+document.getElementById('sH2B').value;
+  ['H1W1','H1W2','H1B','H2W1','H2W2','H2B'].forEach((k,i)=>{const v=i<3?xorState.h1[i]:xorState.h2[i-3];document.getElementById('v'+k).textContent=v.toFixed(2);});
+}
+function reluA(z){return Math.max(0,z);}
+function mlpFwd(x){
+  const h1v=reluA(xorState.h1[0]*x[0]+xorState.h1[1]*x[1]+xorState.h1[2]);
+  const h2v=reluA(xorState.h2[0]*x[0]+xorState.h2[1]*x[1]+xorState.h2[2]);
+  const z=xorState.out[0]*h1v+xorState.out[1]*h2v+xorState.out[2];
+  return 1/(1+Math.exp(-z));
+}
+function updXorViz(){
+  readXorSliders();
+  const lineFromWB=(w1,w2,b)=>{
+    if(Math.abs(w2)>1e-3)return[{x:-0.5,y:-(w1*-0.5+b)/w2},{x:1.5,y:-(w1*1.5+b)/w2}];
+    if(Math.abs(w1)>1e-3){const xc=-b/w1;return[{x:xc,y:-0.5},{x:xc,y:1.5}];}
+    return[];
+  };
+  xorChart.data.datasets[2].data=lineFromWB(xorState.h1[0],xorState.h1[1],xorState.h1[2]);
+  xorChart.data.datasets[3].data=lineFromWB(xorState.h2[0],xorState.h2[1],xorState.h2[2]);
+  let cor=0,loss=0;
+  xorTrainData.forEach(d=>{const p=mlpFwd(d.x);const pred=p>0.5?1:0;if(pred===d.y)cor++;loss+=-(d.y*Math.log(p+1e-9)+(1-d.y)*Math.log(1-p+1e-9));});
+  document.getElementById('xorAcc').textContent=(cor/4*100).toFixed(0)+'%';
+  document.getElementById('xorLoss').textContent=(loss/4).toFixed(3);
+  document.getElementById('xorEp').textContent=xorState.ep;
+  xorChart.update('none');
+}
+document.querySelectorAll('.xorS').forEach(s=>s.addEventListener('input',updXorViz));
+function setSliders(){
+  document.getElementById('sH1W1').value=xorState.h1[0];document.getElementById('sH1W2').value=xorState.h1[1];document.getElementById('sH1B').value=xorState.h1[2];
+  document.getElementById('sH2W1').value=xorState.h2[0];document.getElementById('sH2W2').value=xorState.h2[1];document.getElementById('sH2B').value=xorState.h2[2];
+}
+function trainStep(){
+  const lr=0.5;let gH1=[0,0,0],gH2=[0,0,0],gOut=[0,0,0];
+  xorTrainData.forEach(d=>{
+    const z1=xorState.h1[0]*d.x[0]+xorState.h1[1]*d.x[1]+xorState.h1[2];const a1=reluA(z1);
+    const z2=xorState.h2[0]*d.x[0]+xorState.h2[1]*d.x[1]+xorState.h2[2];const a2=reluA(z2);
+    const zo=xorState.out[0]*a1+xorState.out[1]*a2+xorState.out[2];const p=1/(1+Math.exp(-zo));
+    const dz=p-d.y;
+    gOut[0]+=dz*a1;gOut[1]+=dz*a2;gOut[2]+=dz;
+    const da1=dz*xorState.out[0]*(z1>0?1:0);
+    const da2=dz*xorState.out[1]*(z2>0?1:0);
+    gH1[0]+=da1*d.x[0];gH1[1]+=da1*d.x[1];gH1[2]+=da1;
+    gH2[0]+=da2*d.x[0];gH2[1]+=da2*d.x[1];gH2[2]+=da2;
+  });
+  for(let i=0;i<3;i++){xorState.h1[i]-=lr*gH1[i]/4;xorState.h2[i]-=lr*gH2[i]/4;xorState.out[i]-=lr*gOut[i]/4;}
+  xorState.ep++;
+}
+document.getElementById('xorTrain').onclick=()=>{
+  if(xorState.training)return;xorState.training=true;
+  let n=0;const iv=setInterval(()=>{trainStep();n++;if(n%5===0){setSliders();updXorViz();}if(n>=200){clearInterval(iv);xorState.training=false;setSliders();updXorViz();}},20);
+};
+document.getElementById('xorReset').onclick=()=>{
+  xorState={h1:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],h2:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],out:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],ep:0,training:false};
+  setSliders();updXorViz();
+};
+updXorViz();
+
+/* ========== FAQ accordion ========== */
+document.querySelectorAll('.faq-q').forEach(q=>{
+  q.addEventListener('click',()=>{q.classList.toggle('open');q.nextElementSibling.classList.toggle('open');});
+});
+
+/* ========== Quiz feedback ========== */
+window._QF={zh:{
+ q1_y:'正確！沒有激活函數，多層線性疊加等於單層。',q1_n:'答案是 C。激活函數提供非線性，是 DL 的關鍵。',
+ q2_y:'正確！但「能表示」不代表「能學到」。',q2_n:'答案是 B。「能表示」≠「能學到」，所以深度與優化仍重要。',
+ q3_y:'正確！Dying ReLU 是常見問題，可用 LeakyReLU/GELU 緩解。',q3_n:'答案是 D。負區梯度為 0 造成神經元永久死亡。',
+ q4_y:'正確！對稱性永遠打不破，所有神經元退化成一顆。',q4_n:'答案是 A。零初始化使所有神經元更新一致，必須隨機初始化打破對稱。',
+ q5_y:'正確！Telgarsky 證明深度可以指數壓榨寬度。',q5_n:'答案是 C。深度在某些函數上比寬度指數高效。',
+ q6_y:'正確！FFN(x) = W₂·GELU(W₁x+b₁)+b₂，就是 2 層 MLP。',q6_n:'答案是 B。Transformer 的 FFN 就是兩層 MLP，占參數量 60–65%。',
+ q7_y:'正確！XOR 不線性可分，需要至少 2 個隱藏神經元才能解。',q7_n:'答案是 C。XOR 的兩類無法用一條直線分開，必須多層或非線性才能解。'
+},en:{
+ q1_y:'Correct! Without activations, stacking linear layers collapses to one linear layer.',q1_n:'Answer: C. Activations provide nonlinearity — the core idea of DL.',
+ q2_y:'Correct! But "can represent" ≠ "can learn".',q2_n:'Answer: B. Representable ≠ learnable, so depth and optimization still matter.',
+ q3_y:'Correct! Dying ReLU is common; use LeakyReLU/GELU to mitigate.',q3_n:'Answer: D. Zero gradient on the negative side kills neurons permanently.',
+ q4_y:'Correct! Symmetry never breaks — all neurons collapse to one.',q4_n:'Answer: A. Zero init makes every neuron update identically; random init is needed.',
+ q5_y:'Correct! Telgarsky showed depth can exponentially outdo width.',q5_n:'Answer: C. Some functions need exponentially more width if forced shallow.',
+ q6_y:'Correct! FFN(x) = W₂·GELU(W₁x+b₁)+b₂ — literally a 2-layer MLP.',q6_n:'Answer: B. The FFN is a 2-layer MLP, holding ~60–65% of the parameters.',
+ q7_y:'Correct! XOR is not linearly separable — needs at least 2 hidden neurons.',q7_n:'Answer: C. XOR\'s classes cannot be split by a single line; multi-layer or nonlinearity is required.'
+}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=(window.I18n&&I18n.get&&I18n.get())||'zh';fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>
+ a 2-layer MLP.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2020s</span><h4 data-zh="Scaling Era — GPT、AlphaFold、ESM" data-en="Scaling Era — GPT, AlphaFold, ESM">Scaling Era — GPT、AlphaFold、ESM</h4><p data-lang="zh">從 GPT-3 (175B) → GPT-4/Claude/Gemini，從 AlphaFold2 → AlphaFold3 / ESM3，DL 在語言、結構、單細胞、藥物全面爆發。基礎仍是堆滿了 MLP 的 Transformer。</p><p data-lang="en">GPT-3 (175B) → GPT-4/Claude/Gemini, AlphaFold2 → AlphaFold3, ESM3 — DL now spans language, structure, single-cell, drugs. The skeleton remains: Transformers built from stacks of MLPs.</p></div>
+</div>
+</section>
+
+<section class="section" id="activations"><div class="section-label" data-zh="參考" data-en="REFERENCE">參考</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="激活函數百科" data-en="Activation Function Encyclopedia">激活函數百科</span></h2>
+<div data-lang="zh"><p>激活函數的選擇影響梯度流、收斂速度、表現上限。下表整理 12 種常見激活的公式、導數、適用場景與陷阱；下一節的互動圖可以視覺化每一個。</p></div>
+<div data-lang="en"><p>Activation choice shapes gradient flow, convergence speed, and ceiling performance. Below: formulas, derivatives, when to use, when to avoid, for 12 popular activations. The next section lets you visualize each.</p></div>
+
+<table class="comp-table">
+<thead><tr><th>Name</th><th>Formula</th><th>Derivative</th><th data-zh="適用" data-en="Use when">適用</th><th data-zh="陷阱" data-en="Pitfall">陷阱</th></tr></thead>
+<tbody>
+<tr><td>Sigmoid</td><td>1/(1+e⁻ˣ)</td><td>σ(1−σ)</td><td data-zh="二元分類輸出層" data-en="Binary output">二元輸出</td><td data-zh="易飽和、非零中心 → 梯度消失" data-en="Saturates, non-zero-centered → vanishing">飽和+非零中心</td></tr>
+<tr><td>tanh</td><td>(eˣ−e⁻ˣ)/(eˣ+e⁻ˣ)</td><td>1−tanh²</td><td data-zh="RNN 隱藏層、零中心需求" data-en="RNN hidden, zero-centered">零中心 RNN</td><td data-zh="仍會飽和" data-en="Still saturates">飽和</td></tr>
+<tr><td>ReLU</td><td>max(0,x)</td><td>1[x&gt;0]</td><td data-zh="CNN 隱藏層、現代預設" data-en="CNN hidden, default">現代預設</td><td data-zh="Dying ReLU（負區永久死）" data-en="Dying ReLU">死神經元</td></tr>
+<tr><td>LeakyReLU</td><td>max(αx,x), α=.01</td><td>1 or α</td><td data-zh="解決 dying ReLU" data-en="Fix dying ReLU">替代 ReLU</td><td data-zh="α 為手選超參" data-en="α is a hyperparameter">需調 α</td></tr>
+<tr><td>PReLU</td><td>max(αx,x), α learnable</td><td>1 or α</td><td data-zh="α 可學習版本（He 2015）" data-en="Learnable α (He 2015)">可學習 α</td><td data-zh="可能過擬合 α" data-en="May overfit α">過擬合風險</td></tr>
+<tr><td>ELU</td><td>x if x&gt;0 else α(eˣ−1)</td><td>1 or α·eˣ</td><td data-zh="負區平滑、零均值" data-en="Smooth negative, zero-mean">平滑負區</td><td data-zh="exp 較慢" data-en="exp is slower">exp 開銷</td></tr>
+<tr><td>SELU</td><td>λ·ELU(x,α), λ≈1.05, α≈1.67</td><td>—</td><td data-zh="自正規化 NN（Klambauer 2017）" data-en="Self-normalizing nets (Klambauer 2017)">SNN 專用</td><td data-zh="須搭 Lecun init+alpha dropout" data-en="Needs Lecun init+alpha dropout">嚴格條件</td></tr>
+<tr><td>GELU</td><td>x·Φ(x)</td><td>Φ(x)+x·φ(x)</td><td data-zh="Transformer/BERT/GPT 主流" data-en="Transformer/BERT/GPT mainstream">Transformer 預設</td><td data-zh="運算稍重" data-en="Slightly more compute">略慢</td></tr>
+<tr><td>Swish/SiLU</td><td>x·σ(x)</td><td>σ+xσ(1−σ)</td><td data-zh="EfficientNet、AlphaFold、SD" data-en="EfficientNet, AlphaFold, SD">大型視覺模型</td><td data-zh="與 GELU 接近" data-en="Close to GELU">差異小</td></tr>
+<tr><td>Mish</td><td>x·tanh(softplus(x))</td><td>—</td><td data-zh="YOLOv4、平滑度高" data-en="YOLOv4, very smooth">物件偵測</td><td data-zh="計算最重" data-en="Heaviest compute">慢</td></tr>
+<tr><td>Softplus</td><td>ln(1+eˣ)</td><td>σ(x)</td><td data-zh="需平滑 ReLU、VAE 變異數參數化" data-en="Smooth ReLU, VAE variance">VAE 用</td><td data-zh="梯度比 ReLU 小" data-en="Smaller gradients than ReLU">梯度較小</td></tr>
+<tr><td>Softmax</td><td>eˣⁱ/Σⱼeˣʲ</td><td>對角 sᵢ(1−sᵢ)−sᵢsⱼ</td><td data-zh="多類分類輸出層" data-en="Multi-class output">分類輸出</td><td data-zh="不適合隱藏層" data-en="Not for hidden layers">勿放隱層</td></tr>
+</tbody></table>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh">2024 年「<strong>沒有萬靈丹</strong>」結論依然成立：CNN 仍多用 ReLU/SiLU，Transformer 多用 GELU/SwiGLU，VAE/GAN 用 Softplus/LeakyReLU。請依架構選擇，不要盲跟潮流。</div><div data-lang="en">As of 2024, the "<strong>no silver bullet</strong>" rule still holds: CNNs prefer ReLU/SiLU, Transformers use GELU/SwiGLU, VAEs/GANs use Softplus/LeakyReLU. Choose by architecture, not by hype.</div></div>
+</section>
+
+<section class="section" id="interact1"><div class="section-label" data-zh="互動模擬 1" data-en="INTERACTIVE 1">互動模擬 1</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="激活函數視覺化" data-en="Activation Visualizer">激活函數視覺化</span></h2>
+<div data-lang="zh"><p>點擊按鈕切換 12 種激活函數，觀察輸出曲線（實線）與導數曲線（虛線）。打開「比較模式」可以兩兩並排；勾選「只看導數」可比較梯度行為。</p></div>
+<div data-lang="en"><p>Click any of the 12 activations to view output (solid) and derivative (dashed). Use Compare-mode to overlay two activations; toggle "derivative-only" to compare gradient behavior.</p></div>
+
+<div class="interactive-panel">
+<div class="toggle-row" id="actBtns">
+<button class="toggle-btn active" data-k="relu">ReLU</button>
+<button class="toggle-btn" data-k="sigmoid">Sigmoid</button>
+<button class="toggle-btn" data-k="tanh">tanh</button>
+<button class="toggle-btn" data-k="leaky">LeakyReLU</button>
+<button class="toggle-btn" data-k="prelu">PReLU</button>
+<button class="toggle-btn" data-k="elu">ELU</button>
+<button class="toggle-btn" data-k="selu">SELU</button>
+<button class="toggle-btn" data-k="gelu">GELU</button>
+<button class="toggle-btn" data-k="swish">Swish</button>
+<button class="toggle-btn" data-k="mish">Mish</button>
+<button class="toggle-btn" data-k="softplus">Softplus</button>
+</div>
+<div class="toggle-row">
+<button class="toggle-btn toggle-btn-sm active" id="modeBoth" data-zh="輸出+導數" data-en="Output+Derivative">輸出+導數</button>
+<button class="toggle-btn toggle-btn-sm" id="modeDer" data-zh="只看導數" data-en="Derivative-only">只看導數</button>
+<button class="toggle-btn toggle-btn-sm" id="modeCmp" data-zh="比較兩個" data-en="Compare two">比較兩個</button>
+</div>
+<div id="actDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="chart-container" style="height:340px;"><canvas id="actChart"></canvas></div>
+</div>
+</section>
+
+<section class="section" id="interact2"><div class="section-label" data-zh="互動模擬 2" data-en="INTERACTIVE 2">互動模擬 2</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="感知器決策邊界" data-en="Perceptron Decision Boundary">感知器決策邊界</span></h2>
+<div data-lang="zh"><p>下方是 2D 散點圖（藍色 vs 橘色兩類）。單顆神經元 y = sign(w₁x₁ + w₂x₂ + b)，分類邊界即直線 w₁x₁ + w₂x₂ + b = 0。拖動滑桿觀察直線如何移動、分類準確率如何變化。</p><p>請切換「線性可分資料」與「XOR 資料」——你會發現：<strong>單層神經元只能畫一條直線，無法解 XOR</strong>。這是 1969 年 Minsky 批判的核心。</p></div>
+<div data-lang="en"><p>Below is a 2D scatter (blue vs orange). A single neuron y = sign(w₁x₁ + w₂x₂ + b) places a line w₁x₁+w₂x₂+b=0. Drag sliders to move the line; watch accuracy change.</p><p>Toggle "Linear data" and "XOR data" — you'll see that <strong>a single neuron can only draw one line and cannot solve XOR</strong>. This is the heart of Minsky's 1969 critique.</p></div>
+
+<div class="interactive-panel">
+<div class="toggle-row">
+<button class="toggle-btn active" id="dsLin" data-zh="線性可分" data-en="Linearly separable">線性可分</button>
+<button class="toggle-btn" id="dsXor" data-zh="XOR 資料" data-en="XOR data">XOR 資料</button>
+</div>
+<div class="slider-group"><label>w₁ <span id="vW1">1.00</span></label><input type="range" id="sW1" min="-3" max="3" step="0.05" value="1"></div>
+<div class="slider-group"><label>w₂ <span id="vW2">1.00</span></label><input type="range" id="sW2" min="-3" max="3" step="0.05" value="1"></div>
+<div class="slider-group"><label>b <span id="vB">0.00</span></label><input type="range" id="sB" min="-3" max="3" step="0.05" value="0"></div>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="kpAcc">—</span><span class="kpi-label" data-zh="準確率" data-en="Accuracy">準確率</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpCor">—</span><span class="kpi-label" data-zh="正確分類" data-en="Correct">正確分類</span></div>
+<div class="kpi-card warn"><span class="kpi-val" id="kpWro">—</span><span class="kpi-label" data-zh="錯誤分類" data-en="Wrong">錯誤分類</span></div>
+</div>
+<div class="chart-container" style="height:340px;"><canvas id="percChart"></canvas></div>
+</div>
+</section>
+
+<section class="section" id="interact3"><div class="section-label" data-zh="互動模擬 3" data-en="INTERACTIVE 3">互動模擬 3</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="MLP 解 XOR" data-en="MLP solves XOR">MLP 解 XOR</span></h2>
+<div data-lang="zh"><p>單顆神經元解不了 XOR，那麼<strong>兩個</strong>呢？把 2 個隱藏神經元接上輸出，就構成 2-2-1 的 MLP。下圖把兩個隱藏神經元各自畫的直線同時顯示——它們把平面切成 4 區，輸出神經元只要學「兩條線之間 = 正類，其他 = 負類」就解了 XOR。</p><p>點擊「自動訓練」會跑 200 步梯度下降；也可以拖動滑桿手動設定。</p></div>
+<div data-lang="en"><p>One neuron can't solve XOR — but <strong>two</strong>? With 2 hidden neurons feeding an output, we have a 2-2-1 MLP. Below, the two hidden neurons each draw a line; together they carve the plane into 4 regions, and the output neuron only needs to label "between the lines = positive, otherwise negative".</p><p>Click "Auto-train" to run 200 gradient steps, or set weights manually.</p></div>
+
+<div class="interactive-panel">
+<div class="toggle-row">
+<button class="toggle-btn active" id="xorTrain" data-zh="▶ 自動訓練" data-en="▶ Auto-train">▶ 自動訓練</button>
+<button class="toggle-btn" id="xorReset" data-zh="🔄 重置" data-en="🔄 Reset">🔄 重置</button>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+<div class="slider-group"><label>h1.w₁ <span id="vH1W1">1.0</span></label><input type="range" class="xorS" id="sH1W1" min="-4" max="4" step="0.1" value="1.0"></div>
+<div class="slider-group"><label>h1.w₂ <span id="vH1W2">1.0</span></label><input type="range" class="xorS" id="sH1W2" min="-4" max="4" step="0.1" value="1.0"></div>
+<div class="slider-group"><label>h1.b <span id="vH1B">-0.5</span></label><input type="range" class="xorS" id="sH1B" min="-4" max="4" step="0.1" value="-0.5"></div>
+<div class="slider-group"><label>h2.w₁ <span id="vH2W1">1.0</span></label><input type="range" class="xorS" id="sH2W1" min="-4" max="4" step="0.1" value="1.0"></div>
+<div class="slider-group"><label>h2.w₂ <span id="vH2W2">1.0</span></label><input type="range" class="xorS" id="sH2W2" min="-4" max="4" step="0.1" value="1.0"></div>
+<div class="slider-group"><label>h2.b <span id="vH2B">-1.5</span></label><input type="range" class="xorS" id="sH2B" min="-4" max="4" step="0.1" value="-1.5"></div>
+</div>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="xorAcc">—</span><span class="kpi-label" data-zh="XOR 準確率" data-en="XOR Acc">XOR Acc</span></div>
+<div class="kpi-card"><span class="kpi-val" id="xorEp">0</span><span class="kpi-label" data-zh="訓練步" data-en="Epoch">Epoch</span></div>
+<div class="kpi-card"><span class="kpi-val" id="xorLoss">—</span><span class="kpi-label" data-zh="損失" data-en="Loss">Loss</span></div>
+</div>
+<div class="chart-container" style="height:340px;"><canvas id="xorChart"></canvas></div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 試試看 Try it" data-en="🧪 Try it">🧪 試試看 Try it</h4>
+<p data-lang="zh">把 h1 設成 w₁=1, w₂=1, b=−0.5（OR 閘），h2 設成 w₁=1, w₂=1, b=−1.5（AND 閘）。再讓輸出神經元學「OR 而非 AND」——這就是 XOR 的經典分解 <code>XOR = OR ∧ ¬AND</code>。</p>
+<p data-lang="en">Set h1 to w₁=1, w₂=1, b=−0.5 (OR gate) and h2 to w₁=1, w₂=1, b=−1.5 (AND gate). The output neuron then learns "OR but not AND" — the classic XOR decomposition <code>XOR = OR ∧ ¬AND</code>.</p>
+</div>
+</section>
+
+<section class="section" id="mlp"><div class="section-label" data-zh="架構" data-en="ARCHITECTURE">架構</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="MLP 架構深入" data-en="MLP Architecture Deep-Dive">MLP 架構深入</span></h2>
+<div data-lang="zh"><p>把神經元組成層（layer），多層堆疊就是 MLP（也叫 fully connected network、dense network）。下圖為 4-5-5-2 的 MLP；每條線都是一個權重，每個圓都是一個神經元。</p></div>
+<div data-lang="en"><p>Stack neurons into layers to get an MLP (a.k.a. fully connected / dense net). Below is a 4-5-5-2 MLP; every line is a weight, every circle is a neuron.</p></div>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 700 260" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ar" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#888"/></marker></defs>
+<g font-family="DM Sans" font-size="11" text-anchor="middle">
+<text x="80" y="20" font-weight="700" fill="#1a6b5a">Input x</text>
+<text x="260" y="20" font-weight="700" fill="#1a6b5a">Hidden 1</text>
+<text x="440" y="20" font-weight="700" fill="#1a6b5a">Hidden 2</text>
+<text x="620" y="20" font-weight="700" fill="#1a6b5a">Output ŷ</text>
+<g fill="#fdf3dd" stroke="#d4a03c"><circle cx="80" cy="60" r="14"/><circle cx="80" cy="120" r="14"/><circle cx="80" cy="180" r="14"/><circle cx="80" cy="240" r="14"/></g>
+<g fill="#e6f4f0" stroke="#1a6b5a"><circle cx="260" cy="50" r="14"/><circle cx="260" cy="100" r="14"/><circle cx="260" cy="150" r="14"/><circle cx="260" cy="200" r="14"/><circle cx="260" cy="250" r="14"/></g>
+<g fill="#e6f4f0" stroke="#1a6b5a"><circle cx="440" cy="50" r="14"/><circle cx="440" cy="100" r="14"/><circle cx="440" cy="150" r="14"/><circle cx="440" cy="200" r="14"/><circle cx="440" cy="250" r="14"/></g>
+<g fill="#fde8e5" stroke="#c0392b"><circle cx="620" cy="120" r="14"/><circle cx="620" cy="180" r="14"/></g>
+<g stroke="#ccc" stroke-width="0.6" opacity="0.6">
+<line x1="94" y1="60" x2="246" y2="50"/><line x1="94" y1="60" x2="246" y2="100"/><line x1="94" y1="60" x2="246" y2="150"/><line x1="94" y1="60" x2="246" y2="200"/><line x1="94" y1="60" x2="246" y2="250"/>
+<line x1="94" y1="120" x2="246" y2="50"/><line x1="94" y1="120" x2="246" y2="100"/><line x1="94" y1="120" x2="246" y2="150"/><line x1="94" y1="120" x2="246" y2="200"/><line x1="94" y1="120" x2="246" y2="250"/>
+<line x1="94" y1="180" x2="246" y2="50"/><line x1="94" y1="180" x2="246" y2="100"/><line x1="94" y1="180" x2="246" y2="150"/><line x1="94" y1="180" x2="246" y2="200"/><line x1="94" y1="180" x2="246" y2="250"/>
+<line x1="94" y1="240" x2="246" y2="50"/><line x1="94" y1="240" x2="246" y2="100"/><line x1="94" y1="240" x2="246" y2="150"/><line x1="94" y1="240" x2="246" y2="200"/><line x1="94" y1="240" x2="246" y2="250"/>
+<line x1="274" y1="50" x2="426" y2="50"/><line x1="274" y1="100" x2="426" y2="100"/><line x1="274" y1="150" x2="426" y2="150"/><line x1="274" y1="200" x2="426" y2="200"/><line x1="274" y1="250" x2="426" y2="250"/>
+<line x1="274" y1="50" x2="426" y2="100"/><line x1="274" y1="100" x2="426" y2="150"/><line x1="274" y1="150" x2="426" y2="200"/><line x1="274" y1="200" x2="426" y2="250"/>
+<line x1="274" y1="100" x2="426" y2="50"/><line x1="274" y1="150" x2="426" y2="100"/><line x1="274" y1="200" x2="426" y2="150"/><line x1="274" y1="250" x2="426" y2="200"/>
+<line x1="454" y1="50" x2="606" y2="120"/><line x1="454" y1="100" x2="606" y2="120"/><line x1="454" y1="150" x2="606" y2="120"/><line x1="454" y1="200" x2="606" y2="120"/><line x1="454" y1="250" x2="606" y2="120"/>
+<line x1="454" y1="50" x2="606" y2="180"/><line x1="454" y1="100" x2="606" y2="180"/><line x1="454" y1="150" x2="606" y2="180"/><line x1="454" y1="200" x2="606" y2="180"/><line x1="454" y1="250" x2="606" y2="180"/>
+</g>
+<text x="170" y="255" fill="#888">W⁽¹⁾</text><text x="350" y="255" fill="#888">W⁽²⁾</text><text x="530" y="255" fill="#888">W⁽³⁾</text>
+</g></svg>
+</div>
+
+<h3 data-zh="具體例子：MNIST 分類器的維度" data-en="Concrete example: MNIST classifier shapes">具體例子：MNIST 分類器的維度</h3>
+<div data-lang="zh"><p>輸入 784 像素（28×28 攤平），經過 256 → 128 隱層後輸出 10 類分數，矩陣形狀如下（B = batch size）：</p></div>
+<div data-lang="en"><p>Input is 784 pixels (28×28 flattened); two hidden layers of 256 → 128 produce 10 class scores. Shapes (B = batch):</p></div>
+
+<div class="matrix-vis">x  : (B, 784)           ← input
+W¹ : (784, 256)          a¹ = ReLU(x @ W¹ + b¹)   shape (B, 256)
+W² : (256, 128)          a² = ReLU(a¹ @ W² + b²)  shape (B, 128)
+W³ : (128, 10)           ŷ  = a² @ W³ + b³        shape (B, 10)
+
+<span class="hl-col">parameters</span> = 784·256 + 256·128 + 128·10 + (256+128+10) biases
+            = 200,704 + 32,768 + 1,280 + 394
+            = <span class="hl-row">235,146 trainable weights</span></div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">第一層幾乎包辦了 85% 的參數（784→256），所以實務上會在輸入端做 PCA、word-embedding、CNN feature extractor 來壓縮維度。</div><div data-lang="en">The first layer hogs ~85% of the parameters (784→256). In practice, people compress the input first with PCA, embeddings, or a CNN feature extractor.</div></div>
+</section>
+
+<section class="section" id="uat"><div class="section-label" data-zh="定理" data-en="THEOREM">定理</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="通用近似定理" data-en="Universal Approximation Theorem">通用近似定理</span></h2>
+<div data-lang="zh"><p>「神經網路能學任何東西嗎？」<strong>通用近似定理（UAT）</strong> 給的答案是：<em>表達能力上</em>可以，<em>實際能不能學到</em>是另一回事。歷史上有四個重要版本：</p></div>
+<div data-lang="en"><p>"Can neural nets learn anything?" The <strong>Universal Approximation Theorem (UAT)</strong> says: yes <em>in representational power</em>, but actually <em>learning</em> it is another story. Four key versions:</p></div>
+
+<div class="term-glossary"><h5 data-zh="四大 UAT 版本" data-en="Four UAT theorems">四大 UAT 版本</h5>
+<dl>
+<dt>Cybenko 1989</dt><dd data-lang="zh">單隱藏層 + sigmoid 激活 → 任意 ℝⁿ 上的連續函數可被任意精度逼近（在緊集上）。最經典版本，前提是無限寬度。</dd><dd data-lang="en">One hidden layer + sigmoid activations can approximate any continuous function on ℝⁿ to arbitrary accuracy (on a compact set). The classic version — provided unbounded width.</dd>
+<dt>Hornik 1991</dt><dd data-lang="zh">把激活條件放寬到「非常數、有界、單調遞增」即可。涵蓋 tanh、sigmoid。</dd><dd data-lang="en">Relaxed activation condition: any non-constant, bounded, monotone-increasing function works. Covers tanh and sigmoid.</dd>
+<dt>Leshno et al. 1993</dt><dd data-lang="zh">更寬鬆：激活只需<strong>非多項式</strong>且可測——這就把 ReLU 也納入 UAT。</dd><dd data-lang="en">Even looser: activations need only be <strong>non-polynomial</strong> and measurable — bringing ReLU into the UAT fold.</dd>
+<dt>Lu et al. 2017</dt><dd data-lang="zh">證明「<strong>有限寬度的深度</strong> ReLU 網路」也是通用近似器（深度 → 任意精度）。深度與寬度可以互換為近似資源。</dd><dd data-lang="en">"Bounded-width, deep" ReLU nets are also universal approximators — depth and width are interchangeable as approximation resources.</dd>
+</dl></div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh">UAT 的<strong>誤導之處</strong>：「能近似」≠「學得到」。定理只保證存在某組權重能逼近 f，沒說梯度下降找得到、沒說泛化、沒說樣本複雜度。所以實務上深度、優化、正則化、資料量依然關鍵。</div><div data-lang="en">UAT's <strong>misleading bit</strong>: "can approximate" ≠ "will learn". The theorem only guarantees the existence of weights that approximate f — it says nothing about whether SGD finds them, generalization, or sample complexity. Depth, optimization, regularization, and data still matter.</div></div>
+</section>
+
+<section class="section" id="depthwidth"><div class="section-label" data-zh="權衡" data-en="TRADEOFF">權衡</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="深度 vs 寬度" data-en="Depth vs Width">深度 vs 寬度</span></h2>
+<div data-lang="zh"><p>UAT 說一層就夠（夠寬），但實務上沒人這樣做。為什麼？Telgarsky 2016 證明：存在某些函數，<strong>深 k 層需要寬度 O(k)；用一層淺網路逼近相同精度需寬度 O(2^k)——指數爆炸</strong>。深度提供「組合式特徵」，淺寬網路無法以多項式參數量複製。</p></div>
+<div data-lang="en"><p>UAT says one layer suffices (if wide enough), but no one does that. Why? Telgarsky (2016) proved: certain functions need only width O(k) at depth k, while approximating them with a single hidden layer needs width O(2^k) — exponential blow-up. Depth enables <strong>compositional features</strong> that shallow-wide nets can't match within polynomial parameter budgets.</p></div>
+
+<div class="compare-twoside">
+<div class="cmp-pane good"><h5 data-zh="深度的優點 Pros of Depth" data-en="Pros of Depth">深度的優點 Pros of Depth</h5>
+<ul>
+<li data-lang="zh">指數級表達力（Telgarsky 2016）。</li>
+<li data-lang="en">Exponential expressivity (Telgarsky 2016).</li>
+<li data-lang="zh">階層式特徵：邊緣→部件→物件（CNN 證明）。</li>
+<li data-lang="en">Hierarchical features: edges→parts→objects (CNN evidence).</li>
+<li data-lang="zh">參數效率高（同精度所需參數較少）。</li>
+<li data-lang="en">Parameter efficient (fewer params for same accuracy).</li>
+<li data-lang="zh">與「先驗組合性」吻合（語言、影像、序列均具組合結構）。</li>
+<li data-lang="en">Matches the compositional prior of language, vision, sequences.</li>
+</ul></div>
+<div class="cmp-pane bad"><h5 data-zh="深度的代價 Cost of Depth" data-en="Cost of Depth">深度的代價 Cost of Depth</h5>
+<ul>
+<li data-lang="zh">梯度消失/爆炸（Sigmoid 8 層後幾乎死掉）。</li>
+<li data-lang="en">Vanishing/exploding gradients (Sigmoid dies after 8 layers).</li>
+<li data-lang="zh">需要 BatchNorm / LayerNorm / 殘差連接才能訓練。</li>
+<li data-lang="en">Requires BatchNorm / LayerNorm / residuals to train.</li>
+<li data-lang="zh">優化地景更崎嶇（saddle points）。</li>
+<li data-lang="en">Bumpier loss landscape (saddle points abound).</li>
+<li data-lang="zh">解釋性更差、debug 更難。</li>
+<li data-lang="en">Lower interpretability, harder debugging.</li>
+</ul></div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 想一想 Think about it" data-en="🧪 Think about it">🧪 想一想 Think about it</h4>
+<p data-lang="zh">為什麼語言任務的 Transformer 需要 12+ 層而不是 1 層 12,000 維寬？提示：句子的語意是「片語的組合」，再由「片語的片語」組合；這種層級結構與深度天然契合，淺寬網路必須記住所有組合，組合數隨句長指數成長。</p>
+<p data-lang="en">Why does a language Transformer use 12+ layers instead of a single 12,000-wide layer? Hint: sentence meaning is a "composition of phrases", which themselves are "compositions of phrases" — this hierarchy maps naturally to depth. A shallow-wide net must memorize every combination, and combinations explode with sentence length.</p>
+</div>
+</section>
+
+<section class="section" id="init"><div class="section-label" data-zh="實務" data-en="PRACTICE">實務</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="權重初始化方法" data-en="Weight Initialization">權重初始化方法</span></h2>
+<div data-lang="zh"><p>初始化看似小事，實則決定能不能訓練。隨機初始化太大 → 激活爆炸；太小 → 信號消失。好的初始化讓<strong>每一層的激活方差近似不變</strong>，這樣信號才不會層層衰減。</p></div>
+<div data-lang="en"><p>Init looks minor but decides whether you can train at all. Too large → exploding activations; too small → vanishing signal. Good init keeps the <strong>variance of activations roughly constant across layers</strong> so signal doesn't decay through depth.</p></div>
+
+<table class="comp-table">
+<thead><tr><th data-zh="方法" data-en="Method">方法</th><th>Var(W)</th><th data-zh="適用激活" data-en="Activation">適用激活</th><th data-zh="出處" data-en="Reference">出處</th></tr></thead>
+<tbody>
+<tr><td>Xavier / Glorot</td><td>2/(nᵢₙ+nₒᵤₜ)</td><td>tanh, sigmoid</td><td>Glorot &amp; Bengio 2010</td></tr>
+<tr><td>He / Kaiming</td><td>2/nᵢₙ</td><td>ReLU 家族</td><td>He et al. 2015</td></tr>
+<tr><td>LeCun</td><td>1/nᵢₙ</td><td>SELU</td><td>LeCun 1998</td></tr>
+<tr><td>Orthogonal</td><td>QR(N(0,1))</td><td>RNN, 深層</td><td>Saxe 2014</td></tr>
+<tr><td>LSUV</td><td data-zh="逐層尺度校正" data-en="layer-wise scaling">逐層尺度校正</td><td data-zh="任意架構" data-en="any">任意架構</td><td>Mishkin 2016</td></tr>
+</tbody></table>
+
+<div class="math-block"><span class="math-label">EQ 2.3 · He initialization for ReLU</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;">
+W ~ 𝒩(0, 2/nᵢₙ) &nbsp; or &nbsp; W ~ 𝒰(−√(6/nᵢₙ), √(6/nᵢₙ))
+</div>
+<div class="math-note" data-lang="zh">推導：對 ReLU 激活，Var(y) = (1/2)·nᵢₙ·Var(W)·Var(x)。要讓 Var(y) = Var(x)，需 Var(W) = 2/nᵢₙ。</div>
+<div class="math-note" data-lang="en">Derivation: under ReLU, Var(y) = (1/2)·nᵢₙ·Var(W)·Var(x). Setting Var(y) = Var(x) gives Var(W) = 2/nᵢₙ.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱：全部初始化為 0" data-en="Pitfall: zero init">陷阱：全部初始化為 0</h5>
+<p data-lang="zh">如果把 W=0、b=0，每顆神經元都會收到同樣的輸入、計算同樣的輸出、得到同樣的梯度——學完還是完全相同，<strong>對稱性永遠打不破</strong>。</p>
+<p data-lang="en">With W=0, b=0, every neuron sees the same input, makes the same output, gets the same gradient — and stays identical forever. <strong>Symmetry never breaks</strong>.</p>
+<div class="fix" data-lang="zh">用 He/Xavier 隨機初始化打破對稱；bias 可以從 0 開始（單一 bias 不會引起對稱問題）。</div>
+<div class="fix" data-lang="en">Random init (He/Xavier) breaks symmetry; bias=0 is fine since each neuron has its own bias.</div>
+</div>
+</section>
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞" data-en="GLOSSARY">名詞</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見專有名詞" data-en="Glossary">常見專有名詞</span></h2>
+<div class="term-glossary"><dl>
+<dt>weight (w)</dt><dd data-lang="zh">可學習參數，代表「該特徵對下一層的重要性」。形狀為 (nₒᵤₜ, nᵢₙ) 的矩陣。</dd><dd data-lang="en">Learnable parameter capturing "how much this feature matters to the next layer"; matrix of shape (nₒᵤₜ, nᵢₙ).</dd>
+<dt>bias (b)</dt><dd data-lang="zh">每顆神經元的常數偏移，平移決策邊界，類似「事先傾向」。</dd><dd data-lang="en">Per-neuron constant offset that shifts the decision boundary — like a prior preference.</dd>
+<dt>activation</dt><dd data-lang="zh">指激活函數 σ，也指激活後的輸出值 a = σ(z)。前者是函數，後者是張量。</dd><dd data-lang="en">Either the function σ or the post-σ output a = σ(z). One is a function, the other a tensor.</dd>
+<dt>hidden layer</dt><dd data-lang="zh">非輸入、非輸出的中間層；隱層的激活是模型「自學的特徵」。</dd><dd data-lang="en">Any layer that isn't input or output; their activations are the model's "learned features".</dd>
+<dt>output layer</dt><dd data-lang="zh">最後一層；常配合 softmax（分類）或 identity（迴歸）激活。</dd><dd data-lang="en">The final layer; commonly with softmax (classification) or identity (regression) activation.</dd>
+<dt>logits</dt><dd data-lang="zh">輸出層 softmax 之前的原始分數，可正可負；softmax(logits) = probabilities。</dd><dd data-lang="en">Raw scores before softmax, can be any real; softmax(logits) → probabilities.</dd>
+<dt>softmax</dt><dd data-lang="zh">多類分類的「正規化指數」函數：把任意實數向量轉成總和為 1 的機率分布。</dd><dd data-lang="en">The "normalized exponential": maps an arbitrary real vector to a probability distribution summing to 1.</dd>
+<dt>cross-entropy</dt><dd data-lang="zh">分類常用損失 −Σ yᵢ log(p̂ᵢ)；當預測機率偏離真實標籤越多，損失越大。</dd><dd data-lang="en">Standard classification loss −Σ yᵢ log(p̂ᵢ); the further the predicted probability strays from the true label, the higher the loss.</dd>
+<dt>MLP</dt><dd data-lang="zh">Multi-Layer Perceptron，多層感知器；fully-connected 的同義詞。</dd><dd data-lang="en">Multi-Layer Perceptron; synonym for a fully-connected network.</dd>
+<dt>fully-connected</dt><dd data-lang="zh">指每顆神經元都與下一層每顆相連的層（密集連結，Dense in Keras）。</dd><dd data-lang="en">A layer where every neuron connects to every neuron in the next layer (Dense in Keras).</dd>
+<dt>parameter</dt><dd data-lang="zh">所有可學習的數（weights + biases）。MLP 參數量 ≈ Σₗ (nₗ·nₗ₋₁ + nₗ)。</dd><dd data-lang="en">All learnable numbers (weights + biases). MLP param count ≈ Σₗ (nₗ·nₗ₋₁ + nₗ).</dd>
+<dt>learnable</dt><dd data-lang="zh">指「會在訓練中被梯度更新的張量」。對比 buffer（不更新，例如 BatchNorm 的 running_mean）。</dd><dd data-lang="en">Tensors updated by gradients during training; contrast with buffers (e.g. BatchNorm's running_mean which is not learned).</dd>
+</dl></div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="常見陷阱" data-en="Common Pitfalls">常見陷阱</span></h2>
+
+<div class="pitfall-card"><h5>Dying ReLU</h5>
+<p data-lang="zh">若某 ReLU 在訓練中所有輸入都變負，輸出永遠 0、梯度永遠 0——神經元「永久死亡」。可能讓某層 30–50% 神經元失效。</p>
+<p data-lang="en">If a ReLU's pre-activation goes permanently negative, its output is 0 and its gradient is 0 — the neuron is permanently dead. 30–50% of a layer can die.</p>
+<div class="fix" data-lang="zh">改用 LeakyReLU(α=0.01)、PReLU、GELU；或降低學習率；或加 BatchNorm 穩定輸入分布。</div>
+<div class="fix" data-lang="en">Switch to LeakyReLU(α=0.01), PReLU, or GELU; lower learning rate; or add BatchNorm to stabilize the input distribution.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="梯度消失（堆疊 Sigmoid）" data-en="Vanishing gradients with stacked Sigmoid">梯度消失（堆疊 Sigmoid）</h5>
+<p data-lang="zh">Sigmoid 的最大導數為 0.25。8 層 sigmoid 後，乘積 ≤ 0.25⁸ ≈ 1.5×10⁻⁵——梯度幾乎全消，前幾層無法更新。</p>
+<p data-lang="en">Sigmoid's max derivative is 0.25. Stack 8 of them and the product is ≤ 0.25⁸ ≈ 1.5×10⁻⁵ — the gradient nearly vanishes, early layers can't update.</p>
+<div class="fix" data-lang="zh">用 ReLU/GELU + 殘差連接 + LayerNorm；輸出層才使用 sigmoid（用於二元分類）。</div>
+<div class="fix" data-lang="en">Use ReLU/GELU + residual connections + LayerNorm; keep sigmoid only for the binary output layer.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="梯度爆炸（壞初始化）" data-en="Exploding outputs (bad init)">梯度爆炸（壞初始化）</h5>
+<p data-lang="zh">若 W 太大（例如 N(0,1) 而沒除以 √nᵢₙ），每層方差放大 nᵢₙ 倍；20 層後激活值像火箭一樣飛升，loss 變 NaN。</p>
+<p data-lang="en">If W is too large (e.g. N(0,1) without dividing by √nᵢₙ), variance multiplies by nᵢₙ each layer; after 20 layers activations explode and loss becomes NaN.</p>
+<div class="fix" data-lang="zh">採 He/Xavier 初始化、加上梯度裁剪（clip_grad_norm=1.0）、BatchNorm。</div>
+<div class="fix" data-lang="en">Use He/Xavier init, gradient clipping (clip_grad_norm=1.0), and BatchNorm.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="忘記 bias 項" data-en="Forgetting the bias">忘記 bias 項</h5>
+<p data-lang="zh">沒有 bias，神經元的決策邊界必過原點。許多任務的最佳決策邊界並不過原點——強迫過原點的話即使 w 學到最佳也無解。</p>
+<p data-lang="en">Without bias, the decision boundary must pass through the origin. Many tasks have an optimal boundary off-origin — even the best w can't compensate.</p>
+<div class="fix" data-lang="zh">除非後接 BatchNorm（BN 自帶可學偏移），否則永遠保留 bias。BN 後 bias 可以省略。</div>
+<div class="fix" data-lang="en">Always keep bias unless followed by BatchNorm (BN has its own learnable shift). After BN, bias is redundant.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="混用 Softmax 於隱藏層" data-en="Softmax on a hidden layer">混用 Softmax 於隱藏層</h5>
+<p data-lang="zh">Softmax 強制輸出總和為 1，會把隱藏層變成「機率瓶頸」，極度限制表達力，幾乎一定壓垮性能。</p>
+<p data-lang="en">Softmax forces outputs to sum to 1, turning a hidden layer into a probability bottleneck that severely caps expressiveness — almost always tanks performance.</p>
+<div class="fix" data-lang="zh">Softmax 只用在最終輸出層（多類分類）。隱藏層用 ReLU/GELU。</div>
+<div class="fix" data-lang="en">Use softmax only at the final output (multi-class classification). Hidden layers use ReLU/GELU.</div>
+</div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論" data-en="DISCUSS">討論</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="討論點" data-en="Discussion Points">討論點</span></h2>
+<div class="discussion-box">
+<h4 data-zh="本章開放問題" data-en="Open questions for this chapter">本章開放問題</h4>
+<ol>
+<li data-lang="zh">為什麼非線性激活是必要的？如果用 σ(x)=x 會發生什麼事？嘗試證明 N 層線性層 = 1 層線性層。</li>
+<li data-lang="en">Why are nonlinearities necessary? What happens if σ(x)=x? Prove that N linear layers collapse to one linear layer.</li>
+<li data-lang="zh">如果激活換成 Hadamard 乘法（element-wise multiply），會比 ReLU 強嗎？提示：GLU 與 SwiGLU 確實採用這條路。</li>
+<li data-lang="en">If activation became element-wise multiplication (Hadamard), would it beat ReLU? Hint: GLU and SwiGLU do exactly this.</li>
+<li data-lang="zh">在純 MLP 中加入 skip / residual connection 有意義嗎？理論上 MLP 已經是 UAT，為什麼還要加？（提示：優化、不是表達。）</li>
+<li data-lang="en">Does adding skip / residual connections to a plain MLP help? UAT already says MLPs are universal — so why add them? (Hint: optimization, not expressivity.)</li>
+<li data-lang="zh">大腦並不使用反向傳播——它如何學習？閱讀 predictive coding（Friston 2010）、forward-forward（Hinton 2022）、equilibrium propagation 等替代方案。</li>
+<li data-lang="en">The brain doesn't use backprop — how does it learn? Read predictive coding (Friston 2010), forward-forward (Hinton 2022), equilibrium propagation, etc.</li>
+<li data-lang="zh">如果參數量遠超過資料量（過參數化），為什麼模型還能泛化？這正是「double descent」與 NTK 理論研究的對象。</li>
+<li data-lang="en">If parameters far exceed data (over-parameterized), why does the model still generalize? This is the heart of "double descent" and NTK theory.</li>
+<li data-lang="zh">為什麼現代 Transformer 的 FFN 子層通常用 4× 隱層寬度（hidden_dim = 4·model_dim）？是經驗還是有理論？</li>
+<li data-lang="en">Why is the Transformer FFN sub-layer typically 4× model_dim? Empirical or theoretical?</li>
+</ol>
+</div>
+</section>
+
+<section class="section" id="cases"><div class="section-label" data-zh="案例" data-en="CASES">案例</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="案例研究" data-en="Case Studies">案例研究</span></h2>
+
+<div class="case-study">
+<h4 data-zh="案例 A：Transformer 裡藏著兩層 MLP" data-en="Case A: Transformers hide a 2-layer MLP">案例 A：Transformer 裡藏著兩層 MLP</h4>
+<div class="case-meta"><span>NLP</span><span>Vaswani 2017</span><span>FFN sub-layer</span></div>
+<div data-lang="zh"><p>Transformer 的每個 block 都由「Multi-Head Attention」+「FFN」組成。FFN（Feed-Forward Network）公式：<code>FFN(x) = W₂ · GELU(W₁ x + b₁) + b₂</code> — 這就是兩層 MLP！</p><ul>
+<li>GPT-3 的 FFN 佔總參數量約 <strong>65%</strong>（attention 約 35%）。</li>
+<li>升級 Transformer 的關鍵之一就是改善這個 MLP：SwiGLU（PaLM/LLaMA）、Mixture-of-Experts（Switch Transformer、Mixtral）都是把這個 FFN 替換成更強版本。</li>
+<li>啟示：學好 MLP，等於學好 LLM 的 65%。</li>
+</ul></div>
+<div data-lang="en"><p>Each Transformer block stacks "Multi-Head Attention" + "FFN". The FFN formula is <code>FFN(x) = W₂ · GELU(W₁ x + b₁) + b₂</code> — that's literally a 2-layer MLP.</p><ul>
+<li>~<strong>65%</strong> of GPT-3's parameters live in FFN (attention is only ~35%).</li>
+<li>Key Transformer upgrades target this MLP: SwiGLU (PaLM/LLaMA), Mixture-of-Experts (Switch, Mixtral) — all replace the FFN with a stronger MLP.</li>
+<li>Lesson: master MLPs and you've mastered 65% of an LLM.</li>
+</ul></div>
+</div>
+
+<div class="case-study">
+<h4 data-zh="案例 B：PointNet — 對點雲用 MLP" data-en="Case B: PointNet — MLPs for 3D point clouds">案例 B：PointNet — 對點雲用 MLP</h4>
+<div class="case-meta"><span>3D Vision</span><span>Qi et al. 2017</span><span>分子幾何</span></div>
+<div data-lang="zh"><p>PointNet 處理「無順序、可變長度」的 3D 點雲（例如 LiDAR、蛋白原子座標）。它把每個點分別丟進<strong>共享權重的 MLP</strong>得到特徵，再做 max-pooling 聚合——簡單到不可思議，卻在 ModelNet40 拿到 SOTA。</p><ul>
+<li>對置換不變（permutation-invariant）：max-pool 的對稱性質。</li>
+<li>後續被 PointNet++、DGCNN、EGNN 改進，仍是 3D 分子表示的基石（被 SchNet、DimeNet 等吸收）。</li>
+</ul></div>
+<div data-lang="en"><p>PointNet handles unordered, variable-length 3D point clouds (LiDAR, protein atoms). Each point goes through a <strong>shared-weight MLP</strong>, then a max-pool aggregates — embarrassingly simple, yet SOTA on ModelNet40.</p><ul>
+<li>Permutation-invariant via max-pool symmetry.</li>
+<li>Extended by PointNet++, DGCNN, EGNN; still a backbone for 3D molecular representation (SchNet, DimeNet).</li>
+</ul></div>
+</div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物應用" data-en="BIO">生物應用</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="MLP 在生物資訊的角色" data-en="MLP in Bioinformatics">MLP 在生物資訊的角色</span></h2>
+<div data-lang="zh"><p>不要被「Transformer/CNN 才酷」誤導——MLP 仍是現代生物資訊管線最常見的元件：</p>
+<ul>
+<li><strong>TabPFN</strong>（Hollmann 2025 Nature）：用 Transformer 預訓練做表格分類，預測 head 是 MLP——在臨床表格資料上常勝過 XGBoost。</li>
+<li><strong>DeepSEA / DanQ</strong>：CNN 提取序列特徵後，<strong>後接 MLP</strong> 預測 919 種染色質效應。</li>
+<li><strong>蛋白屬性預測</strong>（thermostability、solubility）：把 ESM-2 embedding 餵 MLP 就能擊敗從零訓練的大型模型——所謂 "PLM + MLP head" 範式。</li>
+<li><strong>單細胞註解</strong>：scANVI、Celltypist 等多以 MLP 做為細胞型別分類器。</li>
+<li><strong>藥物-靶點交互作用</strong>：DeepPurpose / 蛋白-小分子 dock 排序常用 MLP 作最終 scoring head。</li>
+</ul>
+<p>學會 MLP，等於拿到生物資訊 90% 任務的入場券。</p></div>
+<div data-lang="en"><p>Don't let "Transformer/CNN are cool" fool you — the MLP is still the most common component in modern bio pipelines:</p>
+<ul>
+<li><strong>TabPFN</strong> (Hollmann 2025 Nature): Transformer-pretrained tabular classifier with an MLP prediction head; routinely beats XGBoost on clinical tables.</li>
+<li><strong>DeepSEA / DanQ</strong>: CNN extracts sequence features, then <strong>MLP</strong> predicts 919 chromatin effects.</li>
+<li><strong>Protein property prediction</strong> (thermostability, solubility): feed an ESM-2 embedding into an MLP and beat much larger from-scratch models — the "PLM + MLP head" paradigm.</li>
+<li><strong>Single-cell annotation</strong>: scANVI, Celltypist mostly use MLPs as the cell-type classifier.</li>
+<li><strong>Drug-target interaction</strong>: DeepPurpose and small-molecule docking rerankers end in an MLP scoring head.</li>
+</ul>
+<p>Master MLPs and you've unlocked ~90% of bioinformatics tasks.</p></div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="實作範例" data-en="Code Examples">實作範例</span></h2>
+
+<div class="code-tabs"><div class="code-tab-btns">
+<button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button>
+<button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button>
+<button class="code-tab-btn" onclick="switchTab(this,'np1')">NumPy (from scratch)</button>
+</div>
+<div class="code-tab-content active" id="pt1"><pre><span class="kw">import</span> torch
+<span class="kw">import</span> torch.nn <span class="kw">as</span> nn
+
+<span class="kw">class</span> <span class="func">MLP</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, in_dim=<span class="num">784</span>, hidden=[<span class="num">256</span>,<span class="num">128</span>], out_dim=<span class="num">10</span>,
+                 activation=nn.<span class="func">GELU</span>):
+        <span class="func">super</span>().__init__()
+        layers, prev = [], in_dim
+        <span class="kw">for</span> h <span class="kw">in</span> hidden:
+            layers += [nn.<span class="func">Linear</span>(prev, h), <span class="func">activation</span>()]
+            prev = h
+        layers += [nn.<span class="func">Linear</span>(prev, out_dim)]
+        self.net = nn.<span class="func">Sequential</span>(*layers)
+        self.<span class="func">_init_weights</span>()
+    <span class="kw">def</span> <span class="func">_init_weights</span>(self):              <span class="comment"># He init for ReLU-family</span>
+        <span class="kw">for</span> m <span class="kw">in</span> self.<span class="func">modules</span>():
+            <span class="kw">if</span> <span class="func">isinstance</span>(m, nn.Linear):
+                nn.init.<span class="func">kaiming_normal_</span>(m.weight, nonlinearity=<span class="str">'relu'</span>)
+                nn.init.<span class="func">zeros_</span>(m.bias)
+    <span class="kw">def</span> <span class="func">forward</span>(self, x): <span class="kw">return</span> self.net(x)
+
+model = <span class="func">MLP</span>()
+print(<span class="func">sum</span>(p.<span class="func">numel</span>() <span class="kw">for</span> p <span class="kw">in</span> model.<span class="func">parameters</span>()))  <span class="comment"># 235,146</span>
+y = model(torch.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">784</span>))                  <span class="comment"># (32, 10)</span></pre></div>
+<div class="code-tab-content" id="tf1"><pre><span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers, Model, initializers
+
+inputs  = tf.keras.<span class="func">Input</span>(shape=(<span class="num">784</span>,))
+he      = initializers.<span class="func">HeNormal</span>()
+x = layers.<span class="func">Dense</span>(<span class="num">256</span>, activation=<span class="str">'gelu'</span>, kernel_initializer=he)(inputs)
+x = layers.<span class="func">Dense</span>(<span class="num">128</span>, activation=<span class="str">'gelu'</span>, kernel_initializer=he)(x)
+outputs = layers.<span class="func">Dense</span>(<span class="num">10</span>)(x)            <span class="comment"># logits</span>
+model = <span class="func">Model</span>(inputs, outputs)
+model.<span class="func">summary</span>()    <span class="comment"># Total params: 235,146</span></pre></div>
+<div class="code-tab-content" id="np1"><pre><span class="kw">import</span> numpy <span class="kw">as</span> np
+
+<span class="kw">def</span> <span class="func">relu</span>(z): <span class="kw">return</span> np.<span class="func">maximum</span>(<span class="num">0</span>, z)
+<span class="kw">def</span> <span class="func">softmax</span>(z):
+    e = np.<span class="func">exp</span>(z - z.<span class="func">max</span>(axis=-<span class="num">1</span>, keepdims=<span class="kw">True</span>))
+    <span class="kw">return</span> e / e.<span class="func">sum</span>(axis=-<span class="num">1</span>, keepdims=<span class="kw">True</span>)
+
+<span class="kw">def</span> <span class="func">init_layer</span>(n_in, n_out):
+    <span class="comment"># He initialization for ReLU</span>
+    W = np.random.<span class="func">randn</span>(n_in, n_out) * np.<span class="func">sqrt</span>(<span class="num">2.0</span> / n_in)
+    b = np.<span class="func">zeros</span>(n_out)
+    <span class="kw">return</span> W, b
+
+<span class="kw">def</span> <span class="func">mlp_forward</span>(x, params):
+    W1, b1, W2, b2, W3, b3 = params
+    a1 = <span class="func">relu</span>(x @ W1 + b1)         <span class="comment"># (B, 256)</span>
+    a2 = <span class="func">relu</span>(a1 @ W2 + b2)        <span class="comment"># (B, 128)</span>
+    logits = a2 @ W3 + b3            <span class="comment"># (B, 10)</span>
+    <span class="kw">return</span> <span class="func">softmax</span>(logits)
+
+<span class="comment"># Build &amp; test</span>
+np.random.<span class="func">seed</span>(<span class="num">0</span>)
+params = (*<span class="func">init_layer</span>(<span class="num">784</span>,<span class="num">256</span>), *<span class="func">init_layer</span>(<span class="num">256</span>,<span class="num">128</span>), *<span class="func">init_layer</span>(<span class="num">128</span>,<span class="num">10</span>))
+x = np.random.<span class="func">randn</span>(<span class="num">32</span>, <span class="num">784</span>)
+probs = <span class="func">mlp_forward</span>(x, params)
+print(probs.shape, probs.<span class="func">sum</span>(axis=<span class="num">1</span>))   <span class="comment"># (32, 10), all ones</span></pre></div></div>
+</section>
+
+<section class="section" id="faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見問題" data-en="Frequently Asked Questions">常見問題</span></h2>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="bias 是必要的嗎？什麼時候可以省略？" data-en="Is bias necessary? When can I drop it?">bias 是必要的嗎？什麼時候可以省略？</button>
+<div class="faq-a"><div data-lang="zh">幾乎一定必要——沒 bias 的話決策邊界必過原點，限制非常大。<strong>唯一</strong>可以省略的時機是後面緊接 BatchNorm，因為 BN 自帶可學偏移（β），bias 變成冗餘。</div><div data-lang="en">Almost always yes — without bias, the decision boundary must pass through the origin, a severe constraint. The <strong>only</strong> safe time to drop it is when followed immediately by BatchNorm, since BN's learned β covers the role of bias.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="層數越多越好嗎？" data-en="Are more layers always better?">層數越多越好嗎？</button>
+<div class="faq-a"><div data-lang="zh">不是。在沒有殘差連接或 BatchNorm 的純 MLP 中，超過 6–10 層通常變難訓練（梯度消失/爆炸）。深度真正發威是在 CNN/Transformer 等有歸納偏置的架構上。對小資料、表格任務，2–4 層 MLP 通常已足夠。</div><div data-lang="en">No. In a plain MLP without residuals or BatchNorm, more than 6–10 layers usually breaks training (vanishing/exploding gradients). Depth shines in CNNs/Transformers with strong inductive biases. For small data or tabular tasks, 2–4 layers usually suffice.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="隱藏層寬度怎麼選？" data-en="How wide should hidden layers be?">隱藏層寬度怎麼選？</button>
+<div class="faq-a"><div data-lang="zh">啟發式規則：(1) 介於 input 與 output 維度之間；(2) Transformer FFN 用 4×model_dim；(3) 表格資料常用 128 或 256；(4) 想嚴謹的話，做學習率掃描 + 寬度掃描，看 dev 集表現。記得加 dropout/weight decay 避免過擬合。</div><div data-lang="en">Heuristics: (1) between input and output dim; (2) Transformer FFN uses 4×model_dim; (3) tabular tasks often 128 or 256; (4) for rigor, sweep both LR and width on a dev set. Pair with dropout/weight decay to avoid overfitting.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="MLP 中該用 BatchNorm 還是 LayerNorm？" data-en="BatchNorm or LayerNorm in MLPs?">MLP 中該用 BatchNorm 還是 LayerNorm？</button>
+<div class="faq-a"><div data-lang="zh">大 batch、靜態任務（如圖像分類的 dense head）用 <strong>BatchNorm</strong>；小 batch、序列任務、Transformer 用 <strong>LayerNorm</strong>。LayerNorm 對 batch size 不敏感，更穩定。實務上現代 LLM 全部都改用 LayerNorm 或 RMSNorm。</div><div data-lang="en">Use <strong>BatchNorm</strong> for large batches and static tasks (e.g. image classifier dense head); use <strong>LayerNorm</strong> for small batches, sequence tasks, and Transformers. LayerNorm is insensitive to batch size and far more stable. Modern LLMs all use LayerNorm or RMSNorm.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="ReLU 是不是已經被 GELU 取代了？" data-en="Has ReLU been replaced by GELU?">ReLU 是不是已經被 GELU 取代了？</button>
+<div class="faq-a"><div data-lang="zh">分場景：Transformer/NLP 幾乎都改用 GELU/SwiGLU；CNN 仍以 ReLU 或 SiLU 為主；表格資料兩者差異很小。如果不確定，先用 ReLU 做 baseline，再換 GELU 看是否進步 ≥ 0.5%；不要為了潮流盲跟。</div><div data-lang="en">Context-dependent: Transformers/NLP largely use GELU/SwiGLU; CNNs still favor ReLU or SiLU; for tabular tasks the gap is tiny. Try ReLU as baseline, then swap GELU and check if you gain ≥ 0.5% — don't follow hype blindly.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="可以混用不同激活函數嗎？" data-en="Can I mix activations across layers?">可以混用不同激活函數嗎？</button>
+<div class="faq-a"><div data-lang="zh">技術上可以，實務上通常統一以簡化設計。例外：輸出層常用不同激活（迴歸→identity，二元→sigmoid，多類→softmax）；某些 Mixture-of-Experts 路由器用 softmax，experts 用 GELU——這是設計上的「混合」而非隨意混用。</div><div data-lang="en">Technically yes; in practice we unify for simplicity. Exception: the output layer typically differs (regression→identity, binary→sigmoid, multi-class→softmax); MoE routers may use softmax while experts use GELU — that's by design, not random mixing.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="如何快速估算 MLP 的參數量？" data-en="Quick rule for MLP parameter count?">如何快速估算 MLP 的參數量？</button>
+<div class="faq-a"><div data-lang="zh">公式：Σₗ (nₗ₋₁·nₗ + nₗ)。例如 784→256→128→10：784·256+256 + 256·128+128 + 128·10+10 = 235,146。記住第一層通常吃掉大頭，所以實務上會先壓縮輸入維度。</div><div data-lang="en">Formula: Σₗ (nₗ₋₁·nₗ + nₗ). E.g. 784→256→128→10 gives 784·256+256 + 256·128+128 + 128·10+10 = 235,146. The first layer typically dominates, so practitioners compress input dimensions first.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="MLP 能處理圖像嗎？為什麼還要 CNN？" data-en="Can MLPs handle images? Why CNN?">MLP 能處理圖像嗎？為什麼還要 CNN？</button>
+<div class="faq-a"><div data-lang="zh">理論上可以（把像素攤平餵 MLP），但會放棄空間不變性，參數量爆炸，且樣本效率差。CNN 透過卷積共享權重 + 平移不變引入歸納偏置，遠勝純 MLP。有趣的是，<strong>MLP-Mixer</strong>（Tolstikhin 2021）用兩個 MLP（patch-wise + channel-wise）也能逼近 CNN 表現，證明歸納偏置不一定要靠卷積實現。</div><div data-lang="en">Technically yes (flatten pixels), but you lose spatial invariance, blow up parameters, and waste samples. CNNs share weights via convolution + translation invariance — far better. Interestingly, <strong>MLP-Mixer</strong> (Tolstikhin 2021) uses two MLPs (patch-wise + channel-wise) to nearly match CNN performance, showing the inductive bias doesn't strictly require convolutions.</div></div>
+</div>
+
+<div class="faq-item">
+<button class="faq-q" data-zh="MLP 為什麼會過擬合？怎麼預防？" data-en="Why do MLPs overfit, and how to prevent?">MLP 為什麼會過擬合？怎麼預防？</button>
+<div class="faq-a"><div data-lang="zh">MLP 通常參數量遠大於資料量，容易記住訓練集。預防：dropout（0.1–0.5）、weight decay（1e-4 ~ 1e-2）、early stopping、資料擴增、減層數或寬度。詳見 Ch.5 正則化。</div><div data-lang="en">MLPs often have far more parameters than data and easily memorize. Prevention: dropout (0.1–0.5), weight decay (1e-4 to 1e-2), early stopping, data augmentation, fewer layers or narrower width. See Ch.5 Regularization.</div></div>
+</div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸閱讀" data-en="READING">延伸閱讀</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="延伸閱讀" data-en="Further Reading">延伸閱讀</span></h2>
+<ul class="ref-list">
+<li><a href="https://www.deeplearningbook.org/" target="_blank">Goodfellow, Bengio, Courville — <em>Deep Learning</em> (2016)</a> · <span data-zh="第 6 章專講 MLP，免費線上閱讀。" data-en="Chapter 6 covers MLPs, free online.">第 6 章專講 MLP，免費線上閱讀。</span></li>
+<li><a href="https://doi.org/10.1038/323533a0" target="_blank">Rumelhart, Hinton, Williams (1986) Nature</a> · <span data-zh="反向傳播奠基論文。" data-en="The original backprop paper.">反向傳播奠基論文。</span></li>
+<li><a href="https://doi.org/10.1007/BF02551274" target="_blank">Cybenko (1989) — UAT for sigmoid</a> · <span data-zh="通用近似定理原版。" data-en="UAT original.">通用近似定理原版。</span></li>
+<li><a href="https://arxiv.org/abs/1502.01852" target="_blank">He et al. (2015) — Kaiming init</a> · <span data-zh="ReLU 網路初始化必讀。" data-en="Must-read for ReLU init.">ReLU 網路初始化必讀。</span></li>
+<li><a href="https://arxiv.org/abs/1606.08415" target="_blank">Hendrycks &amp; Gimpel (2016) — GELU</a> · <span data-zh="Transformer 預設激活的起點。" data-en="The activation Transformers chose.">Transformer 預設激活的起點。</span></li>
+<li><a href="https://arxiv.org/abs/1602.04485" target="_blank">Telgarsky (2016) — Benefits of Depth</a> · <span data-zh="深度為何指數壓榨寬度。" data-en="Why depth exponentially beats width.">深度為何指數壓榨寬度。</span></li>
+<li><a href="https://arxiv.org/abs/2105.01601" target="_blank">Tolstikhin et al. (2021) — MLP-Mixer</a> · <span data-zh="純 MLP 也能逼近 ViT。" data-en="Pure MLP rivals ViT.">純 MLP 也能逼近 ViT。</span></li>
+<li><a href="https://www.3blue1brown.com/topics/neural-networks" target="_blank">3Blue1Brown — Neural Networks series</a> · <span data-zh="絕佳視覺化入門。" data-en="Outstanding visual introduction.">絕佳視覺化入門。</span></li>
+</ul>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh"><span class="level-tag beg">初級</span> 激活函數最主要的角色是？</p><p data-lang="en"><span class="level-tag beg">BEG</span> The main role of an activation function is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 加快矩陣乘法</span><span data-lang="en">A. Speed up matrix multiplication</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 控制輸出範圍到 [0,1]</span><span data-lang="en">B. Squash output to [0,1]</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 引入非線性，否則多層 = 單層</span><span data-lang="en">C. Inject nonlinearity — otherwise multi-layer collapses to one layer</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 取代偏置項 b</span><span data-lang="en">D. Replace the bias term b</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh"><span class="level-tag beg">初級</span> 通用近似定理告訴我們什麼？</p><p data-lang="en"><span class="level-tag beg">BEG</span> What does the universal approximation theorem tell us?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 深層網路一定優於淺層網路</span><span data-lang="en">A. Deeper is always better than shallower</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 單隱藏層 MLP 能近似任意連續函數（神經元夠多）</span><span data-lang="en">B. A single-hidden-layer MLP can approximate any continuous function (with enough neurons)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. ReLU 是最佳激活函數</span><span data-lang="en">C. ReLU is the optimal activation</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 神經網路一定收斂到全域最小值</span><span data-lang="en">D. Neural nets always converge to global minimum</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh"><span class="level-tag int">進階</span> 下列何者是 ReLU 在深層網路中常見的問題？</p><p data-lang="en"><span class="level-tag int">INT</span> Which is a common ReLU problem in deep networks?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 梯度爆炸</span><span data-lang="en">A. Exploding gradient</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 過於平滑導致無法擬合</span><span data-lang="en">B. Too smooth to fit</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 輸出永遠在 [0,1]</span><span data-lang="en">C. Output always in [0,1]</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Dying ReLU——神經元永久輸出 0</span><span data-lang="en">D. Dying ReLU — neurons permanently output 0</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh"><span class="level-tag int">進階</span> 為什麼把所有權重初始化為 0 是錯的？</p><p data-lang="en"><span class="level-tag int">INT</span> Why is initializing all weights to 0 wrong?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 所有神經元收到相同梯度，永遠保持對稱</span><span data-lang="en">A. All neurons receive identical gradients and remain symmetric forever</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 0 不是有效浮點數</span><span data-lang="en">B. 0 is not a valid float</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 會導致記憶體溢位</span><span data-lang="en">C. It causes memory overflow</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 0 在 sigmoid 下不可微</span><span data-lang="en">D. 0 is non-differentiable under sigmoid</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh"><span class="level-tag adv">研究</span> Telgarsky 2016 證明的「深度優勢」是？</p><p data-lang="en"><span class="level-tag adv">ADV</span> Telgarsky 2016's "depth advantage" states that:</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 深層網路收斂更快</span><span data-lang="en">A. Deep nets converge faster</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 深層網路的 loss 更低</span><span data-lang="en">B. Deep nets have lower training loss</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 存在函數，淺寬網路逼近所需寬度是深網路的指數倍</span><span data-lang="en">C. Some functions require exponentially wider shallow nets vs. deeper ones</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 深層網路不需要激活函數</span><span data-lang="en">D. Deep nets don't need activations</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh"><span class="level-tag int">進階</span> Transformer 的 FFN sub-layer 在數學上是什麼？</p><p data-lang="en"><span class="level-tag int">INT</span> Mathematically, what is the Transformer's FFN sub-layer?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Self-attention 的別名</span><span data-lang="en">A. An alias for self-attention</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 一個兩層 MLP（含 GELU/SwiGLU 激活）</span><span data-lang="en">B. A 2-layer MLP (with GELU/SwiGLU activation)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 一種卷積層</span><span data-lang="en">C. A convolutional layer</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 一種 LSTM 變體</span><span data-lang="en">D. An LSTM variant</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh"><span class="level-tag beg">初級</span> 為什麼單顆神經元無法解 XOR？</p><p data-lang="en"><span class="level-tag beg">BEG</span> Why can't a single neuron solve XOR?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. XOR 不是布林函數</span><span data-lang="en">A. XOR is not Boolean</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 神經元的輸入太少</span><span data-lang="en">B. The neuron has too few inputs</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. XOR 不是線性可分的</span><span data-lang="en">C. XOR is not linearly separable</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. XOR 需要 softmax</span><span data-lang="en">D. XOR requires softmax</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+</section>
+
+<nav class="page-nav"><a href="introduction.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.1 導論" data-en="Ch.1 Introduction">Ch.1 導論</span></a><a href="backpropagation.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.3 反向傳播" data-en="Ch.3 Backpropagation">Ch.3 反向傳播</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+/* ========== Activation visualizer (12 funcs + 3 modes) ========== */
+const xs=[];for(let x=-6;x<=6;x+=0.1)xs.push(x);
+const Phi=z=>0.5*(1+Math.sign(z)*Math.sqrt(1-Math.exp(-2*z*z/Math.PI)));
+const sigm=x=>1/(1+Math.exp(-x));
+const sp=x=>Math.log(1+Math.exp(Math.min(x,40)));
+const fns={
+ relu:[x=>Math.max(0,x), x=>x>0?1:0, {zh:'ReLU: max(0,x)，導數階躍 0/1。負區死亡。', en:'ReLU: max(0,x), step derivative. Dies in negative region.'}],
+ sigmoid:[x=>sigm(x), x=>sigm(x)*(1-sigm(x)), {zh:'Sigmoid: 1/(1+e⁻ˣ)，max grad=0.25 → 易梯度消失。', en:'Sigmoid: 1/(1+e⁻ˣ), max grad=0.25 → vanishing.'}],
+ tanh:[x=>Math.tanh(x), x=>1-Math.tanh(x)**2, {zh:'tanh: 零中心，導數最大=1。', en:'tanh: zero-centered, max derivative=1.'}],
+ leaky:[x=>x>0?x:0.1*x, x=>x>0?1:0.1, {zh:'LeakyReLU: α=0.1，解決 dying ReLU。', en:'LeakyReLU: α=0.1, fixes dying ReLU.'}],
+ prelu:[x=>x>0?x:0.25*x, x=>x>0?1:0.25, {zh:'PReLU: α 可學習，這裡示意 α=0.25。', en:'PReLU: learnable α, shown α=0.25.'}],
+ elu:[x=>x>0?x:1.0*(Math.exp(x)-1), x=>x>0?1:Math.exp(x), {zh:'ELU: α=1，負區平滑、零均值附近。', en:'ELU: α=1, smooth negative tail.'}],
+ selu:[x=>1.0507*(x>0?x:1.673*(Math.exp(x)-1)), x=>1.0507*(x>0?1:1.673*Math.exp(x)), {zh:'SELU: 自正規化，須配 Lecun init+α-dropout。', en:'SELU: self-normalizing, needs Lecun init + α-dropout.'}],
+ gelu:[x=>x*Phi(x), x=>Phi(x)+x*(Math.exp(-x*x/2)/Math.sqrt(2*Math.PI)), {zh:'GELU: x·Φ(x)，Transformer/BERT/GPT 主流。', en:'GELU: x·Φ(x), Transformer/BERT/GPT mainstream.'}],
+ swish:[x=>x*sigm(x), x=>{const s=sigm(x);return s+x*s*(1-s);}, {zh:'Swish/SiLU: x·σ(x)，EfficientNet、AlphaFold 採用。', en:'Swish/SiLU: x·σ(x), EfficientNet, AlphaFold.'}],
+ mish:[x=>x*Math.tanh(sp(x)), x=>{const s=sp(x),t=Math.tanh(s);return t+x*(1-t*t)*sigm(x);}, {zh:'Mish: 極平滑，YOLOv4 採用。', en:'Mish: very smooth, used by YOLOv4.'}],
+ softplus:[x=>sp(x), x=>sigm(x), {zh:'Softplus: ln(1+eˣ)，平滑 ReLU，VAE 變異數參數化常用。', en:'Softplus: ln(1+eˣ), smooth ReLU, used in VAE variance.'}]
+};
+let curAct='relu', mode='both', cmpAct=null;
+const actChart=new Chart(document.getElementById('actChart'),{type:'line',data:{labels:xs.map(x=>x.toFixed(1)),datasets:[]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{ticks:{maxTicksLimit:13}},y:{min:-2,max:3}}}});
+function rebuildChart(){
+  const ds=[];
+  const [f,d,info]=fns[curAct];
+  const labelOut=curAct.toUpperCase();
+  if(mode==='der'){ ds.push({label:labelOut+"'(x)",data:xs.map(d),borderColor:'#1a6b5a',tension:0.1,fill:false,pointRadius:0}); }
+  else if(mode==='cmp' && cmpAct){
+    const [f2,d2]=fns[cmpAct];
+    ds.push({label:labelOut,data:xs.map(f),borderColor:'#1a6b5a',tension:0.1,fill:false,pointRadius:0});
+    ds.push({label:cmpAct.toUpperCase(),data:xs.map(f2),borderColor:'#d4a03c',tension:0.1,fill:false,pointRadius:0});
+  } else {
+    ds.push({label:labelOut+'(x)',data:xs.map(f),borderColor:'#1a6b5a',tension:0.1,fill:false,pointRadius:0});
+    ds.push({label:labelOut+"'(x)",data:xs.map(d),borderColor:'#d4a03c',borderDash:[6,4],tension:0.1,fill:false,pointRadius:0});
+  }
+  actChart.data.datasets=ds;
+  actChart.update('none');
+  const L=(window.I18n&&I18n.get&&I18n.get())||'zh';
+  document.getElementById('actDesc').textContent=info[L]||info.zh;
+}
+document.querySelectorAll('#actBtns .toggle-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    if(mode==='cmp'){
+      cmpAct=btn.dataset.k===curAct?null:btn.dataset.k;
+      document.querySelectorAll('#actBtns .toggle-btn').forEach(b=>{b.classList.remove('active');if(b.dataset.k===curAct||b.dataset.k===cmpAct)b.classList.add('active');});
+    } else {
+      curAct=btn.dataset.k;
+      document.querySelectorAll('#actBtns .toggle-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    rebuildChart();
+  });
+});
+function setMode(m){mode=m;cmpAct=null;document.getElementById('modeBoth').classList.toggle('active',m==='both');document.getElementById('modeDer').classList.toggle('active',m==='der');document.getElementById('modeCmp').classList.toggle('active',m==='cmp');rebuildChart();}
+document.getElementById('modeBoth').onclick=()=>setMode('both');
+document.getElementById('modeDer').onclick=()=>setMode('der');
+document.getElementById('modeCmp').onclick=()=>setMode('cmp');
+rebuildChart();
+document.addEventListener('langchange',rebuildChart);
+
+/* ========== Perceptron decision boundary ========== */
+let percData='lin';
+const linPts=[];const xorPts=[];
+for(let i=0;i<40;i++){linPts.push({x:Math.random()*4-2,y:Math.random()*4-2});}
+linPts.forEach(p=>p.c=(p.x+p.y>0)?1:-1);
+const xorBase=[{x:-1,y:-1,c:-1},{x:-1,y:1,c:1},{x:1,y:-1,c:1},{x:1,y:1,c:-1}];
+xorBase.forEach(b=>{for(let i=0;i<10;i++){xorPts.push({x:b.x+(Math.random()-.5)*.6,y:b.y+(Math.random()-.5)*.6,c:b.c});}});
+const percChart=new Chart(document.getElementById('percChart'),{type:'scatter',data:{datasets:[
+  {label:'Class +1',data:[],backgroundColor:'#1a6b5a',pointRadius:5},
+  {label:'Class -1',data:[],backgroundColor:'#d4a03c',pointRadius:5},
+  {label:'Boundary',type:'line',data:[],borderColor:'#c0392b',borderWidth:2,fill:false,pointRadius:0,tension:0}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{min:-3,max:3,title:{display:true,text:'x1'}},y:{min:-3,max:3,title:{display:true,text:'x2'}}}}});
+function updPerc(){
+  const w1=+document.getElementById('sW1').value,w2=+document.getElementById('sW2').value,b=+document.getElementById('sB').value;
+  document.getElementById('vW1').textContent=w1.toFixed(2);document.getElementById('vW2').textContent=w2.toFixed(2);document.getElementById('vB').textContent=b.toFixed(2);
+  const pts=percData==='lin'?linPts:xorPts;
+  const pos=pts.filter(p=>p.c>0),neg=pts.filter(p=>p.c<0);
+  percChart.data.datasets[0].data=pos.map(p=>({x:p.x,y:p.y}));
+  percChart.data.datasets[1].data=neg.map(p=>({x:p.x,y:p.y}));
+  let bd=[];
+  if(Math.abs(w2)>1e-3){bd=[{x:-3,y:-(w1*-3+b)/w2},{x:3,y:-(w1*3+b)/w2}];}
+  else if(Math.abs(w1)>1e-3){const xc=-b/w1;bd=[{x:xc,y:-3},{x:xc,y:3}];}
+  percChart.data.datasets[2].data=bd;
+  let cor=0;pts.forEach(p=>{const pred=(w1*p.x+w2*p.y+b)>0?1:-1;if(pred===p.c)cor++;});
+  document.getElementById('kpAcc').textContent=(cor/pts.length*100).toFixed(0)+'%';
+  document.getElementById('kpCor').textContent=cor;
+  document.getElementById('kpWro').textContent=pts.length-cor;
+  percChart.update('none');
+}
+['sW1','sW2','sB'].forEach(id=>document.getElementById(id).addEventListener('input',updPerc));
+document.getElementById('dsLin').onclick=()=>{percData='lin';document.getElementById('dsLin').classList.add('active');document.getElementById('dsXor').classList.remove('active');updPerc();};
+document.getElementById('dsXor').onclick=()=>{percData='xor';document.getElementById('dsXor').classList.add('active');document.getElementById('dsLin').classList.remove('active');updPerc();};
+updPerc();
+
+/* ========== XOR MLP solver ========== */
+const xorTrainData=[{x:[0,0],y:0},{x:[0,1],y:1},{x:[1,0],y:1},{x:[1,1],y:0}];
+let xorState={h1:[1,1,-0.5],h2:[1,1,-1.5],out:[1,-1,0],ep:0,training:false};
+const xorChart=new Chart(document.getElementById('xorChart'),{type:'scatter',data:{datasets:[
+ {label:'XOR=1',data:[{x:0,y:1},{x:1,y:0}],backgroundColor:'#1a6b5a',pointRadius:8},
+ {label:'XOR=0',data:[{x:0,y:0},{x:1,y:1}],backgroundColor:'#d4a03c',pointRadius:8},
+ {label:'h1 line',type:'line',data:[],borderColor:'#3b82f6',borderWidth:2,fill:false,pointRadius:0,borderDash:[6,4]},
+ {label:'h2 line',type:'line',data:[],borderColor:'#c0392b',borderWidth:2,fill:false,pointRadius:0,borderDash:[6,4]}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{min:-0.5,max:1.5,title:{display:true,text:'x1'}},y:{min:-0.5,max:1.5,title:{display:true,text:'x2'}}}}});
+function readXorSliders(){
+  xorState.h1[0]=+document.getElementById('sH1W1').value;xorState.h1[1]=+document.getElementById('sH1W2').value;xorState.h1[2]=+document.getElementById('sH1B').value;
+  xorState.h2[0]=+document.getElementById('sH2W1').value;xorState.h2[1]=+document.getElementById('sH2W2').value;xorState.h2[2]=+document.getElementById('sH2B').value;
+  ['H1W1','H1W2','H1B','H2W1','H2W2','H2B'].forEach((k,i)=>{const v=i<3?xorState.h1[i]:xorState.h2[i-3];document.getElementById('v'+k).textContent=v.toFixed(2);});
+}
+function reluA(z){return Math.max(0,z);}
+function mlpFwd(x){
+  const h1v=reluA(xorState.h1[0]*x[0]+xorState.h1[1]*x[1]+xorState.h1[2]);
+  const h2v=reluA(xorState.h2[0]*x[0]+xorState.h2[1]*x[1]+xorState.h2[2]);
+  const z=xorState.out[0]*h1v+xorState.out[1]*h2v+xorState.out[2];
+  return 1/(1+Math.exp(-z));
+}
+function updXorViz(){
+  readXorSliders();
+  const lineFromWB=(w1,w2,b)=>{
+    if(Math.abs(w2)>1e-3)return[{x:-0.5,y:-(w1*-0.5+b)/w2},{x:1.5,y:-(w1*1.5+b)/w2}];
+    if(Math.abs(w1)>1e-3){const xc=-b/w1;return[{x:xc,y:-0.5},{x:xc,y:1.5}];}
+    return[];
+  };
+  xorChart.data.datasets[2].data=lineFromWB(xorState.h1[0],xorState.h1[1],xorState.h1[2]);
+  xorChart.data.datasets[3].data=lineFromWB(xorState.h2[0],xorState.h2[1],xorState.h2[2]);
+  let cor=0,loss=0;
+  xorTrainData.forEach(d=>{const p=mlpFwd(d.x);const pred=p>0.5?1:0;if(pred===d.y)cor++;loss+=-(d.y*Math.log(p+1e-9)+(1-d.y)*Math.log(1-p+1e-9));});
+  document.getElementById('xorAcc').textContent=(cor/4*100).toFixed(0)+'%';
+  document.getElementById('xorLoss').textContent=(loss/4).toFixed(3);
+  document.getElementById('xorEp').textContent=xorState.ep;
+  xorChart.update('none');
+}
+document.querySelectorAll('.xorS').forEach(s=>s.addEventListener('input',updXorViz));
+function setSliders(){
+  document.getElementById('sH1W1').value=xorState.h1[0];document.getElementById('sH1W2').value=xorState.h1[1];document.getElementById('sH1B').value=xorState.h1[2];
+  document.getElementById('sH2W1').value=xorState.h2[0];document.getElementById('sH2W2').value=xorState.h2[1];document.getElementById('sH2B').value=xorState.h2[2];
+}
+function trainStep(){
+  const lr=0.5;let gH1=[0,0,0],gH2=[0,0,0],gOut=[0,0,0];
+  xorTrainData.forEach(d=>{
+    const z1=xorState.h1[0]*d.x[0]+xorState.h1[1]*d.x[1]+xorState.h1[2];const a1=reluA(z1);
+    const z2=xorState.h2[0]*d.x[0]+xorState.h2[1]*d.x[1]+xorState.h2[2];const a2=reluA(z2);
+    const zo=xorState.out[0]*a1+xorState.out[1]*a2+xorState.out[2];const p=1/(1+Math.exp(-zo));
+    const dz=p-d.y;
+    gOut[0]+=dz*a1;gOut[1]+=dz*a2;gOut[2]+=dz;
+    const da1=dz*xorState.out[0]*(z1>0?1:0);
+    const da2=dz*xorState.out[1]*(z2>0?1:0);
+    gH1[0]+=da1*d.x[0];gH1[1]+=da1*d.x[1];gH1[2]+=da1;
+    gH2[0]+=da2*d.x[0];gH2[1]+=da2*d.x[1];gH2[2]+=da2;
+  });
+  for(let i=0;i<3;i++){xorState.h1[i]-=lr*gH1[i]/4;xorState.h2[i]-=lr*gH2[i]/4;xorState.out[i]-=lr*gOut[i]/4;}
+  xorState.ep++;
+}
+document.getElementById('xorTrain').onclick=()=>{
+  if(xorState.training)return;xorState.training=true;
+  let n=0;const iv=setInterval(()=>{trainStep();n++;if(n%5===0){setSliders();updXorViz();}if(n>=200){clearInterval(iv);xorState.training=false;setSliders();updXorViz();}},20);
+};
+document.getElementById('xorReset').onclick=()=>{
+  xorState={h1:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],h2:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],out:[Math.random()*2-1,Math.random()*2-1,Math.random()*2-1],ep:0,training:false};
+  setSliders();updXorViz();
+};
+updXorViz();
+
+/* ========== FAQ accordion ========== */
+document.querySelectorAll('.faq-q').forEach(q=>{
+  q.addEventListener('click',()=>{q.classList.toggle('open');q.nextElementSibling.classList.toggle('open');});
+});
+
+/* ========== Quiz feedback ========== */
+window._QF={zh:{
+ q1_y:'正確！沒有激活函數，多層線性疊加等於單層。',q1_n:'答案是 C。激活函數提供非線性，是 DL 的關鍵。',
+ q2_y:'正確！但「能表示」不代表「能學到」。',q2_n:'答案是 B。「能表示」≠「能學到」，所以深度與優化仍重要。',
+ q3_y:'正確！Dying ReLU 是常見問題，可用 LeakyReLU/GELU 緩解。',q3_n:'答案是 D。負區梯度為 0 造成神經元永久死亡。',
+ q4_y:'正確！對稱性永遠打不破，所有神經元退化成一顆。',q4_n:'答案是 A。零初始化使所有神經元更新一致，必須隨機初始化打破對稱。',
+ q5_y:'正確！Telgarsky 證明深度可以指數壓榨寬度。',q5_n:'答案是 C。深度在某些函數上比寬度指數高效。',
+ q6_y:'正確！FFN(x) = W2·GELU(W1x+b1)+b2，就是 2 層 MLP。',q6_n:'答案是 B。Transformer 的 FFN 就是兩層 MLP，占參數量 60–65%。',
+ q7_y:'正確！XOR 不線性可分，需要至少 2 個隱藏神經元才能解。',q7_n:'答案是 C。XOR 的兩類無法用一條直線分開，必須多層或非線性才能解。'
+},en:{
+ q1_y:'Correct! Without activations, stacking linear layers collapses to one linear layer.',q1_n:'Answer: C. Activations provide nonlinearity — the core idea of DL.',
+ q2_y:'Correct! But "can represent" != "can learn".',q2_n:'Answer: B. Representable != learnable, so depth and optimization still matter.',
+ q3_y:'Correct! Dying ReLU is common; use LeakyReLU/GELU to mitigate.',q3_n:'Answer: D. Zero gradient on the negative side kills neurons permanently.',
+ q4_y:'Correct! Symmetry never breaks — all neurons collapse to one.',q4_n:'Answer: A. Zero init makes every neuron update identically; random init is needed.',
+ q5_y:'Correct! Telgarsky showed depth can exponentially outdo width.',q5_n:'Answer: C. Some functions need exponentially more width if forced shallow.',
+ q6_y:'Correct! FFN(x) = W2·GELU(W1x+b1)+b2 — literally a 2-layer MLP.',q6_n:'Answer: B. The FFN is a 2-layer MLP, holding ~60-65% of the parameters.',
+ q7_y:'Correct! XOR is not linearly separable - needs at least 2 hidden neurons.',q7_n:'Answer: C. XOR classes cannot be split by a single line; multi-layer or nonlinearity is required.'
+}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=(window.I18n&&I18n.get&&I18n.get())||'zh';fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"OK ":"X ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>
+ne; multi-layer or nonlinearity is required.'
+}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=(window.I18n&&I18n.get&&I18n.get())||'zh';fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
 </script></body></html>

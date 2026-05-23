@@ -1,0 +1,169 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>GAN & Diffusion — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html" class=active>GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+    <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
+  </ul></div></nav>
+<div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
+<header class="page-hero"><div class="step-badge">CHAPTER 10 / 14</div><h1 data-zh="GAN 與 Diffusion 模型" data-en="GAN & Diffusion Models">GAN 與 Diffusion</h1><p class="subtitle" data-lang="zh">兩種主流生成範式——對抗博弈 vs. 漸進去噪。</p><p class="subtitle" data-lang="en">Two flagship generative paradigms — adversarial play vs. iterative denoising.</p></header>
+
+<main class="content-wrap">
+<section class="section"><div class="section-label" data-zh="GAN" data-en="GAN">GAN</div><h2 data-zh="生成對抗網路 (GAN)" data-en="Generative Adversarial Networks">GAN</h2>
+<div data-lang="zh"><p>Goodfellow et al. 2014 提出 GAN：<strong>生成器 G</strong> 從噪聲 z 生成假樣本 G(z)；<strong>判別器 D</strong> 區分真實 x 與假樣本。兩者在 minimax 博弈中互相提升。</p></div>
+<div data-lang="en"><p>Goodfellow et al. 2014: a <strong>generator G</strong> maps noise z to fake samples G(z); a <strong>discriminator D</strong> distinguishes real x from fake. Both improve through a minimax game.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 10.1 · GAN minimax objective</span>
+<div style="font-size:1rem;text-align:center;padding:8px 0;line-height:1.8">
+min<sub>G</sub> max<sub>D</sub> V(D,G) = E<sub>x~p<sub>data</sub></sub>[log D(x)] + E<sub>z~p<sub>z</sub></sub>[log(1 − D(G(z)))]
+</div>
+<div class="math-note" data-lang="zh">D 想把 log D(x) 拉到 1、log(1−D(G(z))) 拉到 1（即 D(G(z))→0）；G 想騙過 D，把 log(1−D(G(z))) 拉到 0（即 D(G(z))→1）。理論上的納許均衡是 p<sub>G</sub> = p<sub>data</sub>。</div>
+<div class="math-note" data-lang="en">D wants both terms → 1; G fools D so D(G(z))→1. The Nash equilibrium is p<sub>G</sub> = p<sub>data</sub>.</div>
+</div>
+
+<h3 data-zh="實戰陷阱" data-en="Training Pitfalls">實戰陷阱</h3>
+<ul style="margin-left:24px">
+<li data-lang="zh"><strong>模式坍塌 (mode collapse)：</strong>G 只學會生成少數樣本騙過 D。解法：WGAN-GP、Spectral Norm、minibatch discrimination。</li>
+<li data-lang="en"><strong>Mode collapse:</strong> G generates only a few modes to fool D. Fixes: WGAN-GP, spectral norm, minibatch discrimination.</li>
+<li data-lang="zh"><strong>梯度消失：</strong>D 太強時 log(1−D(G(z))) 飽和；改用 non-saturating loss −log D(G(z))。</li>
+<li data-lang="en"><strong>Vanishing gradient:</strong> when D is too strong, log(1−D(G(z))) saturates; use non-saturating −log D(G(z)).</li>
+<li data-lang="zh"><strong>訓練不穩：</strong>兩個網路同時更新，平衡敏感；常用 TTUR（不同 lr）。</li>
+<li data-lang="en"><strong>Instability:</strong> two networks update simultaneously — sensitive to balance; TTUR (different lrs) helps.</li>
+</ul>
+
+<h3>WGAN, StyleGAN, BigGAN, Conditional GAN</h3>
+<div data-lang="zh"><p><strong>WGAN (2017)</strong> 用 Wasserstein 距離取代 JS 散度，理論更穩；<strong>WGAN-GP</strong> 加梯度懲罰；<strong>StyleGAN (2018-2020)</strong> 引入 AdaIN style modulation，產生高解析人臉；<strong>cGAN</strong> 在 G/D 都加入條件 c（類別、文字、影像）。</p></div>
+<div data-lang="en"><p><strong>WGAN (2017)</strong> replaces JS divergence with Wasserstein; <strong>WGAN-GP</strong> adds gradient penalty; <strong>StyleGAN (2018-2020)</strong> uses AdaIN style modulation for high-res faces; <strong>cGAN</strong> conditions G/D on c (class/text/image).</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="Diffusion" data-en="DIFFUSION">Diffusion</div><h2 data-zh="擴散模型 (Diffusion Models)" data-en="Diffusion Models">擴散模型</h2>
+<div data-lang="zh"><p>從 Ho et al. 2020 的 DDPM 開始，diffusion 成為新的生成霸主（DALL-E 2, Stable Diffusion, AlphaFold 3）。核心想法：</p>
+<ol style="margin-left:24px">
+<li><strong>Forward process：</strong>固定的 Markov 鏈，把資料 x₀ 漸進加高斯噪聲到 x_T ≈ N(0, I)。</li>
+<li><strong>Reverse process：</strong>學一個神經網路反轉這個過程，從噪聲 x_T 一步步去噪到 x₀。</li>
+</ol></div>
+<div data-lang="en"><p>Starting from Ho et al. 2020's DDPM, diffusion became the dominant generative paradigm (DALL-E 2, Stable Diffusion, AlphaFold 3). Core idea:</p>
+<ol style="margin-left:24px">
+<li><strong>Forward:</strong> fixed Markov chain progressively adds Gaussian noise to x₀, reaching x_T ≈ N(0, I).</li>
+<li><strong>Reverse:</strong> learn a neural network that inverts the chain, denoising x_T back to x₀.</li>
+</ol></div>
+
+<div class="math-block"><span class="math-label">EQ 10.2 · DDPM forward & reverse</span>
+<div style="font-size:.98rem;text-align:left;padding:8px 0;line-height:1.95;font-family:var(--font-mono)">
+<strong>Forward:</strong> q(x<sub>t</sub>|x<sub>t−1</sub>) = N(x<sub>t</sub>; √(1−β<sub>t</sub>) x<sub>t−1</sub>, β<sub>t</sub> I)<br>
+<strong>Closed-form:</strong> q(x<sub>t</sub>|x<sub>0</sub>) = N(x<sub>t</sub>; √ᾱ<sub>t</sub> x<sub>0</sub>, (1−ᾱ<sub>t</sub>) I) , ᾱ<sub>t</sub> = ∏<sub>s≤t</sub>(1−β<sub>s</sub>)<br>
+<strong>Reverse:</strong> p<sub>θ</sub>(x<sub>t−1</sub>|x<sub>t</sub>) = N(x<sub>t−1</sub>; μ<sub>θ</sub>(x<sub>t</sub>, t), Σ<sub>θ</sub>(x<sub>t</sub>, t))
+</div>
+<div class="math-note" data-lang="zh"><strong>關鍵：</strong>forward 有 closed-form，所以可以在任意 t 直接從 x₀ 取樣 x_t 來訓練，無需逐步模擬。</div>
+<div class="math-note" data-lang="en"><strong>Key:</strong> forward has closed-form, so we can sample x_t directly from x₀ for any t — no stepwise simulation needed during training.</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 10.3 · Simplified DDPM training loss</span>
+<div style="font-size:1.05rem;text-align:center;padding:8px 0;">
+L<sub>simple</sub> = E<sub>t, x<sub>0</sub>, ε</sub> ‖ ε − ε<sub>θ</sub>( √ᾱ<sub>t</sub> x<sub>0</sub> + √(1−ᾱ<sub>t</sub>) ε , t ) ‖²
+</div>
+<div class="math-note" data-lang="zh">把 reverse 化簡為：<strong>讓網路 ε<sub>θ</sub> 預測「加進去的噪聲」</strong>。這就是 DDPM 訓練全部——一個 MSE loss。</div>
+<div class="math-note" data-lang="en">Simplifies to: <strong>train ε<sub>θ</sub> to predict the noise that was added</strong>. That's all DDPM training is — a single MSE loss.</div>
+</div>
+
+<h3 data-zh="Score-based 視角" data-en="Score-based View">Score-based 視角</h3>
+<div data-lang="zh"><p>Song & Ermon (2019, 2020) 證明：DDPM 等價於用 SDE 學習 <strong>score function</strong> ∇<sub>x</sub> log p(x)。從噪聲走回資料就是 Langevin 動力學/逆向 SDE：dx = [f(x,t) − g(t)² ∇log p<sub>t</sub>(x)] dt + g(t) dw̄。</p>
+<p>這個觀點統一了 DDPM、score matching、SMLD，並導出更快的 sampler（DPM-Solver, EDM）。</p></div>
+<div data-lang="en"><p>Song & Ermon (2019, 2020) showed DDPM ≡ SDE learning the <strong>score function</strong> ∇<sub>x</sub> log p(x). Sampling = Langevin dynamics / reverse SDE: dx = [f(x,t) − g(t)² ∇log p<sub>t</sub>(x)] dt + g(t) dw̄.</p>
+<p>This unifies DDPM, score matching, SMLD, and motivates faster samplers (DPM-Solver, EDM).</p></div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="比較" data-en="COMPARISON">比較</div><h2 data-zh="GAN vs. VAE vs. Diffusion" data-en="GAN vs. VAE vs. Diffusion">三巨頭比較</h2>
+<table class="comp-table">
+<thead><tr><th>Model</th><th data-zh="樣本品質" data-en="Sample Quality">樣本品質</th><th data-zh="訓練穩定" data-en="Training">訓練穩定</th><th data-zh="採樣速度" data-en="Sampling Speed">採樣速度</th><th data-zh="可控/編輯" data-en="Controllability">可控/編輯</th></tr></thead>
+<tbody>
+<tr><td>GAN</td><td>★★★★</td><td>★★</td><td>★★★★★ (1-step)</td><td>★★★</td></tr>
+<tr><td>VAE</td><td>★★ (blurry)</td><td>★★★★</td><td>★★★★★</td><td>★★★★ (smooth latent)</td></tr>
+<tr><td>Diffusion</td><td>★★★★★</td><td>★★★★★</td><td>★★ (~50 steps)</td><td>★★★★★ (classifier guidance, ControlNet)</td></tr>
+</tbody></table>
+</section>
+
+<section class="section"><div class="section-label" data-zh="生物應用" data-en="BIO">生物應用</div><h2 data-zh="生成模型在生物學的應用" data-en="Generative Models in Biology">生物學應用</h2>
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">🧬</div><h4>AlphaFold 3 (2024)</h4><p data-lang="zh">用 diffusion 直接生成原子座標雲，搭配 Pairformer 取代 Evoformer——蛋白-小分子-核酸複合物 SOTA。</p><p data-lang="en">Diffusion generates atom coordinates directly, Pairformer replaces Evoformer — SOTA on protein-ligand-nucleic complexes.</p></div>
+<div class="card"><div class="card-icon">💊</div><h4>RFdiffusion (2023)</h4><p data-lang="zh">Baker lab 把 RoseTTAFold 改造成 diffusion，用於從頭蛋白質設計（de novo binder design）。</p><p data-lang="en">Baker lab adapts RoseTTAFold as diffusion for de novo binder design.</p></div>
+<div class="card"><div class="card-icon">🔬</div><h4>scDiffusion / GeneDiff</h4><p data-lang="zh">diffusion 用於 scRNA-seq counts 生成、批次校正、擾動模擬。</p><p data-lang="en">Diffusion for scRNA-seq counts generation, batch correction, perturbation simulation.</p></div>
+<div class="card"><div class="card-icon">🧪</div><h4>分子 Diffusion</h4><p data-lang="zh">EDM, MiDi 等 equivariant diffusion 用於 3D 分子生成，比 GAN 更穩定。</p><p data-lang="en">Equivariant diffusion (EDM, MiDi) for 3D molecule generation — more stable than GAN.</p></div>
+</div>
+</section>
+
+<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="Diffusion 加噪/去噪過程" data-en="Diffusion Forward / Reverse">Diffusion 過程</h2>
+<div data-lang="zh"><p>調整時間步 t 看 ᾱ_t 與訊號-雜訊比 (SNR) 的變化曲線。</p></div>
+<div data-lang="en"><p>Adjust timestep t to see ᾱ_t and signal-to-noise ratio curves.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>timestep t <span id="valT">500</span></label><input type="range" id="sliderT" min="0" max="1000" value="500" step="10"></div>
+<div id="diffDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
+<div class="chart-container" style="height:280px;"><canvas id="diffChart"></canvas></div>
+</div></section>
+
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (DDPM)</button><button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (GAN)</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="comment"># DDPM training loop 簡化版</span>
+betas = torch.<span class="func">linspace</span>(<span class="num">1e-4</span>, <span class="num">0.02</span>, T)             <span class="comment"># T=1000</span>
+alphas = <span class="num">1.0</span> - betas
+alpha_bar = torch.<span class="func">cumprod</span>(alphas, <span class="num">0</span>)
+
+<span class="kw">def</span> <span class="func">q_sample</span>(x0, t, noise):
+    ab = alpha_bar[t][:, <span class="kw">None</span>, <span class="kw">None</span>, <span class="kw">None</span>]
+    <span class="kw">return</span> ab.<span class="func">sqrt</span>()*x0 + (<span class="num">1</span>-ab).<span class="func">sqrt</span>()*noise
+
+<span class="kw">for</span> x0 <span class="kw">in</span> loader:
+    t = torch.<span class="func">randint</span>(<span class="num">0</span>, T, (x0.<span class="func">size</span>(<span class="num">0</span>),))
+    noise = torch.<span class="func">randn_like</span>(x0)
+    xt = <span class="func">q_sample</span>(x0, t, noise)
+    pred = unet(xt, t)                          <span class="comment"># 預測噪聲</span>
+    loss = F.<span class="func">mse_loss</span>(pred, noise)             <span class="comment"># L_simple</span>
+    loss.<span class="func">backward</span>(); opt.<span class="func">step</span>(); opt.<span class="func">zero_grad</span>()</pre></div>
+<div class="code-tab-content" id="pt2"><pre><span class="comment"># GAN 訓練（Non-saturating loss）</span>
+<span class="kw">for</span> real <span class="kw">in</span> loader:
+    <span class="comment"># 1) 更新 D</span>
+    z = torch.<span class="func">randn</span>(B, z_dim)
+    fake = G(z).<span class="func">detach</span>()
+    loss_D = -(torch.<span class="func">log</span>(D(real)+<span class="num">1e-8</span>) + torch.<span class="func">log</span>(<span class="num">1</span>-D(fake)+<span class="num">1e-8</span>)).<span class="func">mean</span>()
+    opt_D.<span class="func">zero_grad</span>(); loss_D.<span class="func">backward</span>(); opt_D.<span class="func">step</span>()
+
+    <span class="comment"># 2) 更新 G（non-saturating）</span>
+    z = torch.<span class="func">randn</span>(B, z_dim)
+    loss_G = -torch.<span class="func">log</span>(D(G(z))+<span class="num">1e-8</span>).<span class="func">mean</span>()
+    opt_G.<span class="func">zero_grad</span>(); loss_G.<span class="func">backward</span>(); opt_G.<span class="func">step</span>()</pre></div></div>
+</section>
+
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">DDPM 訓練時，神經網路實際上學的是什麼？</p><p data-lang="en">During DDPM training, what does the network actually learn?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 直接生成原圖 x₀</span><span data-lang="en">A. Generate x₀ directly</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 重建 forward 過程的時間步 t</span><span data-lang="en">B. Reconstruct timestep t</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 預測 x_t 中加進去的噪聲 ε</span><span data-lang="en">C. Predict the noise ε added to produce x_t</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 預測 x_{t−1} 的均值</span><span data-lang="en">D. Predict the mean of x_{t−1}</span></div>
+</div><div class="quiz-feedback" id="fb1"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">GAN 訓練中出現「模式坍塌」是指？</p><p data-lang="en">What is mode collapse in GAN training?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. G 只生成少數樣本騙過 D，失去多樣性</span><span data-lang="en">A. G generates only a few modes to fool D, losing diversity</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. D 的 loss 變 NaN</span><span data-lang="en">B. D's loss becomes NaN</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. GPU 記憶體不足</span><span data-lang="en">C. GPU out of memory</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 學習率過大</span><span data-lang="en">D. Learning rate too large</span></div>
+</div><div class="quiz-feedback" id="fb2"></div></div>
+</section>
+
+<nav class="page-nav"><a href="autoencoder-vae.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.9 AE / VAE" data-en="Ch.9 AE / VAE">Ch.9 AE / VAE</span></a><a href="genomic-sequences.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.11 基因組序列" data-en="Ch.11 Genomic Sequences">Ch.11 基因組序列</span></a></nav>
+</main>
+<footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
+<script>
+window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
+
+// Diffusion schedule
+const T=1000,betas=Array.from({length:T},(_,i)=>1e-4+(0.02-1e-4)*i/(T-1));
+const alphaBar=[];let p=1;for(let i=0;i<T;i++){p*=(1-betas[i]);alphaBar.push(p);}
+const ts=Array.from({length:101},(_,i)=>i*10);
+const diffChart=new Chart(document.getElementById('diffChart'),{type:'line',data:{labels:ts,datasets:[{label:'ᾱ_t (signal weight)',data:ts.map(t=>alphaBar[Math.min(t,T-1)]),borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',tension:0.2,fill:true,pointRadius:0},{label:'1−ᾱ_t (noise weight)',data:ts.map(t=>1-alphaBar[Math.min(t,T-1)]),borderColor:'#c0392b',tension:0.2,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'t'}},y:{min:0,max:1.05,title:{display:true,text:'weight'}}}}});
+function upDiff(){const t=+document.getElementById('sliderT').value;document.getElementById('valT').textContent=t;const ab=alphaBar[Math.min(t,T-1)];const snr=ab/(1-ab+1e-10);const L=I18n.get();document.getElementById('diffDesc').innerHTML=(L==='zh'?'t='+t+'：ᾱ_t='+ab.toExponential(2)+', SNR='+snr.toExponential(2):'t='+t+': ᾱ_t='+ab.toExponential(2)+', SNR='+snr.toExponential(2))+' · '+(t<100?(L==='zh'?'仍接近原訊號':'still close to x₀'):t>900?(L==='zh'?'幾乎純噪聲':'almost pure noise'):(L==='zh'?'訊號與噪聲混合':'signal-noise mix'));}
+document.getElementById('sliderT').addEventListener('input',upDiff);document.addEventListener('langchange',upDiff);upDiff();
+
+window._QF={zh:{q1_y:'正確！這就是 L_simple 的形式，DDPM 訓練即 noise prediction。',q1_n:'答案是 C。Ho et al. 把 reverse 目標化簡為「預測噪聲」。',q2_y:'正確！這是 GAN 最常見的失敗模式。',q2_n:'答案是 A。mode collapse = 生成多樣性塌陷。'},en:{q1_y:'Correct — that is L_simple; DDPM training = noise prediction.',q1_n:'Answer: C. Ho et al. simplify the reverse target to noise prediction.',q2_y:'Correct — this is the most common GAN failure mode.',q2_n:'Answer: A. Mode collapse = collapse in sample diversity.'}};
+const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+</script></body></html>

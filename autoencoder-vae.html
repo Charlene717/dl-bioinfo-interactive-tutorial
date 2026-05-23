@@ -3,60 +3,700 @@
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 9 / 14</div><h1 data-zh="Autoencoder 與 VAE" data-en="Autoencoder & VAE">Autoencoder 與 VAE</h1><p class="subtitle" data-lang="zh">從重構到生成——ELBO、KL 散度與 reparameterization trick 完整推導。</p><p class="subtitle" data-lang="en">From reconstruction to generation — full derivation of ELBO, KL, and the reparameterization trick.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 9 / 14</div><h1 data-zh="Autoencoder 與 VAE" data-en="Autoencoder & VAE">Autoencoder 與 VAE</h1><p class="subtitle" data-lang="zh">從重構到生成——ELBO、KL 散度與 reparameterization trick 完整推導，以及在單細胞、藥物分子、蛋白質設計中的真實應用。</p><p class="subtitle" data-lang="en">From reconstruction to generation — full derivation of ELBO, KL, and the reparameterization trick, with real applications in single-cell, drug, and protein design.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="核心" data-en="CORE">核心</div><h2 data-zh="Autoencoder：自我重構的網路" data-en="Autoencoder">Autoencoder</h2>
-<div data-lang="zh"><p>Autoencoder (AE) 是一個對稱結構：<strong>encoder</strong> f<sub>φ</sub> 把高維輸入 x 壓到低維 z = f<sub>φ</sub>(x)，<strong>decoder</strong> g<sub>θ</sub> 從 z 重構 x̂ = g<sub>θ</sub>(z)。訓練目標是最小化重構誤差 ‖x − x̂‖²。</p><p>類型：<strong>Undercomplete AE</strong>（z 維度 &lt; x，學壓縮）；<strong>Denoising AE</strong>（輸入加噪，輸出去噪）；<strong>Sparse AE</strong>（z 上加稀疏正則）。</p></div>
-<div data-lang="en"><p>An autoencoder has a symmetric structure: an <strong>encoder</strong> f<sub>φ</sub> maps high-dim x to a low-dim code z = f<sub>φ</sub>(x); a <strong>decoder</strong> g<sub>θ</sub> reconstructs x̂ = g<sub>θ</sub>(z). Train to minimize reconstruction error ‖x − x̂‖².</p><p>Types: <strong>undercomplete</strong> (z smaller than x — learns compression); <strong>denoising</strong> (noisy input, clean target); <strong>sparse</strong> (penalty on z).</p></div>
 
-<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh">純 AE 的潛在空間 z 沒有結構：取兩個 z 內插得到的 x̂ 通常不合理。要做<strong>生成</strong>，得用 VAE。</div><div data-lang="en">Plain AE's latent space has no structure — interpolating two z's gives nonsense. For <strong>generation</strong> use a VAE.</div></div>
+<aside class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="為什麼需要生成模型" data-en="Why generative models">為什麼需要生成模型</a></li>
+<li><a href="#history" data-zh="歷史脈絡：從 1986 到 2024" data-en="History: 1986 → 2024">歷史脈絡</a></li>
+<li><a href="#ae-arch" data-zh="Autoencoder 基本架構" data-en="Autoencoder architecture">Autoencoder 基本架構</a></li>
+<li><a href="#recon" data-zh="重構誤差視覺化" data-en="Reconstruction loss intuition">重構誤差視覺化</a></li>
+<li><a href="#sim-bottleneck" data-zh="🧪 互動 1：bottleneck 維度" data-en="🧪 Sim 1: bottleneck dim">互動 1：bottleneck 維度</a></li>
+<li><a href="#ae-fail" data-zh="plain AE 失敗在哪" data-en="Where plain AE fails">plain AE 失敗在哪</a></li>
+<li><a href="#vae-derive" data-zh="VAE 數學完整推導" data-en="Full VAE derivation">VAE 完整推導</a></li>
+<li><a href="#sim-reparam" data-zh="🧪 互動 2：reparam trick" data-en="🧪 Sim 2: reparam trick">互動 2：reparam trick</a></li>
+<li><a href="#sim-beta" data-zh="🧪 互動 3：β-VAE 拆解" data-en="🧪 Sim 3: β-VAE">互動 3：β-VAE</a></li>
+<li><a href="#glossary" data-zh="核心專有名詞" data-en="Glossary">專有名詞</a></li>
+<li><a href="#vqvae" data-zh="VQ-VAE 與離散潛在空間" data-en="VQ-VAE & discrete latents">VQ-VAE</a></li>
+<li><a href="#variants" data-zh="VAE 變體一覽" data-en="VAE variants">VAE 變體</a></li>
+<li><a href="#vs" data-zh="VAE vs GAN vs Diffusion" data-en="VAE vs GAN vs Diffusion">VAE vs GAN vs Diffusion</a></li>
+<li><a href="#pitfalls" data-zh="常見陷阱" data-en="Common pitfalls">常見陷阱</a></li>
+<li><a href="#bio" data-zh="生物應用深入" data-en="Bio applications">生物應用</a></li>
+<li><a href="#discuss" data-zh="討論題" data-en="Discussion">討論題</a></li>
+<li><a href="#code" data-zh="程式碼" data-en="Code">程式碼</a></li>
+<li><a href="#faq" data-zh="FAQ" data-en="FAQ">FAQ</a></li>
+<li><a href="#further" data-zh="延伸閱讀 / 自我檢測" data-en="Further reading / Quiz">延伸閱讀 / 自我檢測</a></li>
+</ol>
+</aside>
+
+<section class="section" id="overview"><div class="section-label" data-zh="總覽" data-en="OVERVIEW">總覽</div><h2 data-zh="為什麼我們需要生成模型？" data-en="Why do we need generative models?">為什麼需要生成模型</h2>
+<div data-lang="zh">
+<p><span class="level-tag beg"></span>判別式模型（discriminative）回答「這張影像是貓還是狗？」<strong>p(y|x)</strong>。生成式模型（generative）回答「貓的影像長什麼樣？我可以畫一張新的嗎？」<strong>p(x)</strong> 或 <strong>p(x|y)</strong>。在生命科學裡，這個差距更大：我們不只是要分類細胞或蛋白質，更要 <em>設計</em> 新的分子、<em>模擬</em> 新的細胞狀態、<em>補齊</em> 缺失的測量值。</p>
+<p><span class="level-tag int"></span>三大典型應用串連起本章：</p>
+<ul>
+<li><strong>藥物分子設計</strong>——傳統高通量篩選 (HTS) 一次測 10⁶ 個化合物，但化學空間估計約 10⁶⁰。生成模型可以在「可合成、類藥、靶向特定蛋白」的子空間裡產生新分子（JT-VAE、MolVAE、ChEMBL-RNN）。</li>
+<li><strong>scRNA-seq counts 生成 / 去噪</strong>——單細胞測量極度稀疏（5–20% 基因可偵測），且有 dropout、批次效應。VAE 透過 ZINB likelihood (scVI, Lopez 2018) 既能建模 count、又能在潛在空間做 batch correction。</li>
+<li><strong>影像合成</strong>——病理切片資料極度有限（罕見癌類型 &lt; 100 張），擴增 (augmentation) 不夠時可用 VAE/GAN/diffusion 補充訓練樣本。</li>
+</ul>
+<p><span class="level-tag adv"></span>從理論的角度看，生成模型試圖學習資料分布 <code>p<sub>data</sub>(x)</code> 本身。Autoencoder 學的是「投影 + 反投影」，而 VAE 則進一步把這個對映變成 <em>機率對映</em>——讓你可以從先驗 <code>p(z) = N(0,I)</code> 採樣，再走 decoder 得到符合 <code>p<sub>data</sub></code> 的新樣本。</p>
+</div>
+<div data-lang="en">
+<p><span class="level-tag beg"></span>Discriminative models answer "is this a cat or a dog?" — <strong>p(y|x)</strong>. Generative models answer "what does a cat look like? can I draw a new one?" — <strong>p(x)</strong> or <strong>p(x|y)</strong>. In life science this gap matters even more: we don't just classify cells or proteins, we want to <em>design</em> new molecules, <em>simulate</em> new cell states, and <em>impute</em> missing measurements.</p>
+<p><span class="level-tag int"></span>Three flagship use-cases motivate the chapter:</p>
+<ul>
+<li><strong>Drug design</strong> — HTS screens ~10⁶ compounds; chemical space is ~10⁶⁰. Generative models propose molecules inside the synthesizable / drug-like / target-aware subspace (JT-VAE, MolVAE, ChEMBL-RNN).</li>
+<li><strong>scRNA-seq count generation / denoising</strong> — single-cell data is extremely sparse (5–20% gene detection), with dropout and batch effects. VAEs with ZINB likelihood (scVI, Lopez 2018) model counts and correct batches in latent space.</li>
+<li><strong>Image synthesis</strong> — pathology with very limited rare-cancer slides (&lt;100). When augmentation is not enough, VAE/GAN/diffusion produces additional training samples.</li>
+</ul>
+<p><span class="level-tag adv"></span>Theoretically, generative models try to learn the data distribution <code>p<sub>data</sub>(x)</code> itself. Autoencoders learn "project + reproject"; VAEs upgrade this map into a <em>probabilistic</em> map — sample from prior <code>p(z)=N(0,I)</code>, push through the decoder, and you obtain a new sample distributed under <code>p<sub>data</sub></code>.</p>
+</div>
+
+<div class="analogy-box">
+<h4 data-zh="鏡子 vs 詩人" data-en="Mirror vs Poet">鏡子 vs 詩人 / Mirror vs Poet</h4>
+<p data-lang="zh"><strong>Autoencoder 像一面鏡子</strong>——它記住「你長這樣」，然後盡可能複製出同一張臉。它不會多畫一張你沒拍過的照片，因為它的潛在空間是一群散亂的點，點與點之間是真空。</p>
+<p data-lang="zh"><strong>VAE 像一位詩人</strong>——它讀完你的人生（資料分布），把「主題」抽取成連續的詩意空間（先驗 N(0,I)）。給它一段新的句子起頭（z 採樣），它能寫出風格相似但<em>從未存在</em>的詩。鏡子是複製，詩人是創作。</p>
+<p data-lang="en"><strong>An autoencoder is a mirror</strong> — it memorizes "you look like this" and reproduces the same face. It cannot generate a photo you never took, because its latent space is a scatter of disconnected points with vacuum in between.</p>
+<p data-lang="en"><strong>A VAE is a poet</strong> — it reads your life (the data) and distills the "themes" into a continuous poetic space (prior N(0,I)). Give it a new opening line (sample z) and it writes a poem in your style that <em>never existed</em>. Mirrors copy; poets create.</p>
+</div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">~10⁶⁰</span><span class="kpi-label" data-zh="估計藥物分子空間" data-en="est. drug-like chem space">est. drug-like chem space</span></div>
+<div class="kpi-card warn"><span class="kpi-val">5-20%</span><span class="kpi-label" data-zh="scRNA-seq 基因偵測率" data-en="gene detection in scRNA-seq">scRNA-seq detection</span></div>
+<div class="kpi-card"><span class="kpi-val">2013</span><span class="kpi-label" data-zh="VAE 原始論文" data-en="VAE original paper">Kingma & Welling</span></div>
+<div class="kpi-card danger"><span class="kpi-val">β&gt;5</span><span class="kpi-label" data-zh="易致 posterior collapse" data-en="posterior collapse zone">posterior collapse</span></div>
+</div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="VAE 數學" data-en="VAE MATH">VAE 數學</div><h2 data-zh="VAE：機率視角的 Autoencoder" data-en="VAE: Probabilistic Autoencoder">VAE 推導</h2>
-<div data-lang="zh"><p>Kingma & Welling 2014 把 AE 重新解釋為<strong>潛在變數模型</strong>：假設資料 x 由先驗 p(z) (通常 N(0,I)) 經 likelihood p<sub>θ</sub>(x|z) (decoder) 生成。目標是最大化邊際似然 log p<sub>θ</sub>(x) = log ∫ p<sub>θ</sub>(x|z) p(z) dz——但這個積分難解。</p></div>
-<div data-lang="en"><p>Kingma & Welling 2014 reinterpret AE as a <strong>latent variable model</strong>: assume data x is generated from prior p(z) (usually N(0,I)) via a likelihood p<sub>θ</sub>(x|z) (the decoder). Goal: maximize marginal likelihood log p<sub>θ</sub>(x) = log ∫ p<sub>θ</sub>(x|z) p(z) dz — intractable integral.</p></div>
 
-<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh"><strong>變分下界：</strong> 引入近似後驗 q<sub>φ</sub>(z|x)（encoder），由 Jensen 不等式得 <code>log p(x) ≥ E<sub>q</sub>[log p(x|z)] − KL[q(z|x) ‖ p(z)]</code>，稱為 ELBO。</div><div class="ds-body" data-lang="en"><strong>Variational lower bound:</strong> introduce approximate posterior q<sub>φ</sub>(z|x) (encoder); Jensen's inequality gives <code>log p(x) ≥ E<sub>q</sub>[log p(x|z)] − KL[q(z|x) ‖ p(z)]</code>, the ELBO.</div></div>
+<section class="section" id="history"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2 data-zh="歷史脈絡：從 1986 到 2026" data-en="History: 1986 → 2026">歷史脈絡</h2>
+<div data-lang="zh"><p>Autoencoder 比 VAE 早了將近三十年。下面這條時間線涵蓋從 Rumelhart 的早期權重共享 (1986)、Hinton 在 <em>Science</em> 上重新點燃深度學習熱潮 (2006)，到 Kingma–Welling 的變分突破 (2013)，再到當代 VQ-VAE 成為基礎模型「視覺詞元」的演進。</p></div>
+<div data-lang="en"><p>Autoencoders predate VAEs by ~30 years. The timeline below traces Rumelhart's weight-sharing roots (1986), Hinton's <em>Science</em> revival (2006), Kingma–Welling's variational breakthrough (2013), to VQ-VAE becoming the "visual tokenizer" for modern foundation models.</p></div>
 
-<div class="math-block"><span class="math-label">EQ 9.1 · ELBO</span>
-<div style="font-size:1rem;text-align:center;padding:8px 0;line-height:1.9">
-ℒ(θ, φ; x) = <span style="color:#1a6b5a">E<sub>q<sub>φ</sub>(z|x)</sub>[ log p<sub>θ</sub>(x|z) ]</span> − <span style="color:#c0392b">KL[ q<sub>φ</sub>(z|x) ‖ p(z) ]</span>
+<div class="timeline">
+<div class="tl-event"><span class="tl-year">1986</span><h4 data-zh="Rumelhart-Hinton-Williams：原始 Autoencoder" data-en="Rumelhart-Hinton-Williams: original AE">Rumelhart-Hinton-Williams</h4><p data-lang="zh">在 <em>Nature</em> 反向傳播論文中，把 AE 作為「自我監督」的範例，用以學習資料的緊密表徵。</p><p data-lang="en">Introduced in the <em>Nature</em> backprop paper as a self-supervised example of learning compact representations.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2006</span><h4 data-zh="Hinton & Salakhutdinov：深度 AE 重啟深度學習" data-en="Hinton & Salakhutdinov: deep AE revival">Hinton & Salakhutdinov, Science</h4><p data-lang="zh">用 RBM 預訓練 + 微調的深度 AE，在 MNIST、文件檢索上擊敗 PCA。標誌深度學習復興的關鍵論文之一。</p><p data-lang="en">RBM pre-training + fine-tuning of deep AEs beats PCA on MNIST and document retrieval — one of the canonical papers reviving deep learning.</p></div>
+
+<div class="tl-event"><span class="tl-year">2010</span><h4 data-zh="Vincent et al.：Denoising AE" data-en="Vincent et al.: Denoising AE">Denoising AE (DAE)</h4><p data-lang="zh">隨機 mask/加噪輸入，強迫網路學習資料分布的「rugged manifold」，啟發了後來的 SDAE、masked autoencoder (MAE 2021)。</p><p data-lang="en">Stochastic input corruption forces the net to learn the rugged data manifold; inspired SDAEs and later masked autoencoders (MAE 2021).</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2013-2014</span><h4 data-zh="Kingma & Welling：VAE 與 ELBO" data-en="Kingma & Welling: VAE & ELBO">VAE (Auto-Encoding Variational Bayes)</h4><p data-lang="zh">引入 reparameterization trick、ELBO 與 amortized inference，讓變分推論第一次能跑梯度下降。Rezende et al. 同期獨立提出 stochastic backpropagation。</p><p data-lang="en">Introduced reparameterization, ELBO, and amortized inference — variational inference now trainable by SGD. Rezende et al. independently proposed stochastic backprop.</p></div>
+
+<div class="tl-event"><span class="tl-year">2014</span><h4 data-zh="Rezende, Mohamed, Wierstra：Stochastic Backprop" data-en="Rezende: stochastic backprop">DeepMind Stochastic Backprop</h4><p data-lang="zh">與 Kingma 同時間從不同視角推出 deep latent Gaussian models 的訓練方法。</p><p data-lang="en">Parallel formulation of deep latent Gaussian models with stochastic gradient backprop through sampling.</p></div>
+
+<div class="tl-event"><span class="tl-year">2015</span><h4 data-zh="cVAE：Conditional VAE" data-en="cVAE: Conditional VAE">Conditional VAE (Sohn et al.)</h4><p data-lang="zh">把 label y 同時餵 encoder/decoder：p(x|z,y)、q(z|x,y)。為 scGen perturbation 預測埋下伏筆。</p><p data-lang="en">Feed label y to both encoder/decoder: p(x|z,y), q(z|x,y). Sets the stage for scGen perturbation prediction.</p></div>
+
+<div class="tl-event"><span class="tl-year">2016</span><h4 data-zh="β-VAE (Higgins et al., DeepMind)" data-en="β-VAE (Higgins et al., DeepMind)">β-VAE — disentanglement</h4><p data-lang="zh">把 KL 項乘上 β &gt; 1，迫使各個 z<sub>i</sub> 互相獨立（disentangled）。後續 FactorVAE / β-TCVAE 進一步改進。</p><p data-lang="en">Scale the KL term by β &gt; 1 to encourage independent latent factors. Followed by FactorVAE / β-TCVAE refinements.</p></div>
+
+<div class="tl-event"><span class="tl-year">2017</span><h4 data-zh="VQ-VAE (van den Oord, DeepMind)" data-en="VQ-VAE (van den Oord, DeepMind)">VQ-VAE — discrete latent codes</h4><p data-lang="zh">用 codebook 把 z 量化為離散 token，搭配 PixelCNN/Transformer prior 產生高品質影像/音訊。日後成為 DALL·E、AlphaFold 3、ESM3 的「視覺/結構詞元」基石。</p><p data-lang="en">Quantize z into discrete tokens via a codebook; pair with PixelCNN/Transformer prior for high-quality images/audio. Becomes the "visual/structural tokenizer" of DALL·E, AlphaFold 3, ESM3.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2018</span><h4 data-zh="scVI (Lopez et al., Nature Methods)" data-en="scVI (Lopez et al., Nature Methods)">scVI — first ZINB-VAE for scRNA-seq</h4><p data-lang="zh">為 scRNA-seq counts 設計 zero-inflated negative binomial likelihood，整合 + DE + 去噪一條龍。生命科學 VAE 的旗艦。</p><p data-lang="en">Zero-inflated negative binomial likelihood for scRNA-seq counts — one tool for integration + DE + denoising. Flagship VAE for life science.</p></div>
+
+<div class="tl-event"><span class="tl-year">2018-2019</span><h4 data-zh="IWAE / Hierarchical VAE" data-en="IWAE / Hierarchical VAE">IWAE & Hierarchical priors</h4><p data-lang="zh">Importance-Weighted AE (Burda et al.) 用 K 個樣本得到更緊的 ELBO；Sønderby ladder VAE 開啟多層級先驗趨勢。</p><p data-lang="en">IWAE (Burda et al.) tightens ELBO with K samples; Sønderby ladder VAE pioneers multi-level priors.</p></div>
+
+<div class="tl-event"><span class="tl-year">2019-2020</span><h4 data-zh="NVAE / Very Deep VAE" data-en="NVAE / Very Deep VAE">NVAE (Vahdat & Kautz)</h4><p data-lang="zh">層級式 + 殘差連接 + 譜正則，第一次讓 VAE 在 CelebA-HQ 影像上接近 GAN 的視覺品質。</p><p data-lang="en">Hierarchical + residual + spectral regularization — first VAE to approach GAN-quality samples on CelebA-HQ.</p></div>
+
+<div class="tl-event"><span class="tl-year">2020-2021</span><h4 data-zh="VAE-GAN 混合 / VQ-GAN" data-en="VAE-GAN hybrids / VQ-GAN">VQ-GAN, ALAE</h4><p data-lang="zh">用 GAN 對抗損失補強 VAE 的「模糊重構」問題；VQ-GAN (Esser 2021) 成為 latent-diffusion 的 tokenizer。</p><p data-lang="en">Use adversarial loss to fix VAE's blur; VQ-GAN (Esser 2021) becomes the tokenizer for latent diffusion.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2022-2023</span><h4 data-zh="Diffusion 接棒影像生成" data-en="Diffusion takes over generation">Diffusion era</h4><p data-lang="zh">Stable Diffusion、Imagen 在影像合成 FID 大幅超越 VAE。VAE 的角色從「生成器」轉為「壓縮 latent」——Stable Diffusion 內部還是用 KL-VAE 做 4×4×4 倍壓縮。</p><p data-lang="en">Stable Diffusion, Imagen leap past VAEs on FID for image synthesis. VAE shifts from "generator" to "latent compressor" — Stable Diffusion still uses a KL-VAE for 4×4×4 compression internally.</p></div>
+
+<div class="tl-event milestone"><span class="tl-year">2024-2026</span><h4 data-zh="ESM3：VQ-tokenized 蛋白結構" data-en="ESM3: VQ-tokenized structure">ESM3 (EvolutionaryScale)</h4><p data-lang="zh">把蛋白「序列 + 結構 + 功能」全部 VQ-tokenize 成離散 token，再用 Transformer 學聯合分布。是 VQ-VAE 在結構生物學最具代表性的應用。AlphaFold 3 也用 token + diffusion 架構。</p><p data-lang="en">Tokenize protein "sequence + structure + function" via VQ, then learn the joint with a Transformer. The flagship VQ-VAE application in structural biology. AlphaFold 3 also uses a token + diffusion architecture.</p></div>
 </div>
-<div class="math-note" data-lang="zh"><strong>第一項（重構）：</strong>讓 decoder 還原 x。<br><strong>第二項（正則）：</strong>讓 encoder 的後驗接近先驗 N(0,I)，使潛在空間有「結構」可生成。</div>
-<div class="math-note" data-lang="en"><strong>First term (reconstruction):</strong> decoder must reconstruct x.<br><strong>Second term (regularization):</strong> push encoder's posterior toward prior N(0,I) so the latent space is structured for generation.</div>
-</div>
-
-<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh"><strong>高斯後驗：</strong> 設 q<sub>φ</sub>(z|x) = N(μ<sub>φ</sub>(x), diag(σ²<sub>φ</sub>(x)))。encoder 輸出兩個向量 μ 與 log σ²。</div><div class="ds-body" data-lang="en"><strong>Gaussian posterior:</strong> q<sub>φ</sub>(z|x) = N(μ<sub>φ</sub>(x), diag(σ²<sub>φ</sub>(x))). Encoder outputs μ and log σ².</div></div>
-
-<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh"><strong>KL 解析解：</strong> 對 N(μ, σ²I) vs. N(0, I)，<code>KL = ½ Σ ( μ² + σ² − log σ² − 1 )</code>。免去蒙地卡羅估計。</div><div class="ds-body" data-lang="en"><strong>Closed-form KL:</strong> for N(μ, σ²I) vs. N(0, I), <code>KL = ½ Σ ( μ² + σ² − log σ² − 1 )</code>. No MC estimation needed.</div></div>
-
-<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh"><strong>Reparameterization trick：</strong> 直接從 q<sub>φ</sub> 取樣 z 不可微分；改寫成 <code>z = μ + σ ⊙ ε , ε ~ N(0, I)</code>。如此 z 對 (μ, σ) 可微，<strong>梯度能穿過取樣</strong>。</div><div class="ds-body" data-lang="en"><strong>Reparameterization trick:</strong> sampling z directly from q<sub>φ</sub> is non-differentiable. Rewrite as <code>z = μ + σ ⊙ ε , ε ~ N(0, I)</code>. Now z is differentiable in (μ, σ) — <strong>gradients flow through sampling</strong>.</div></div>
-
-<div class="callout tip"><span class="callout-icon">🧠</span><div data-lang="zh"><strong>VAE 訓練 loss</strong> = MSE/BCE reconstruction loss + β · KL loss。β-VAE (β&gt;1) 強迫 disentangled representation。</div><div data-lang="en"><strong>VAE training loss</strong> = MSE/BCE reconstruction loss + β · KL loss. β-VAE (β&gt;1) encourages disentangled representations.</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="ELBO 兩項的拉扯" data-en="ELBO Tug-of-war">ELBO 兩項拉扯</h2>
-<div data-lang="zh"><p>調整 β 觀察重構品質與潛在空間連續性的取捨。</p></div>
-<div data-lang="en"><p>Tune β to see the trade-off between reconstruction and latent continuity.</p></div>
+<section class="section" id="ae-arch"><div class="section-label" data-zh="架構" data-en="ARCH">架構</div><h2 data-zh="Autoencoder 基本架構" data-en="Autoencoder architecture">Autoencoder 基本架構</h2>
+<div data-lang="zh">
+<p><span class="level-tag beg"></span>Autoencoder 由三個部件組成：</p>
+<ol>
+<li><strong>Encoder f<sub>φ</sub></strong>：高維輸入 x ∈ ℝᴰ → 低維表徵 z ∈ ℝᵈ，d ≪ D。</li>
+<li><strong>Bottleneck (latent code)</strong>：尺寸固定且小，迫使網路只保留「重建所需的最關鍵資訊」。</li>
+<li><strong>Decoder g<sub>θ</sub></strong>：z → x̂ ∈ ℝᴰ，與輸入同維。</li>
+</ol>
+<p>訓練目標是 <em>自我監督</em> 的 <code>min ‖x − g<sub>θ</sub>(f<sub>φ</sub>(x))‖²</code>。完全不需要 label——資料本身就是答案。</p>
+</div>
+<div data-lang="en">
+<p><span class="level-tag beg"></span>An autoencoder has three parts:</p>
+<ol>
+<li><strong>Encoder f<sub>φ</sub></strong>: input x ∈ ℝᴰ → latent z ∈ ℝᵈ with d ≪ D.</li>
+<li><strong>Bottleneck (latent code)</strong>: fixed-size, small — forces the net to keep only what is necessary for reconstruction.</li>
+<li><strong>Decoder g<sub>θ</sub></strong>: z → x̂ ∈ ℝᴰ, same shape as input.</li>
+</ol>
+<p>Self-supervised objective: <code>min ‖x − g<sub>θ</sub>(f<sub>φ</sub>(x))‖²</code>. No labels — the data is its own answer.</p>
+</div>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 720 240" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="encGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#1a6b5a"/><stop offset="100%" stop-color="#6ea99a"/></linearGradient>
+<linearGradient id="decGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#6ea99a"/><stop offset="100%" stop-color="#1a6b5a"/></linearGradient>
+<marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L6,4 L0,8 z" fill="#374151"/></marker>
+</defs>
+<!-- Input -->
+<rect x="20" y="50" width="60" height="140" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5" rx="6"/>
+<text x="50" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">x</text>
+<text x="50" y="210" text-anchor="middle" font-size="11" fill="#475569">D dims</text>
+<!-- Encoder trapezoid -->
+<polygon points="100,50 220,90 220,150 100,190" fill="url(#encGrad)" stroke="#1a6b5a" stroke-width="1.5"/>
+<text x="160" y="124" text-anchor="middle" font-size="13" fill="#fff" font-weight="700">Encoder</text>
+<text x="160" y="142" text-anchor="middle" font-size="11" fill="#fff">f_φ</text>
+<!-- Latent -->
+<rect x="250" y="100" width="60" height="40" fill="#fef3c7" stroke="#b45309" stroke-width="2" rx="4"/>
+<text x="280" y="92" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">z</text>
+<text x="280" y="125" text-anchor="middle" font-size="11" fill="#78350f">bottleneck</text>
+<text x="280" y="160" text-anchor="middle" font-size="11" fill="#475569">d ≪ D</text>
+<!-- Decoder trapezoid -->
+<polygon points="340,90 460,50 460,190 340,150" fill="url(#decGrad)" stroke="#1a6b5a" stroke-width="1.5"/>
+<text x="400" y="124" text-anchor="middle" font-size="13" fill="#fff" font-weight="700">Decoder</text>
+<text x="400" y="142" text-anchor="middle" font-size="11" fill="#fff">g_θ</text>
+<!-- Output -->
+<rect x="490" y="50" width="60" height="140" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5" rx="6"/>
+<text x="520" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">x̂</text>
+<text x="520" y="210" text-anchor="middle" font-size="11" fill="#475569">D dims</text>
+<!-- Loss arrow -->
+<path d="M50 200 Q 285 230 520 200" fill="none" stroke="#c0392b" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#arr)"/>
+<text x="285" y="230" text-anchor="middle" font-size="12" font-weight="700" fill="#c0392b">‖x − x̂‖²  (recon loss)</text>
+<!-- Flow arrows -->
+<path d="M85 120 L95 120" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M225 120 L245 120" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M315 120 L335 120" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M465 120 L485 120" fill="none" stroke="#374151" stroke-width="1.5" marker-end="url(#arr)"/>
+<!-- Section labels -->
+<text x="630" y="80" font-size="12" font-weight="600" fill="#1a6b5a">Compress →</text>
+<text x="630" y="100" font-size="12" font-weight="600" fill="#b45309">Reduce dim</text>
+<text x="630" y="130" font-size="12" font-weight="600" fill="#1a6b5a">Expand →</text>
+<text x="630" y="150" font-size="12" font-weight="600" fill="#c0392b">Reconstruct</text>
+</svg>
+<div class="legend"><div class="legend-item"><div class="legend-swatch" style="background:#dbeafe;border:1px solid #1d4ed8"></div><span data-zh="輸入 / 重構" data-en="input / reconstruction">輸入 / 重構</span></div>
+<div class="legend-item"><div class="legend-swatch" style="background:#1a6b5a"></div><span data-zh="編碼器 / 解碼器" data-en="encoder / decoder">encoder / decoder</span></div>
+<div class="legend-item"><div class="legend-swatch" style="background:#fef3c7;border:1px solid #b45309"></div><span data-zh="瓶頸潛在碼" data-en="bottleneck latent">bottleneck</span></div></div>
+</div>
+
+<h3 data-zh="三種經典變體" data-en="Three classic variants">三種經典變體</h3>
+<div class="card-grid cols-3">
+<div class="card"><div class="card-icon">📦</div><h4>Undercomplete AE</h4><p data-lang="zh"><strong>d &lt; D</strong>，最常見。等價於非線性 PCA：若 encoder/decoder 都是線性、loss 為 MSE，可證 z span 與 PCA 前 d 個主成分相同子空間（但坐標不必相同）。</p><p data-lang="en"><strong>d &lt; D</strong>, the default. Equivalent to nonlinear PCA: with linear nets + MSE loss, z spans the same subspace as the top-d principal components (axes need not match).</p></div>
+
+<div class="card"><div class="card-icon">🌫️</div><h4>Denoising AE (DAE)</h4><p data-lang="zh">輸入 x̃ = x + noise（Gaussian / mask / dropout），目標仍是 x。學到的潛在表徵更 robust，是後來 MAE / BERT-style mask language modelling 的祖宗。</p><p data-lang="en">Input x̃ = x + noise (Gaussian / mask / dropout), target still x. Robust representations — ancestor of MAE and BERT-style masked language modelling.</p></div>
+
+<div class="card"><div class="card-icon">🪡</div><h4>Sparse AE</h4><p data-lang="zh">加 L1 或 KL(ρ‖ρ̂) 稀疏懲罰，迫使大多數 z<sub>i</sub> ≈ 0。早期用於 V1 視覺皮層 receptive field 的學習；近年在<strong>機制可解釋性 (mechanistic interpretability)</strong> 復興——例如 Anthropic 2023+ 的 SAE for LLMs。</p><p data-lang="en">Add L1 or KL(ρ‖ρ̂) penalty so most z<sub>i</sub>≈0. Early used to recover V1 receptive fields; recent revival in <strong>mechanistic interpretability</strong> — e.g. Anthropic's 2023+ SAEs on LLMs.</p></div>
+</div>
+
+<div class="callout info"><span class="callout-icon">💡</span>
+<div data-lang="zh"><strong>AE 與 PCA 的關係：</strong>單層線性 AE + MSE = PCA（子空間）。多層非線性 AE 才能學到流形 (manifold) 結構，這也是 t-SNE / UMAP 之前單細胞領域常用的非線性降維手段。</div>
+<div data-lang="en"><strong>AE vs PCA:</strong> single-layer linear AE + MSE = PCA (subspace-wise). Multi-layer nonlinear AEs learn manifold structure — used for nonlinear scRNA-seq dimensionality reduction before t-SNE/UMAP.</div>
+</div>
+</section>
+
+
+<section class="section" id="recon"><div class="section-label" data-zh="重構誤差" data-en="LOSS">重構誤差</div><h2 data-zh="重構誤差視覺化" data-en="Reconstruction loss intuition">重構誤差視覺化</h2>
+<div data-lang="zh">
+<p><span class="level-tag beg"></span>選擇 reconstruction loss 取決於資料型態。下表給三個 likelihood 與對應的負對數似然 (NLL)。當你寫 <code>MSE</code> 或 <code>BCE</code> 時，背後其實在做最大概似估計：</p>
+</div>
+<div data-lang="en"><p><span class="level-tag beg"></span>The choice of reconstruction loss depends on the data type. The table lists three likelihoods and their negative log-likelihoods. When you write <code>MSE</code> or <code>BCE</code> you are quietly doing maximum likelihood.</p></div>
+
+<div class="comp-table">
+<table>
+<thead><tr><th data-zh="資料型態" data-en="Data type">資料型態</th><th>Likelihood p(x|z)</th><th>NLL ≡ Loss</th><th data-zh="生物範例" data-en="Bio example">生物範例</th></tr></thead>
+<tbody>
+<tr><td data-zh="連續實值（像素、表現量）" data-en="continuous (pixels, expr.)">連續實值</td><td>N(g(z), σ²I) (fixed σ)</td><td><code>MSE: ½‖x−x̂‖²/σ²</code></td><td data-zh="MNIST 像素、bulk RNA-seq log-CPM" data-en="MNIST pixels, bulk RNA-seq log-CPM">MNIST 像素、log-CPM</td></tr>
+<tr><td data-zh="二元 / [0,1] 值" data-en="binary / [0,1]">二元 / [0,1]</td><td>Bernoulli(g(z))</td><td><code>BCE: −Σ [x log x̂ + (1−x) log(1−x̂)]</code></td><td data-zh="二元化 MNIST、ATAC-seq peak open/closed" data-en="binarized MNIST, ATAC-seq peak open/closed">二元化影像、ATAC peak</td></tr>
+<tr><td data-zh="計數 (整數)" data-en="counts (int)">計數資料</td><td>NB(μ(z), θ) 或 ZINB(π, μ, θ)</td><td><code>NLL_NB</code> (scVI 用此)</td><td data-zh="scRNA-seq UMI counts" data-en="scRNA-seq UMI counts">scRNA-seq UMI counts</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 9.0 · MSE = Gaussian NLL</span>
+<div style="text-align:center;line-height:2;padding:6px 0">
+−log p(x|z) = ½ ‖x − g(z)‖² / σ² + const
+</div>
+<div class="math-note" data-lang="zh"><strong>關鍵直覺：</strong>用 MSE 訓練 ⇔ 假設輸出是 Gaussian。當你的資料其實是 Poisson/NB 計數（如 scRNA-seq），用 MSE 會壓平 dispersion，這就是 scVI 用 NB likelihood 而非 MSE 的原因。</div>
+<div class="math-note" data-lang="en"><strong>Key intuition:</strong> training with MSE ⇔ assuming Gaussian output. If your data is actually Poisson/NB counts (e.g. scRNA-seq), MSE flattens the dispersion — exactly why scVI uses NB likelihood instead.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="陷阱：用 MSE 訓 scRNA-seq counts" data-en="Pitfall: MSE on scRNA-seq counts">陷阱：用 MSE 訓 scRNA-seq counts</h5>
+<p data-lang="zh">原始 UMI counts 是右尾偏分布（mean &lt; variance）。MSE 把它當 Gaussian，會嚴重壓抑高表現基因、產生過度去噪。標準做法：對 counts 用 NB 或 ZINB likelihood（scVI / scANVI / SCALE）。如果一定要用 MSE，至少先 log1p + z-score。</p>
+<p data-lang="en">Raw UMI counts are right-skewed (mean &lt; variance). MSE treats them as Gaussian, suppressing highly expressed genes and over-smoothing. Best practice: NB or ZINB likelihood for counts (scVI / scANVI / SCALE). If you insist on MSE, at least log1p + z-score first.</p>
+<div class="fix" data-lang="zh">改用 <code>NegativeBinomial(μ, θ)</code> 或 <code>ZINB(π, μ, θ)</code>；保留 raw counts、把 library size 當 offset。</div>
+<div class="fix" data-lang="en">Switch to <code>NegativeBinomial(μ, θ)</code> or <code>ZINB(π, μ, θ)</code>; keep raw counts; use library size as offset.</div>
+</div>
+</section>
+
+<section class="section" id="sim-bottleneck"><div class="section-label" data-zh="互動 1" data-en="SIM 1">互動 1</div><h2 data-zh="🧪 互動模擬 1：bottleneck 維度 vs 重構品質" data-en="🧪 Sim 1: bottleneck dim vs reconstruction">🧪 Sim 1：bottleneck vs recon</h2>
+<div data-lang="zh"><p>調整潛在維度 <code>d</code>。當 d 太小，重構模糊；當 d 太大，AE 變成<em>恆等映射</em>（identity），失去壓縮意義。模擬資料：10×10 的數字「7」二值像素 (D=100)。</p></div>
+<div data-lang="en"><p>Adjust the latent dimension <code>d</code>. Too small → blurry. Too large → AE becomes the identity map, losing the compression goal. Toy data: 10×10 binary "7" pixel pattern (D=100).</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="潛在維度 d = " data-en="Latent dim d = ">潛在維度 d = <span id="valDim">8</span></label>
+<input type="range" id="sliderDim" min="0" max="6" step="1" value="3">
+<div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--c-ink-muted);margin-top:4px;font-family:var(--font-mono)"><span>1</span><span>2</span><span>4</span><span>8</span><span>16</span><span>32</span><span>64</span></div></div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px">
+<div style="text-align:center"><div style="font-size:.82rem;font-weight:700;color:var(--c-ink);margin-bottom:6px" data-zh="原圖 x (D=100)" data-en="Original x (D=100)">原圖 x</div><svg id="svgOrig" viewBox="0 0 110 110" style="width:100%;max-width:160px;border:1px solid var(--c-border-light);background:#fff"></svg></div>
+<div style="text-align:center"><div style="font-size:.82rem;font-weight:700;color:var(--c-accent-dark);margin-bottom:6px" data-zh="潛在 z" data-en="Latent z">潛在 z</div><svg id="svgZ" viewBox="0 0 110 30" style="width:100%;max-width:160px;border:1px solid var(--c-border-light);background:#fff"></svg><div style="font-size:.72rem;color:var(--c-ink-muted);margin-top:4px" data-zh="壓縮比 100→d" data-en="compression 100→d">壓縮比 100→d</div></div>
+<div style="text-align:center"><div style="font-size:.82rem;font-weight:700;color:var(--c-danger);margin-bottom:6px" data-zh="重構 x̂" data-en="Recon x̂">重構 x̂</div><svg id="svgRecon" viewBox="0 0 110 110" style="width:100%;max-width:160px;border:1px solid var(--c-border-light);background:#fff"></svg></div>
+</div>
+
+<div class="kpi-row" style="margin-top:14px">
+<div class="kpi-card"><span class="kpi-val" id="kpiD">8</span><span class="kpi-label">d (latent dim)</span></div>
+<div class="kpi-card warn"><span class="kpi-val" id="kpiMSE">—</span><span class="kpi-label">MSE per pixel</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpiPSNR">—</span><span class="kpi-label">PSNR (dB)</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpiCR">—</span><span class="kpi-label" data-zh="壓縮率" data-en="compression ratio">壓縮率</span></div>
+</div>
+
+<div id="bnDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-top:10px;padding:10px 14px;background:var(--c-bg-alt);border-radius:6px"></div>
+</div>
+
+<div class="try-it">
+<h4 data-zh="動手試" data-en="Try it">動手試 / Try it</h4>
+<p data-lang="zh">在你自己的 scRNA-seq 資料上，比較 <code>d=10 / 30 / 100</code> 三種 latent 維度的 silhouette、ARI（與 ground truth 聚類），通常 <code>d=10~50</code> 已足夠捕捉細胞型別變異。scVI 預設 <code>n_latent=10</code>。</p>
+<p data-lang="en">On your own scRNA-seq dataset, compare silhouette and ARI at <code>d=10 / 30 / 100</code>. Usually <code>d=10~50</code> captures cell-type variation. scVI default is <code>n_latent=10</code>.</p>
+</div>
+</section>
+
+<section class="section" id="ae-fail"><div class="section-label" data-zh="AE 失敗" data-en="AE FAILURE">AE 失敗</div><h2 data-zh="plain AE 失敗在哪：潛在空間散亂" data-en="Where plain AE fails: scattered latent space">plain AE 失敗</h2>
+<div data-lang="zh"><p><span class="level-tag int"></span>純 AE 只懲罰重構誤差——它<em>沒有任何理由</em>讓潛在空間連續或結構化。實際訓練後常出現以下三種病態：</p>
+<ol><li><strong>潛在點散亂成「孤島」</strong>：類別間有大量「空洞」，從空洞處 decode 出垃圾。</li>
+<li><strong>潛在尺度任意</strong>：z 的數值範圍從 −1000 到 +1000 都可能，無法當作 prior 取樣。</li>
+<li><strong>內插無語意</strong>：在兩個 z 中點 decode，得到非自然影像（中間是雜訊）。</li></ol>
+<p>VAE 的核心修正：強迫 q(z|x) ≈ N(0,I)，把所有潛在點「擠進」標準高斯。代價是重構品質會略降，但取得了<em>可生成、可內插、有結構</em>的潛在空間。</p></div>
+<div data-lang="en"><p><span class="level-tag int"></span>Plain AEs only penalize reconstruction — they have <em>no reason</em> to make the latent space continuous or structured. After training you often see:</p>
+<ol><li><strong>Scattered "islands"</strong> — large empty gaps; decoding from gaps yields garbage.</li>
+<li><strong>Arbitrary scale</strong> — z values may span −1000 to +1000, unusable as a sampling prior.</li>
+<li><strong>Meaningless interpolation</strong> — midpoint between two z's decodes to noise.</li></ol>
+<p>VAE's fix: push q(z|x) ≈ N(0,I), squeezing all latents into a standard Gaussian. Cost: slight loss of reconstruction fidelity. Gain: a <em>generatable, interpolable, structured</em> latent space.</p></div>
+
+<div class="compare-twoside">
+<div class="cmp-pane bad">
+<h4 style="margin:0 0 8px;color:var(--c-danger)" data-zh="❌ Plain AE 潛在空間" data-en="❌ Plain AE latent space">❌ Plain AE</h4>
+<svg viewBox="0 0 220 200" style="width:100%;background:#fff;border-radius:6px">
+<!-- scattered clusters -->
+<circle cx="40" cy="50" r="7" fill="#1d4ed8"/><circle cx="55" cy="40" r="7" fill="#1d4ed8"/><circle cx="35" cy="60" r="7" fill="#1d4ed8"/><circle cx="50" cy="55" r="7" fill="#1d4ed8"/>
+<circle cx="180" cy="60" r="7" fill="#dc2626"/><circle cx="170" cy="50" r="7" fill="#dc2626"/><circle cx="185" cy="45" r="7" fill="#dc2626"/>
+<circle cx="100" cy="160" r="7" fill="#059669"/><circle cx="115" cy="155" r="7" fill="#059669"/><circle cx="90" cy="170" r="7" fill="#059669"/>
+<circle cx="170" cy="160" r="7" fill="#b45309"/><circle cx="180" cy="170" r="7" fill="#b45309"/>
+<!-- gap arrow -->
+<path d="M60 50 L 165 55" stroke="#c0392b" stroke-width="2" stroke-dasharray="4,3"/>
+<text x="110" y="40" font-size="10" fill="#c0392b" font-weight="700" text-anchor="middle">內插 → 雜訊 / interp → noise</text>
+<text x="110" y="195" font-size="10" fill="#7f1d1d" text-anchor="middle" data-zh="孤島之間是真空" data-en="vacuum between islands">vacuum between islands</text>
+</svg>
+<p data-lang="zh" style="font-size:.85rem;margin-top:8px;color:#7f1d1d">類別自然分離，但孤島之間是無意義的真空；從先驗取樣會落在 gap，產生 garbage。</p>
+<p data-lang="en" style="font-size:.85rem;margin-top:8px;color:#7f1d1d">Classes naturally separate, but the gaps are meaningless vacuum; prior samples land in gaps → garbage.</p>
+</div>
+
+<div class="cmp-pane good">
+<h4 style="margin:0 0 8px;color:var(--c-accent-dark)" data-zh="✓ VAE 潛在空間" data-en="✓ VAE latent space">✓ VAE</h4>
+<svg viewBox="0 0 220 200" style="width:100%;background:#fff;border-radius:6px">
+<!-- N(0,I) circle -->
+<circle cx="110" cy="100" r="85" fill="none" stroke="#1a6b5a" stroke-width="1.5" stroke-dasharray="4,3"/>
+<text x="110" y="20" font-size="10" font-weight="700" fill="#1a6b5a" text-anchor="middle">N(0,I) 先驗 / prior</text>
+<!-- continuous gaussian-distributed dots -->
+<g opacity="0.85">
+<circle cx="90" cy="80" r="5" fill="#1d4ed8"/><circle cx="100" cy="75" r="5" fill="#1d4ed8"/><circle cx="85" cy="90" r="5" fill="#1d4ed8"/><circle cx="95" cy="95" r="5" fill="#1d4ed8"/>
+<circle cx="125" cy="80" r="5" fill="#dc2626"/><circle cx="130" cy="90" r="5" fill="#dc2626"/><circle cx="120" cy="95" r="5" fill="#dc2626"/>
+<circle cx="100" cy="120" r="5" fill="#059669"/><circle cx="110" cy="125" r="5" fill="#059669"/><circle cx="95" cy="115" r="5" fill="#059669"/>
+<circle cx="125" cy="115" r="5" fill="#b45309"/><circle cx="130" cy="125" r="5" fill="#b45309"/>
+<!-- smooth interpolation samples -->
+<circle cx="105" cy="80" r="3" fill="#7c3aed" opacity="0.7"/><circle cx="113" cy="80" r="3" fill="#7c3aed" opacity="0.7"/><circle cx="118" cy="80" r="3" fill="#7c3aed" opacity="0.7"/>
+</g>
+<text x="110" y="195" font-size="10" fill="#065f46" text-anchor="middle" data-zh="連續、可內插、可取樣" data-en="continuous · interpolable · samplable">連續 · 內插 · 可取樣</text>
+</svg>
+<p data-lang="zh" style="font-size:.85rem;margin-top:8px;color:#065f46">KL 把所有 q(z|x) 推向 N(0,I)，類別軟性重疊，<em>任何 z 都能 decode 出合理樣本</em>。</p>
+<p data-lang="en" style="font-size:.85rem;margin-top:8px;color:#065f46">KL pushes all q(z|x) toward N(0,I); classes softly overlap, <em>any z decodes to a plausible sample</em>.</p>
+</div>
+</div>
+</section>
+
+
+<section class="section" id="vae-derive"><div class="section-label" data-zh="VAE 推導" data-en="VAE DERIVATION">VAE 推導</div><h2 data-zh="VAE 數學完整推導" data-en="Full VAE derivation">VAE 完整推導</h2>
+<div data-lang="zh"><p><span class="level-tag adv"></span>我們從<em>無法直接計算的目標</em>出發，一步步用變分推論逼近，最終得到一個可用 SGD 訓練的下界 (ELBO) 與可微分採樣（reparameterization）。共 6 步：</p></div>
+<div data-lang="en"><p><span class="level-tag adv"></span>Start from the <em>intractable</em> objective, use variational inference step-by-step, arrive at an SGD-friendly lower bound (ELBO) and a differentiable sampler (reparameterization). Six steps:</p></div>
+
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body" data-lang="zh"><strong>目標：最大化邊際對數似然</strong> <code>log p<sub>θ</sub>(x) = log ∫ p<sub>θ</sub>(x|z) p(z) dz</code>。對於高維 z（例如 z ∈ ℝ²⁰⁰），這個積分有 200 維、沒有解析解，蒙地卡羅也需要極多樣本。<em>直接無法計算</em>。</div><div class="ds-body" data-lang="en"><strong>Goal: maximize marginal log-likelihood</strong> <code>log p<sub>θ</sub>(x) = log ∫ p<sub>θ</sub>(x|z) p(z) dz</code>. For high-dim z (e.g. ℝ²⁰⁰), this is a 200-D integral with no closed form; MC needs astronomically many samples. <em>Intractable</em>.</div></div>
+
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body" data-lang="zh"><strong>引入近似後驗 q<sub>φ</sub>(z|x)</strong>（encoder 學出來的）。利用恆等式： <code>log p(x) = E<sub>q</sub>[log p(x,z)/q(z|x)] + KL[q(z|x) ‖ p(z|x)]</code>。第二項 KL ≥ 0，所以第一項就是<strong>下界</strong>。</div><div class="ds-body" data-lang="en"><strong>Introduce approximate posterior q<sub>φ</sub>(z|x)</strong> (learned encoder). The identity <code>log p(x) = E<sub>q</sub>[log p(x,z)/q(z|x)] + KL[q(z|x) ‖ p(z|x)]</code> holds; the second term KL ≥ 0, so the first term is a <strong>lower bound</strong>.</div></div>
+
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body" data-lang="zh"><strong>Jensen 不等式視角：</strong> <code>log p(x) = log E<sub>q</sub>[p(x,z)/q(z|x)] ≥ E<sub>q</sub>[log p(x,z)/q(z|x)] = ELBO</code>。所以 maximize ELBO ⟺ ① 提高 log p(x)；② 同時把 q(z|x) 推向真實後驗 p(z|x)。</div><div class="ds-body" data-lang="en"><strong>Jensen view:</strong> <code>log p(x) = log E<sub>q</sub>[p(x,z)/q(z|x)] ≥ E<sub>q</sub>[log p(x,z)/q(z|x)] = ELBO</code>. Maximizing ELBO ⟺ ① raises log p(x), ② pushes q(z|x) toward the true posterior p(z|x).</div></div>
+
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body" data-lang="zh"><strong>分解 ELBO：</strong>展開 <code>p(x,z) = p(x|z)p(z)</code>，可寫為 <code>ELBO = E<sub>q</sub>[log p<sub>θ</sub>(x|z)] − KL[q<sub>φ</sub>(z|x) ‖ p(z)]</code>。第一項是 <em>reconstruction</em>（decoder 還原資料），第二項是 <em>regularization</em>（後驗逼近先驗）。</div><div class="ds-body" data-lang="en"><strong>Decompose ELBO:</strong> expand <code>p(x,z)=p(x|z)p(z)</code> to get <code>ELBO = E<sub>q</sub>[log p<sub>θ</sub>(x|z)] − KL[q<sub>φ</sub>(z|x) ‖ p(z)]</code>. First term = <em>reconstruction</em>; second term = <em>regularization</em>.</div></div>
+
+<div class="derive-step"><div class="ds-num">5</div><div class="ds-body" data-lang="zh"><strong>Reparameterization trick：</strong>直接 <code>z ~ q<sub>φ</sub></code> 對 φ 不可微。改寫 <code>z = μ<sub>φ</sub>(x) + σ<sub>φ</sub>(x) ⊙ ε,  ε ~ N(0, I)</code>。把隨機性外移到 ε。如此 ∂z/∂μ = 1、∂z/∂σ = ε，<strong>梯度可以穿過取樣</strong>。</div><div class="ds-body" data-lang="en"><strong>Reparameterization trick:</strong> sampling <code>z ~ q<sub>φ</sub></code> is not differentiable in φ. Rewrite <code>z = μ<sub>φ</sub>(x) + σ<sub>φ</sub>(x) ⊙ ε,  ε ~ N(0, I)</code>. Now ∂z/∂μ = 1, ∂z/∂σ = ε — <strong>gradient flows through sampling</strong>.</div></div>
+
+<div class="derive-step"><div class="ds-num">6</div><div class="ds-body" data-lang="zh"><strong>KL 解析解（兩個高斯之間）：</strong>對 q = N(μ, σ²I)、p = N(0, I)，可以直接展開得 <code>KL = ½ Σⱼ ( μⱼ² + σⱼ² − log σⱼ² − 1 )</code>。免去 Monte Carlo 估計，數值穩定。</div><div class="ds-body" data-lang="en"><strong>Closed-form KL between two Gaussians:</strong> for q=N(μ,σ²I), p=N(0,I), expand to get <code>KL = ½ Σⱼ ( μⱼ² + σⱼ² − log σⱼ² − 1 )</code>. No Monte Carlo, numerically stable.</div></div>
+
+<div class="math-block"><span class="math-label">EQ 9.1 · ELBO 最終形式 / Final ELBO</span>
+<div style="font-size:1.05rem;text-align:center;padding:10px 0;line-height:1.9">
+ℒ(θ,φ;x) = <span style="color:#1a6b5a">𝔼<sub>ε~N(0,I)</sub>[ log p<sub>θ</sub>(x | μ<sub>φ</sub>(x) + σ<sub>φ</sub>(x) ⊙ ε) ]</span> − <span style="color:#c0392b">½ Σⱼ ( μⱼ² + σⱼ² − log σⱼ² − 1 )</span>
+</div>
+<div class="math-note" data-lang="zh"><strong>用 1 個 ε 樣本估計第一項</strong>（Kingma 2014 顯示這在 mini-batch 下 variance 已足夠低），<strong>第二項閉式</strong>。整個 loss 完全可微，標準 Adam 即可。</div>
+<div class="math-note" data-lang="en"><strong>Estimate the first term with one ε per sample</strong> (Kingma 2014: variance is low enough under mini-batches); <strong>second term is closed form</strong>. Fully differentiable — standard Adam works.</div>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 9.2 · 兩個高斯的 KL（推導）</span>
+<pre style="margin:0;font-family:var(--font-mono);font-size:.88rem;line-height:1.6;background:transparent">
+KL[N(μ,σ²) ‖ N(0,1)]
+  = ∫ q(z)[log q(z) − log p(z)] dz
+  = ∫ q(z)[ −½ log(2πσ²) − (z−μ)²/(2σ²) + ½ log(2π) + z²/2 ] dz
+  = −½ log σ² − ½ + ½ E[z²]
+  = −½ log σ² − ½ + ½(μ² + σ²)
+  = ½ ( μ² + σ² − log σ² − 1 )
+</pre>
+<div class="math-note" data-lang="zh">這個公式是 VAE 程式碼裡那行 <code>-0.5 * sum(1 + logvar - mu² - exp(logvar))</code> 的來源。注意符號：實作上以 <code>logvar = log σ²</code> 而非 σ 為網路輸出，避免 σ &lt; 0 又利於數值穩定。</div>
+<div class="math-note" data-lang="en">This formula is the source of <code>-0.5 * sum(1 + logvar - mu² - exp(logvar))</code>. Implementations output <code>logvar = log σ²</code> (not σ) — avoids σ&lt;0 and improves numerical stability.</div>
+</div>
+</section>
+
+<section class="section" id="sim-reparam"><div class="section-label" data-zh="互動 2" data-en="SIM 2">互動 2</div><h2 data-zh="🧪 互動模擬 2：reparameterization trick 視覺化" data-en="🧪 Sim 2: reparameterization trick">🧪 Sim 2：reparam trick</h2>
+<div data-lang="zh"><p>切換兩種採樣模式，觀察「梯度能不能穿過取樣」：</p>
+<ul><li><strong>直接採樣 (no reparam)</strong>：z ~ N(μ,σ²)。z 對 (μ,σ) 不可微，梯度<strong>斷裂</strong>，encoder 收不到 reconstruction 訊號。</li>
+<li><strong>Reparam</strong>：z = μ + σε, ε~N(0,1)。z 對 (μ,σ) 可微，梯度<strong>暢通</strong>。</li></ul></div>
+<div data-lang="en"><p>Toggle between two sampling modes to see whether gradients pass through:</p>
+<ul><li><strong>Direct sampling</strong>: z ~ N(μ,σ²). Not differentiable in (μ,σ); gradients <strong>break</strong>; encoder gets no reconstruction signal.</li>
+<li><strong>Reparam</strong>: z = μ + σε, ε~N(0,1). Differentiable in (μ,σ); gradients <strong>flow</strong>.</li></ul></div>
+
+<div class="interactive-panel">
+<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+<button id="btnDirect" class="code-tab-btn active" style="padding:8px 16px;border-radius:6px;border:1px solid var(--c-border);cursor:pointer" data-zh="直接採樣 (no reparam)" data-en="Direct sampling (no reparam)">直接採樣 (no reparam)</button>
+<button id="btnReparam" class="code-tab-btn" style="padding:8px 16px;border-radius:6px;border:1px solid var(--c-border);cursor:pointer" data-zh="Reparam: z = μ+σε" data-en="Reparam: z = μ+σε">Reparam: z = μ+σε</button>
+<div style="margin-left:auto;font-size:.85rem;color:var(--c-ink-light)" id="reparamModeLabel"></div>
+</div>
+
+<div class="slider-group"><label>μ = <span id="valMu">0.0</span></label><input type="range" id="sliderMu" min="-2" max="2" step="0.1" value="0"></div>
+<div class="slider-group"><label>σ = <span id="valSig">1.0</span></label><input type="range" id="sliderSig" min="0.1" max="2" step="0.1" value="1.0"></div>
+
+<svg id="svgReparam" viewBox="0 0 720 240" style="width:100%;background:#fff;border:1px solid var(--c-border-light);border-radius:6px;margin-top:12px">
+<!-- Defs -->
+<defs>
+<marker id="arrG" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L8,5 L0,10 z" fill="#16a34a"/></marker>
+<marker id="arrR" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L8,5 L0,10 z" fill="#dc2626"/></marker>
+<marker id="arrK" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L8,5 L0,10 z" fill="#374151"/></marker>
+</defs>
+<!-- Encoder -->
+<rect x="20" y="80" width="100" height="80" fill="#1a6b5a" rx="6"/>
+<text x="70" y="118" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">Encoder</text>
+<text x="70" y="138" text-anchor="middle" font-size="11" fill="#fff">f_φ(x)</text>
+<!-- mu / sigma boxes -->
+<rect x="170" y="60" width="90" height="34" fill="#fef3c7" stroke="#b45309" rx="4"/>
+<text x="215" y="83" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">μ</text>
+<rect x="170" y="146" width="90" height="34" fill="#fef3c7" stroke="#b45309" rx="4"/>
+<text x="215" y="170" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">σ</text>
+<!-- arrows from encoder -->
+<path d="M120 105 L 165 77" stroke="#374151" fill="none" stroke-width="1.5" marker-end="url(#arrK)"/>
+<path d="M120 135 L 165 163" stroke="#374151" fill="none" stroke-width="1.5" marker-end="url(#arrK)"/>
+<!-- Sampling node -->
+<circle id="samNode" cx="370" cy="120" r="34" fill="#7c3aed" opacity="0.85"/>
+<text x="370" y="118" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" id="samText">z ~ N</text>
+<text x="370" y="136" text-anchor="middle" font-size="10" fill="#fff" id="samMode">direct</text>
+<!-- epsilon (reparam mode) -->
+<rect id="epsBox" x="290" y="20" width="80" height="32" fill="#dbeafe" stroke="#1d4ed8" rx="4" style="display:none"/>
+<text id="epsText" x="330" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a" style="display:none">ε ~ N(0,I)</text>
+<path id="epsArr" d="M330 55 L 360 95" stroke="#1d4ed8" fill="none" stroke-width="1.5" marker-end="url(#arrK)" style="display:none"/>
+<!-- arrows mu/sigma → sampling -->
+<path d="M260 77 L 340 110" stroke="#374151" fill="none" stroke-width="1.5" marker-end="url(#arrK)"/>
+<path d="M260 163 L 340 130" stroke="#374151" fill="none" stroke-width="1.5" marker-end="url(#arrK)"/>
+<!-- Decoder -->
+<rect x="450" y="80" width="100" height="80" fill="#1a6b5a" rx="6"/>
+<text x="500" y="118" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">Decoder</text>
+<text x="500" y="138" text-anchor="middle" font-size="11" fill="#fff">g_θ(z)</text>
+<!-- sampling → decoder -->
+<path d="M404 120 L 445 120" stroke="#374151" fill="none" stroke-width="1.5" marker-end="url(#arrK)"/>
+<!-- Loss -->
+<rect x="600" y="100" width="100" height="40" fill="#fef3c7" stroke="#b45309" rx="4"/>
+<text x="650" y="125" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">Loss</text>
+<path d="M550 120 L 595 120" stroke="#374151" fill="none" stroke-width="1.5" marker-end="url(#arrK)"/>
+<!-- gradient backward arrows -->
+<g id="gradFlow">
+<path id="gradArr1" d="M595 175 L 410 175 L 410 155" stroke="#dc2626" fill="none" stroke-width="2.5" stroke-dasharray="5,4" marker-end="url(#arrR)"/>
+<path id="gradArr2" d="M340 175 L 130 175 L 130 160" stroke="#dc2626" fill="none" stroke-width="2.5" stroke-dasharray="5,4" marker-end="url(#arrR)"/>
+<text id="gradLabel" x="370" y="200" text-anchor="middle" font-size="12" font-weight="700" fill="#dc2626">✗ Gradient broken at sampling</text>
+</g>
+<text x="20" y="225" font-size="11" fill="#475569" data-zh="紅虛線：反向梯度路徑" data-en="red dashed: gradient backward path">紅虛線：反向梯度路徑</text>
+</svg>
+
+<div id="reparamDesc" style="font-size:.9rem;color:var(--c-ink-light);margin-top:10px;padding:12px 16px;background:var(--c-bg-alt);border-radius:6px"></div>
+</div>
+</section>
+
+<section class="section" id="sim-beta"><div class="section-label" data-zh="互動 3" data-en="SIM 3">互動 3</div><h2 data-zh="🧪 互動模擬 3：β-VAE 拆解 ELBO" data-en="🧪 Sim 3: β-VAE ELBO breakdown">🧪 Sim 3：β-VAE</h2>
+<div data-lang="zh"><p>調整 β 觀察重構品質、KL 散度與潛在空間結構的取捨。低 β → 接近 AE（潛在散亂、重構好）；高 β → posterior collapse（z 與 x 無關、重構壞）。</p></div>
+<div data-lang="en"><p>Tune β to see the trade-off between reconstruction, KL, and latent structure. Low β → AE-like (scattered latent, good recon); high β → posterior collapse (z ignores x, bad recon).</p></div>
+
 <div class="interactive-panel">
 <div class="slider-group"><label>β <span id="valB">1.0</span></label><input type="range" id="sliderB" min="0" max="10" value="1" step="0.1"></div>
 <div id="vaeDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
 <div class="chart-container" style="height:280px;"><canvas id="vaeChart"></canvas></div>
-</div></section>
 
-<section class="section"><div class="section-label" data-zh="生物應用" data-en="BIO">生物應用</div><h2 data-zh="VAE 在生命科學的代表作" data-en="VAE in Life Sciences">VAE 在生命科學</h2>
-<div class="card-grid cols-2">
-<div class="card"><div class="card-icon">🔬</div><h4>scVI (2018)</h4><p data-lang="zh">單細胞 RNA-seq 的 VAE，用 zero-inflated negative binomial 作 likelihood，學潛在空間做整合、去噪、差異表達。<br>Lopez et al., Nat. Methods.</p><p data-lang="en">VAE for scRNA-seq with zero-inflated NB likelihood; latent space supports integration, denoising, DE.<br>Lopez et al., Nat. Methods.</p></div>
-<div class="card"><div class="card-icon">💊</div><h4>JT-VAE (2018)</h4><p data-lang="zh">分子的圖 VAE，把連續潛在空間用於藥物分子生成與優化。</p><p data-lang="en">Junction Tree VAE for molecules — continuous latent space for drug generation/optimization.</p></div>
-<div class="card"><div class="card-icon">🧬</div><h4>scGen (2019)</h4><p data-lang="zh">用 VAE 潛在空間做擾動預測（perturbation prediction），潛在向量算術。</p><p data-lang="en">Use VAE latent space for perturbation prediction via latent vector arithmetic.</p></div>
-<div class="card"><div class="card-icon">🧫</div><h4>totalVI / scANVI</h4><p data-lang="zh">scVI 延伸：多模態（RNA + protein）、半監督細胞註釋。</p><p data-lang="en">scVI extensions: multimodal (RNA + protein), semi-supervised cell typing.</p></div>
+<div style="margin-top:14px"><div style="font-size:.85rem;font-weight:700;color:var(--c-ink);margin-bottom:6px" data-zh="當前 β 下的潛在空間（示意）" data-en="Latent space at this β (illustrative)">當前 β 下的潛在空間（示意）</div>
+<svg id="svgLatent" viewBox="0 0 400 220" style="width:100%;background:#fff;border:1px solid var(--c-border-light);border-radius:6px"></svg>
+<div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--c-ink-muted);margin-top:6px"><span data-zh="β=0：散亂、孤島" data-en="β=0: scattered, islands">β=0：散亂、孤島</span><span data-zh="β=1：標準 VAE" data-en="β=1: standard VAE">β=1：標準</span><span data-zh="β≫1：posterior collapse" data-en="β≫1: posterior collapse">β≫1：collapse</span></div>
+</div>
 </div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
-<div class="code-tab-content active" id="pt1"><pre><span class="kw">class</span> <span class="func">VAE</span>(nn.Module):
+
+<section class="section" id="glossary"><div class="section-label" data-zh="專有名詞" data-en="GLOSSARY">專有名詞</div><h2 data-zh="核心專有名詞 18 個" data-en="Core terms (18)">專有名詞 18 個</h2>
+<div class="term-glossary">
+<h5 data-zh="一頁速查表" data-en="One-page reference">一頁速查表 / One-page reference</h5>
+<dl>
+<dt>Encoder · f<sub>φ</sub></dt><dd data-lang="zh">把高維 x 映成潛在 z 的網路（或在 VAE 裡映成 μ, σ）。「推論網路 (inference network)」。</dd><dd data-lang="en">Network mapping high-dim x to latent z (or to μ, σ in VAEs). Also called the "inference network".</dd>
+
+<dt>Decoder · g<sub>θ</sub></dt><dd data-lang="zh">從 z 重構或生成 x 的網路。「生成網路 (generative network)」。</dd><dd data-lang="en">Network reconstructing/generating x from z. The "generative network".</dd>
+
+<dt>Latent space</dt><dd data-lang="zh">所有 z 構成的低維空間；VAE 強迫它接近 N(0,I)。</dd><dd data-lang="en">Low-dim space of all z's; VAE pushes it toward N(0,I).</dd>
+
+<dt>Bottleneck</dt><dd data-lang="zh">AE 中間最窄那層；尺寸決定壓縮率。</dd><dd data-lang="en">Narrowest layer in an AE; size determines compression ratio.</dd>
+
+<dt>ELBO (Evidence Lower BOund)</dt><dd data-lang="zh"><code>log p(x) ≥ ELBO = E<sub>q</sub>[log p(x|z)] − KL[q‖p]</code>。VAE 訓練目標。</dd><dd data-lang="en"><code>log p(x) ≥ ELBO = E<sub>q</sub>[log p(x|z)] − KL[q‖p]</code>. The VAE training objective.</dd>
+
+<dt>KL divergence</dt><dd data-lang="zh">兩個分布的「距離」（非對稱）。VAE 用 KL[q(z|x) ‖ p(z)] 把後驗推向先驗。</dd><dd data-lang="en">Asymmetric "distance" between two distributions. VAE uses KL[q(z|x)‖p(z)] to push posterior toward prior.</dd>
+
+<dt>Posterior · p(z|x)</dt><dd data-lang="zh">給定資料下潛在的分布；真實後驗難解，所以用 q<sub>φ</sub>(z|x) 近似。</dd><dd data-lang="en">Latent distribution given data; the true posterior is intractable, so q<sub>φ</sub>(z|x) approximates it.</dd>
+
+<dt>Prior · p(z)</dt><dd data-lang="zh">潛在的先驗，VAE 預設 N(0,I)；hierarchical VAE 用 learnable prior。</dd><dd data-lang="en">Latent prior; VAE defaults to N(0,I); hierarchical VAEs use learnable priors.</dd>
+
+<dt>Approximate posterior · q<sub>φ</sub>(z|x)</dt><dd data-lang="zh">encoder 輸出的分布（通常 diagonal Gaussian），目標逼近真實 p(z|x)。</dd><dd data-lang="en">Distribution output by the encoder (usually diagonal Gaussian); approximates p(z|x).</dd>
+
+<dt>Reparameterization trick</dt><dd data-lang="zh"><code>z = μ + σ⊙ε, ε~N(0,I)</code>。把隨機性外移、讓梯度可穿過取樣。</dd><dd data-lang="en"><code>z = μ + σ⊙ε, ε~N(0,I)</code>. Move randomness to ε so gradients pass through sampling.</dd>
+
+<dt>Variational inference (VI)</dt><dd data-lang="zh">用 q 近似 p 的最佳化問題；VAE = 用神經網路做 amortized VI。</dd><dd data-lang="en">Optimization that approximates p with q; VAE = amortized VI via neural nets.</dd>
+
+<dt>Amortized inference</dt><dd data-lang="zh">用一個共享的 encoder 對所有資料 x 同時做 inference，免去每筆資料各跑 VI。</dd><dd data-lang="en">A shared encoder does inference for all x's at once — avoids per-datapoint VI.</dd>
+
+<dt>Posterior collapse</dt><dd data-lang="zh">病態：q(z|x) ≈ p(z)，z 不再帶 x 的資訊，decoder 完全忽略 z。常見於 strong decoder + 大 β。</dd><dd data-lang="en">Failure mode: q(z|x)≈p(z); z carries no info about x; decoder ignores z. Common with strong decoders + large β.</dd>
+
+<dt>Disentanglement</dt><dd data-lang="zh">理想中每個 z<sub>i</sub> 對應一個獨立的人類可解釋因素（如「旋轉」、「光線」）。β-VAE / FactorVAE / β-TCVAE 嘗試達成。</dd><dd data-lang="en">Each z<sub>i</sub> ideally captures one independent interpretable factor (rotation, lighting). β-VAE / FactorVAE / β-TCVAE pursue this.</dd>
+
+<dt>β-VAE</dt><dd data-lang="zh">把 KL 項乘 β &gt; 1 強迫 disentangled；β &lt; 1 則接近 AE。</dd><dd data-lang="en">Scale KL by β &gt; 1 to encourage disentanglement; β &lt; 1 behaves like an AE.</dd>
+
+<dt>Conditional VAE (cVAE)</dt><dd data-lang="zh">把 label y 餵 encoder/decoder：q(z|x,y)、p(x|z,y)。可做受控生成。</dd><dd data-lang="en">Feed label y to both encoder/decoder: q(z|x,y), p(x|z,y). Enables controlled generation.</dd>
+
+<dt>VQ-VAE</dt><dd data-lang="zh">用 codebook 把連續 z 量化成離散 token；搭配 Transformer prior。是 DALL·E、ESM3、AlphaFold 3 的 tokenizer 基石。</dd><dd data-lang="en">Quantize continuous z into discrete tokens via a codebook; pair with a Transformer prior. The tokenizer foundation for DALL·E, ESM3, AlphaFold 3.</dd>
+
+<dt>Codebook</dt><dd data-lang="zh">VQ-VAE 中可學的離散向量字典 e<sub>1</sub>,...,e<sub>K</sub>；encoder 輸出找最近鄰量化。</dd><dd data-lang="en">A learned discrete vector dictionary e<sub>1</sub>,...,e<sub>K</sub> in VQ-VAE; encoder output snaps to nearest neighbour.</dd>
+
+<dt>IWAE (Importance-Weighted AE)</dt><dd data-lang="zh">用 K 個 z 樣本估計 ELBO，得到更緊的下界；K→∞ 時近似 log p(x)。</dd><dd data-lang="en">Use K z-samples to estimate a tighter ELBO; K→∞ approaches log p(x).</dd>
+</dl>
+</div>
+</section>
+
+<section class="section" id="vqvae"><div class="section-label" data-zh="VQ-VAE" data-en="VQ-VAE">VQ-VAE</div><h2 data-zh="進階：VQ-VAE 與離散潛在空間" data-en="Advanced: VQ-VAE and discrete latents">VQ-VAE 與離散 latent</h2>
+<div data-lang="zh">
+<p><span class="level-tag adv"></span>連續 latent 適合內插與梯度生成，但有兩個缺點：(1) 無法直接餵入 Transformer 等離散序列模型；(2) 容易產生 posterior collapse。<strong>VQ-VAE</strong> (van den Oord et al. 2017) 提出第三條路：把 z 量化成離散 token，再用強力的 autoregressive prior (PixelCNN / Transformer) 學 token 序列分布。</p>
+<p>架構：encoder 輸出 z<sub>e</sub>(x) ∈ ℝᴰ → 在 codebook {e<sub>1</sub>,...,e<sub>K</sub>} 中找最近鄰 → 量化為 e<sub>k*</sub> → decoder。loss = recon + codebook loss + commitment loss。</p>
+<p><strong>Straight-Through Estimator (STE)</strong>：量化操作 argmin 不可微，前向用量化值、反向把梯度<strong>直接複製</strong>到 encoder 輸出。雖然不嚴格，但實務上有效。</p>
+<p><strong>為什麼生物學在乎</strong>：</p>
+<ul>
+<li><strong>ESM3</strong>：把蛋白「結構」用 VQ tokenize 成 128 種 token，與序列 / 功能聯合 Transformer 建模 → 可控蛋白設計。</li>
+<li><strong>AlphaFold 3</strong>：用離散 token + diffusion 對配體—蛋白聯合建模。</li>
+<li><strong>scGPT / Geneformer</strong>：把基因表現量分箱（binning）成離散 token，餵 Transformer。</li>
+<li><strong>DNA tokenization</strong>：把核苷酸或 k-mer 直接當 token，本質上是「人工 codebook」。</li>
+</ul>
+</div>
+<div data-lang="en">
+<p><span class="level-tag adv"></span>Continuous latents are great for interpolation and gradient-based generation but have two drawbacks: (1) can't be fed to discrete sequence models like Transformers; (2) prone to posterior collapse. <strong>VQ-VAE</strong> (van den Oord et al. 2017) takes a third path: quantize z into discrete tokens, then learn the token distribution with a powerful autoregressive prior (PixelCNN / Transformer).</p>
+<p>Architecture: encoder outputs z<sub>e</sub>(x) ∈ ℝᴰ → snap to nearest neighbour in codebook {e<sub>1</sub>,...,e<sub>K</sub>} → quantized e<sub>k*</sub> → decoder. Loss = recon + codebook loss + commitment loss.</p>
+<p><strong>Straight-Through Estimator (STE)</strong>: argmin is not differentiable; forward uses quantized values, backward <strong>copies gradient straight through</strong> to encoder output. Not rigorous but empirically effective.</p>
+<p><strong>Why biology cares</strong>:</p>
+<ul>
+<li><strong>ESM3</strong>: tokenizes protein "structure" into 128 VQ tokens; jointly modeled with sequence / function via Transformer → controllable protein design.</li>
+<li><strong>AlphaFold 3</strong>: uses discrete tokens + diffusion for joint ligand–protein modeling.</li>
+<li><strong>scGPT / Geneformer</strong>: bin gene expression into discrete tokens, feed Transformer.</li>
+<li><strong>DNA tokenization</strong>: treating nucleotides or k-mers as tokens is essentially a hand-crafted codebook.</li>
+</ul>
+</div>
+
+<div class="math-block"><span class="math-label">EQ 9.3 · VQ-VAE Loss</span>
+<div style="font-size:1rem;text-align:center;line-height:1.9;padding:6px 0">
+ℒ<sub>VQ</sub> = <span style="color:#1a6b5a">‖x − g(e<sub>k*</sub>)‖²</span> + <span style="color:#b45309">‖sg[z<sub>e</sub>(x)] − e<sub>k*</sub>‖²</span> + <span style="color:#c0392b">β · ‖z<sub>e</sub>(x) − sg[e<sub>k*</sub>]‖²</span>
+</div>
+<div class="math-note" data-lang="zh"><strong>三項</strong>：reconstruction + codebook（更新 e 向量）+ commitment（讓 encoder 不要亂跑、要 commit 到 codebook）。<code>sg[·]</code> = stop-gradient。</div>
+<div class="math-note" data-lang="en"><strong>Three terms</strong>: reconstruction + codebook (updates e vectors) + commitment (forces encoder to commit to codebook). <code>sg[·]</code> = stop-gradient.</div>
+</div>
+</section>
+
+<section class="section" id="variants"><div class="section-label" data-zh="變體" data-en="VARIANTS">變體</div><h2 data-zh="VAE 變體一覽" data-en="VAE variants at a glance">VAE 變體一覽</h2>
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">⚖️</div><h4>β-VAE / β-TCVAE</h4><p data-lang="zh">調 β 強化 disentanglement；β-TCVAE 把 KL 拆成 MI + TC + dim-wise KL，只懲罰 total correlation。</p><p data-lang="en">Tune β to enhance disentanglement; β-TCVAE decomposes KL into MI + TC + dim-wise KL, penalizing only total correlation.</p></div>
+
+<div class="card"><div class="card-icon">🏷️</div><h4>Conditional VAE (cVAE)</h4><p data-lang="zh">把 label / context 餵 encoder & decoder。生物上：scGen 用 cVAE 預測「未觀察到的細胞狀態 + 擾動」。</p><p data-lang="en">Feed label/context to both encoder and decoder. Bio: scGen uses cVAE to predict "unobserved cell-state + perturbation".</p></div>
+
+<div class="card"><div class="card-icon">🏛️</div><h4>Hierarchical VAE (NVAE, LVAE)</h4><p data-lang="zh">多層級 latent z<sub>1</sub>,...,z<sub>L</sub>，p(z<sub>l</sub>|z<sub>l+1</sub>) 為可學先驗。NVAE 在 CelebA-HQ 接近 GAN 視覺品質。</p><p data-lang="en">Multi-level latents z<sub>1</sub>,...,z<sub>L</sub> with learnable p(z<sub>l</sub>|z<sub>l+1</sub>). NVAE approaches GAN quality on CelebA-HQ.</p></div>
+
+<div class="card"><div class="card-icon">🎯</div><h4>IWAE</h4><p data-lang="zh">用 K 個 importance-weighted z 樣本得更緊 ELBO；K=1 退化為標準 VAE，K→∞ 接近 log p(x)。</p><p data-lang="en">K importance-weighted z samples → tighter ELBO; K=1 reduces to standard VAE, K→∞ approaches log p(x).</p></div>
+
+<div class="card"><div class="card-icon">🔢</div><h4>VQ-VAE / VQ-VAE-2</h4><p data-lang="zh">離散 codebook + Transformer prior。DALL·E、Jukebox、ESM3、AlphaFold 3 的 tokenizer 基石。</p><p data-lang="en">Discrete codebook + Transformer prior. Tokenizer backbone for DALL·E, Jukebox, ESM3, AlphaFold 3.</p></div>
+
+<div class="card"><div class="card-icon">🧩</div><h4>Disentangled VAE (FactorVAE)</h4><p data-lang="zh">用 discriminator 直接懲罰 total correlation，比 β-VAE 更精準達到 disentanglement。</p><p data-lang="en">Use a discriminator to penalize total correlation directly — more precise disentanglement than β-VAE.</p></div>
+</div>
+</section>
+
+<section class="section" id="vs"><div class="section-label" data-zh="比較" data-en="COMPARE">比較</div><h2 data-zh="VAE vs GAN vs Diffusion 全面比較" data-en="VAE vs GAN vs Diffusion: full comparison">VAE vs GAN vs Diffusion</h2>
+<div class="comp-table">
+<table>
+<thead><tr><th data-zh="維度 / Aspect" data-en="Aspect">維度</th><th>VAE</th><th>GAN</th><th>Diffusion</th></tr></thead>
+<tbody>
+<tr><td data-zh="訓練穩定性" data-en="Training stability">訓練穩定性</td><td>★★★★★ 平滑、單一目標</td><td>★★ mode collapse、振盪</td><td>★★★★ 穩定但慢</td></tr>
+<tr><td data-zh="樣本品質 (image)" data-en="Sample quality (image)">樣本品質</td><td>★★ 偏 blurry</td><td>★★★★ 銳利</td><td>★★★★★ SOTA</td></tr>
+<tr><td data-zh="採樣速度" data-en="Sampling speed">採樣速度</td><td>★★★★★ 1 forward</td><td>★★★★★ 1 forward</td><td>★★ 需 20–1000 步</td></tr>
+<tr><td data-zh="潛在內插品質" data-en="Latent interpolation">潛在內插</td><td>★★★★★ 平滑連續</td><td>★★★ 需小心 walk</td><td>★★ 沒有單一 latent</td></tr>
+<tr><td data-zh="Mode 覆蓋度" data-en="Mode coverage">Mode 覆蓋度</td><td>★★★★★ 完整（log-likelihood）</td><td>★★ 易掉 mode</td><td>★★★★★ 完整</td></tr>
+<tr><td data-zh="條件可控性" data-en="Controllability">條件可控性</td><td>★★★★ cVAE / 編輯 z</td><td>★★★★ cGAN / SeFA</td><td>★★★★★ classifier-free guidance</td></tr>
+<tr><td data-zh="可計算 log-likelihood" data-en="Log-likelihood tractable">可算 log p(x)</td><td>✓ ELBO 下界</td><td>✗ 沒有明確密度</td><td>✓ score-based</td></tr>
+<tr><td data-zh="生物代表作" data-en="Bio flagship">生物代表作</td><td>scVI, scGen, JT-VAE, ESM3 (VQ)</td><td>scGAN, GVAE-GAN</td><td>RoseTTAFold-Diffusion, RFdiffusion, AlphaFold 3</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="callout info"><span class="callout-icon">🔄</span>
+<div data-lang="zh"><strong>當代趨勢</strong>：影像生成領域 Diffusion 已大幅領先 VAE（FID 上）；但 Stable Diffusion 內部仍用 KL-VAE 做 latent 壓縮。生物學裡 VAE 依然是 scRNA-seq 的主流（scVI），而 diffusion 在蛋白結構/設計（RFdiffusion）與 AlphaFold 3 中崛起。<em>選 VAE 還是 diffusion，主要看：是否需要平滑潛在空間？採樣速度？likelihood？</em></div>
+<div data-lang="en"><strong>Current trend</strong>: Diffusion has overtaken VAE on image FID, but Stable Diffusion still uses a KL-VAE for latent compression. In biology, VAE remains the workhorse for scRNA-seq (scVI), while diffusion rises in protein structure/design (RFdiffusion) and AlphaFold 3. <em>VAE vs diffusion depends on: need a smooth latent? sampling speed? tractable likelihood?</em></div>
+</div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2 data-zh="常見陷阱 7 個" data-en="Common pitfalls (7)">常見陷阱 7 個</h2>
+
+<div class="pitfall-card"><h5 data-zh="① Posterior collapse — z 被 decoder 忽略" data-en="① Posterior collapse — decoder ignores z">① Posterior collapse</h5>
+<p data-lang="zh">當 decoder 太強（如自迴歸 PixelRNN decoder），它<em>不需要</em> z 就能 reconstruction，導致 q(z|x) → p(z)、KL → 0、z 變雜訊。</p>
+<p data-lang="en">When the decoder is too strong (e.g. autoregressive PixelRNN decoder), it can reconstruct <em>without</em> z; q(z|x)→p(z), KL→0, z becomes noise.</p>
+<div class="fix" data-lang="zh">用 KL warmup（β: 0→1 linearly）、free bits（每維 KL 最低 0.1）、削弱 decoder（限制感受野）。</div>
+<div class="fix" data-lang="en">Use KL warmup (β: 0→1 linearly), free bits (min KL ≥ 0.1 per dim), or weaken the decoder (limit receptive field).</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="② KL warmup 沒做 — 早期 KL 主導" data-en="② No KL warmup — KL dominates early">② 缺少 KL warmup</h5>
+<p data-lang="zh">訓練初期 reconstruction 還沒學好，KL 直接全力推 q→p，使網路一開始就 collapse。</p>
+<p data-lang="en">Early on, reconstruction isn't learned yet; full-strength KL pushes q→p and collapses the net from the start.</p>
+<div class="fix" data-lang="zh"><code>β(t) = min(1, t / T_warm)</code>，T_warm 設 ~10 epochs。或 cyclical annealing (Fu et al. 2019)。</div>
+<div class="fix" data-lang="en"><code>β(t) = min(1, t / T_warm)</code> with T_warm ≈ 10 epochs. Or cyclical annealing (Fu et al. 2019).</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="③ 模糊重構 (blurry reconstruction)" data-en="③ Blurry reconstruction">③ 模糊重構</h5>
+<p data-lang="zh">Gaussian likelihood + MSE 等於對 p(x|z) 做 mean estimation。如果同一 z 對應多個合理 x，輸出是它們的平均 → 模糊。</p>
+<p data-lang="en">Gaussian likelihood + MSE = mean estimation on p(x|z). If one z corresponds to many plausible x's, output is their average → blur.</p>
+<div class="fix" data-lang="zh">用感知損失 (LPIPS)、VAE-GAN 混合、或 latent diffusion 取代純 VAE 解碼。</div>
+<div class="fix" data-lang="en">Use perceptual loss (LPIPS), VAE-GAN hybrids, or replace pure VAE decoding with latent diffusion.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="④ Likelihood 選錯（高斯給 counts）" data-en="④ Wrong likelihood (Gaussian for counts)">④ Likelihood 選錯</h5>
+<p data-lang="zh">scRNA-seq UMI 是 NB / ZINB，不是 Gaussian。用 MSE 訓會嚴重壓抑 highly expressed 基因。</p>
+<p data-lang="en">scRNA-seq UMI is NB / ZINB, not Gaussian. MSE suppresses highly expressed genes.</p>
+<div class="fix" data-lang="zh">scVI、scANVI 用 NB/ZINB；其他 count 資料考慮 Poisson 或 NB。</div>
+<div class="fix" data-lang="en">scVI / scANVI use NB/ZINB; for other count data consider Poisson or NB likelihood.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="⑤ β 太大 → 忽略輸入" data-en="⑤ β too large → input ignored">⑤ β 太大</h5>
+<p data-lang="zh">β &gt; 5 時，KL 全力把 q 壓到 N(0,I)，encoder 完全放棄保留 x 的資訊，等同 posterior collapse。</p>
+<p data-lang="en">With β &gt; 5, KL crushes q toward N(0,I); encoder gives up keeping x's info — equivalent to posterior collapse.</p>
+<div class="fix" data-lang="zh">監看 mutual information I(x; z)；若 →0 就調小 β。先用 β=1 跑 baseline。</div>
+<div class="fix" data-lang="en">Monitor mutual information I(x; z); if it tends to 0, reduce β. Always run β=1 baseline first.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="⑥ Decoder 過強 (autoregressive)" data-en="⑥ Decoder too powerful (autoregressive)">⑥ Decoder 過強</h5>
+<p data-lang="zh">PixelRNN/Transformer 自帶強建模能力，會繞過 z 直接記憶資料。</p>
+<p data-lang="en">PixelRNN/Transformer have strong intrinsic modeling power; they bypass z and memorize data.</p>
+<div class="fix" data-lang="zh">用 weaker decoder（MLP / 小 CNN）、加 KL warmup、free bits。</div>
+<div class="fix" data-lang="en">Use a weaker decoder (MLP / small CNN), add KL warmup and free bits.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="⑦ 評估只看 ELBO" data-en="⑦ Evaluating with ELBO only">⑦ 只看 ELBO</h5>
+<p data-lang="zh">ELBO 是下界，不等於 log p(x)。模型 A 的 ELBO 高不代表生成品質高。</p>
+<p data-lang="en">ELBO is a lower bound, not log p(x). Higher ELBO doesn't guarantee better samples.</p>
+<div class="fix" data-lang="zh">影像加報 FID/IS；生物加報下游任務（cell-type ARI、imputation MAE、新分子的 docking score）。</div>
+<div class="fix" data-lang="en">Report FID/IS for images; downstream metrics (cell-type ARI, imputation MAE, docking score) for biology.</div>
+</div>
+</section>
+
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物應用" data-en="BIO">生物應用</div><h2 data-zh="生物應用深入" data-en="Deep dive: bio applications">生物應用深入</h2>
+
+<div class="case-study">
+<h4>scVI (Lopez, Regier, Cole, Jordan, Yosef · 2018, Nat. Methods)</h4>
+<div class="case-meta"><span>scRNA-seq</span><span>ZINB-VAE</span><span data-zh="整合 / 去噪 / DE" data-en="integration / denoising / DE">整合 / DE</span></div>
+<p data-lang="zh"><strong>問題：</strong>scRNA-seq 是 sparse、過分散、有 dropout 的 count 資料；同時要整合多個 batch、做差異表達分析。傳統 pipeline 分散在多個工具。</p>
+<p data-lang="zh"><strong>方法：</strong>VAE 架構，encoder q(z, ℓ | x, s)（s = batch label，ℓ = library size scalar），decoder 輸出 NB 或 ZINB 參數 (μ, θ, π)。loss = NB-NLL + KL[q‖N(0,I)]。</p>
+<p data-lang="zh"><strong>核心貢獻：</strong></p>
+<ul>
+<li>第一個把 batch effect 當 nuisance variable 餵 encoder/decoder，自動 batch correction。</li>
+<li>用 NB likelihood 正確建模 counts。</li>
+<li>學完後 latent z 可做聚類 / UMAP；decoder posterior μ̂ 是去噪後表現量；可比較任意兩群的 LFC 做 DE。</li>
+</ul>
+<p data-lang="zh"><strong>延伸：</strong>scANVI (Xu 2021) 加 cell-type 半監督；totalVI (Gayoso 2021) 加 CITE-seq protein；MultiVI (Ashuach 2023) 整合 RNA+ATAC+protein。</p>
+<p data-lang="en"><strong>Problem:</strong> scRNA-seq is sparse, overdispersed, dropout-rich count data; users want batch integration + DE in one tool.</p>
+<p data-lang="en"><strong>Method:</strong> VAE with encoder q(z, ℓ | x, s) (s = batch label, ℓ = library size scalar) and decoder outputting NB/ZINB params (μ, θ, π). Loss = NB-NLL + KL[q‖N(0,I)].</p>
+<p data-lang="en"><strong>Contributions:</strong></p>
+<ul>
+<li>First to feed batch as a nuisance variable to encoder/decoder for automatic batch correction.</li>
+<li>NB likelihood correctly models counts.</li>
+<li>After training, z supports clustering / UMAP; posterior μ̂ is the denoised expression; LFC between groups enables DE.</li>
+</ul>
+<p data-lang="en"><strong>Successors:</strong> scANVI (Xu 2021) adds cell-type semi-supervision; totalVI (Gayoso 2021) adds CITE-seq protein; MultiVI (Ashuach 2023) integrates RNA+ATAC+protein.</p>
+</div>
+
+<div class="case-study">
+<h4>scGen (Lotfollahi et al. · 2019, Nat. Methods)</h4>
+<div class="case-meta"><span>cVAE</span><span data-zh="擾動預測" data-en="perturbation pred.">擾動預測</span><span>latent arithmetic</span></div>
+<p data-lang="zh"><strong>問題：</strong>給定 control 細胞與某種擾動下的細胞（如 IFN-β），能否預測<em>從未觀察到的細胞型別</em>對同一擾動的反應？</p>
+<p data-lang="zh"><strong>方法：</strong>標準 VAE，但在 latent 空間做向量算術：<code>δ = mean(z<sub>treated</sub>) − mean(z<sub>control</sub>)</code>。對任意新細胞，<code>z<sub>new+treated</sub> = z<sub>new</sub> + δ</code>，再 decode。</p>
+<p data-lang="zh"><strong>洞見：</strong>VAE 學到的 latent 對某類生物變異<strong>呈線性對應</strong>，使得「king − man + woman = queen」在細胞上也成立。後續 scPRAM、CPA、CellOT 進一步擴展到 transcript-level、optimal transport 等。</p>
+<p data-lang="en"><strong>Problem:</strong> given control cells and cells under a perturbation (e.g. IFN-β), can we predict the response of an <em>unseen cell type</em> to the same perturbation?</p>
+<p data-lang="en"><strong>Method:</strong> standard VAE plus latent vector arithmetic: <code>δ = mean(z<sub>treated</sub>) − mean(z<sub>control</sub>)</code>. For any new cell, <code>z<sub>new+treated</sub> = z<sub>new</sub> + δ</code>, then decode.</p>
+<p data-lang="en"><strong>Insight:</strong> VAE latents linearly encode certain biological factors, so "king − man + woman = queen" works on cells too. Extensions: scPRAM, CPA, CellOT (optimal transport).</p>
+</div>
+
+<div class="case-study">
+<h4>totalVI (Gayoso et al. · 2021, Nat. Methods)</h4>
+<div class="case-meta"><span>multimodal</span><span>CITE-seq</span><span>RNA + protein</span></div>
+<p data-lang="zh"><strong>問題：</strong>CITE-seq 同時測 mRNA (NB) 與 surface protein ADT (NB with background)。如何同時建模兩種資料、共享 latent？</p>
+<p data-lang="zh"><strong>方法：</strong>共享 encoder 把 (RNA, protein) 都映到同一個 z；兩個 decoder 各自輸出 NB 與 NB-with-background 參數。Loss = NB-NLL(RNA) + NB-NLL(protein) + KL。</p>
+<p data-lang="zh"><strong>效益：</strong>protein background 自動估計（不用 isotype 對照）；缺失模態 imputation；多 batch 整合。</p>
+<p data-lang="en"><strong>Problem:</strong> CITE-seq measures both mRNA (NB) and surface protein ADT (NB with background). How to jointly model both modalities with a shared latent?</p>
+<p data-lang="en"><strong>Method:</strong> shared encoder maps (RNA, protein) to one z; two decoders output NB and NB-with-background parameters. Loss = NB-NLL(RNA) + NB-NLL(protein) + KL.</p>
+<p data-lang="en"><strong>Benefits:</strong> automatic protein background estimation (no isotype controls), missing-modality imputation, multi-batch integration.</p>
+</div>
+
+<div class="case-study">
+<h4>JT-VAE / MolVAE (Jin, Barzilay, Jaakkola · 2018, ICML)</h4>
+<div class="case-meta"><span data-zh="藥物分子生成" data-en="molecule generation">分子生成</span><span>graph VAE</span><span>junction tree</span></div>
+<p data-lang="zh"><strong>問題：</strong>SMILES-VAE 容易產出無效化學結構（無效率 &gt; 50%）。如何保證 decoder 輸出<em>化學有效</em>的分子？</p>
+<p data-lang="zh"><strong>方法：</strong>把分子分成兩層：(1) junction tree（環/子結構骨架）；(2) graph（具體鍵結）。兩個 VAE：tree VAE 生成有效骨架，graph VAE 在骨架上填鍵結。</p>
+<p data-lang="zh"><strong>結果：</strong>~100% 化學有效率；潛在空間支援 Bayesian Optimization 找高 logP / drug-like 分子。後續 GraphVAE、MoFlow、JT-NN 進一步改進。</p>
+<p data-lang="en"><strong>Problem:</strong> SMILES-VAE often emits invalid chemistry (&gt;50% invalid). How to guarantee chemically valid outputs?</p>
+<p data-lang="en"><strong>Method:</strong> two-level representation: (1) junction tree (ring/substructure scaffold); (2) graph (actual bonds). Two VAEs: tree VAE generates valid scaffolds, graph VAE fills bonds on the scaffold.</p>
+<p data-lang="en"><strong>Result:</strong> ~100% chemical validity; latent space supports Bayesian Optimization for high logP / drug-like molecules. Followed by GraphVAE, MoFlow, JT-NN.</p>
+</div>
+</section>
+
+<section class="section" id="discuss"><div class="section-label" data-zh="討論" data-en="DISCUSS">討論</div><h2 data-zh="討論題（6 題）" data-en="Discussion (6)">討論題 6</h2>
+<div class="discussion-box">
+<h4 data-zh="深入思考" data-en="Deep questions">深入思考 / Deep questions</h4>
+<ol>
+<li data-lang="zh"><strong>為什麼 VAE 生的影像通常 blurry？</strong>是高斯 likelihood 的鍋、潛在容量不夠、還是 ELBO 本身的限制？如果改成 IWAE 能解嗎？</li>
+<li data-lang="en"><strong>Why are VAE images blurry?</strong> Is it the Gaussian likelihood, latent capacity, or an ELBO limitation? Would IWAE help?</li>
+
+<li data-lang="zh"><strong>N(0,I) 先驗是否太死板？</strong>真實資料的潛在結構（細胞型別、藥物 scaffold）並不像球狀高斯。Hierarchical prior / VampPrior / flow prior 哪個適合 scRNA-seq？</li>
+<li data-lang="en"><strong>Is N(0,I) prior too rigid?</strong> Real latent structure (cell types, drug scaffolds) isn't a spherical Gaussian. Which is best for scRNA-seq: hierarchical prior / VampPrior / flow prior?</li>
+
+<li data-lang="zh"><strong>什麼時候要 disentangled？什麼時候要 entangled？</strong>解釋性研究偏好 disentangled，但 downstream prediction（聚類、分類）可能 entangled 表現更好。如何選？</li>
+<li data-lang="en"><strong>When do you want disentangled vs entangled?</strong> Interpretability favors disentangled, but downstream prediction often does better with entangled. How to choose?</li>
+
+<li data-lang="zh"><strong>Diffusion 為什麼在影像 dominate VAE？</strong>是樣本品質、訓練穩定、還是別的？生物學裡 diffusion 何時會取代 VAE？（提示：scRNA-seq 可能不會，蛋白結構已經了）</li>
+<li data-lang="en"><strong>Why did diffusion dominate VAEs in images?</strong> Sample quality, training stability, or something else? When will diffusion replace VAE in biology? (Hint: probably not scRNA-seq; already happened for protein structures.)</li>
+
+<li data-lang="zh"><strong>VQ-VAE 會是生物學的未來嗎？</strong>ESM3、AlphaFold 3 都用離散 token + Transformer/diffusion。連續 latent 還有什麼角色？</li>
+<li data-lang="en"><strong>Is VQ-VAE the future for biology?</strong> ESM3, AlphaFold 3 use discrete tokens + Transformer/diffusion. What role remains for continuous latents?</li>
+
+<li data-lang="zh"><strong>Hierarchical prior 比 N(0,I) 好嗎？</strong>NVAE 在影像上贏了，但在小型 dataset 容易 overfit prior。在 scRNA-seq （N&lt;10⁵）值得嗎？</li>
+<li data-lang="en"><strong>Are hierarchical priors better than N(0,I)?</strong> NVAE wins on images but can overfit priors on small datasets. Is it worth it for scRNA-seq (N&lt;10⁵)?</li>
+</ol>
+</div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例（3 種框架）" data-en="Code examples (3 frameworks)">實作範例</h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button><button class="code-tab-btn" onclick="switchTab(this,'np1')">NumPy (from scratch)</button></div>
+
+<div class="code-tab-content active" id="pt1"><pre><span class="comment"># Standard VAE — PyTorch (with reparameterization)</span>
+<span class="kw">import</span> torch, torch.nn <span class="kw">as</span> nn, torch.nn.functional <span class="kw">as</span> F
+
+<span class="kw">class</span> <span class="func">VAE</span>(nn.Module):
     <span class="kw">def</span> __init__(self, in_dim=<span class="num">784</span>, h=<span class="num">256</span>, z_dim=<span class="num">20</span>):
         <span class="func">super</span>().__init__()
         self.enc = nn.<span class="func">Sequential</span>(nn.<span class="func">Linear</span>(in_dim, h), nn.<span class="func">ReLU</span>())
@@ -64,51 +704,251 @@
         self.lv  = nn.<span class="func">Linear</span>(h, z_dim)
         self.dec = nn.<span class="func">Sequential</span>(nn.<span class="func">Linear</span>(z_dim, h), nn.<span class="func">ReLU</span>(),
                                  nn.<span class="func">Linear</span>(h, in_dim), nn.<span class="func">Sigmoid</span>())
+    <span class="kw">def</span> <span class="func">reparam</span>(self, mu, logvar):
+        std = (<span class="num">0.5</span>*logvar).<span class="func">exp</span>()
+        eps = torch.<span class="func">randn_like</span>(std)
+        <span class="kw">return</span> mu + std * eps                          <span class="comment"># z = μ + σ⊙ε</span>
     <span class="kw">def</span> <span class="func">forward</span>(self, x):
         h = self.<span class="func">enc</span>(x)
         mu, logvar = self.<span class="func">mu</span>(h), self.<span class="func">lv</span>(h)
-        std = (<span class="num">0.5</span>*logvar).<span class="func">exp</span>()
-        eps = torch.<span class="func">randn_like</span>(std)
-        z = mu + std * eps                          <span class="comment"># reparam</span>
+        z = self.<span class="func">reparam</span>(mu, logvar)
         <span class="kw">return</span> self.<span class="func">dec</span>(z), mu, logvar
 
 <span class="kw">def</span> <span class="func">vae_loss</span>(x_hat, x, mu, logvar, beta=<span class="num">1.0</span>):
     rec = F.<span class="func">binary_cross_entropy</span>(x_hat, x, reduction=<span class="str">'sum'</span>)
+    <span class="comment"># KL divergence between N(μ, σ²) and N(0, I) — closed form</span>
     kl  = -<span class="num">0.5</span> * torch.<span class="func">sum</span>(<span class="num">1</span> + logvar - mu.<span class="func">pow</span>(<span class="num">2</span>) - logvar.<span class="func">exp</span>())
-    <span class="kw">return</span> rec + beta * kl</pre></div>
-<div class="code-tab-content" id="tf1"><pre><span class="kw">class</span> <span class="func">Sampling</span>(layers.Layer):
+    <span class="kw">return</span> rec + beta * kl
+
+<span class="comment"># KL warmup (β: 0 → 1 over 10 epochs) to prevent posterior collapse</span>
+<span class="kw">def</span> <span class="func">beta_warmup</span>(epoch, T_warm=<span class="num">10</span>):
+    <span class="kw">return</span> <span class="func">min</span>(<span class="num">1.0</span>, epoch / T_warm)</pre></div>
+
+<div class="code-tab-content" id="tf1"><pre><span class="comment"># VAE — TensorFlow / Keras (Sampling layer)</span>
+<span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers, Model
+
+<span class="kw">class</span> <span class="func">Sampling</span>(layers.Layer):
     <span class="kw">def</span> <span class="func">call</span>(self, args):
         mu, lv = args
         eps = tf.<span class="func">random</span>.normal(tf.<span class="func">shape</span>(mu))
-        <span class="kw">return</span> mu + tf.<span class="func">exp</span>(<span class="num">0.5</span>*lv) * eps
+        <span class="kw">return</span> mu + tf.<span class="func">exp</span>(<span class="num">0.5</span>*lv) * eps                <span class="comment"># reparam</span>
 
 inputs = tf.keras.<span class="func">Input</span>((<span class="num">784</span>,))
 h  = layers.<span class="func">Dense</span>(<span class="num">256</span>, activation=<span class="str">'relu'</span>)(inputs)
 mu = layers.<span class="func">Dense</span>(<span class="num">20</span>)(h); lv = layers.<span class="func">Dense</span>(<span class="num">20</span>)(h)
 z  = <span class="func">Sampling</span>()([mu, lv])
 out= layers.<span class="func">Dense</span>(<span class="num">784</span>, activation=<span class="str">'sigmoid'</span>)(layers.<span class="func">Dense</span>(<span class="num">256</span>, activation=<span class="str">'relu'</span>)(z))
-vae = tf.keras.<span class="func">Model</span>(inputs, out)
-<span class="comment"># 加入 KL 作為 layer loss</span>
+vae = <span class="func">Model</span>(inputs, out)
+
+<span class="comment"># Add KL as a layer loss (Keras-style)</span>
 kl = -<span class="num">0.5</span> * tf.<span class="func">reduce_sum</span>(<span class="num">1</span>+lv-tf.<span class="func">square</span>(mu)-tf.<span class="func">exp</span>(lv), <span class="num">1</span>)
-vae.<span class="func">add_loss</span>(tf.<span class="func">reduce_mean</span>(kl))</pre></div></div>
+vae.<span class="func">add_loss</span>(tf.<span class="func">reduce_mean</span>(kl))
+vae.<span class="func">compile</span>(optimizer=<span class="str">'adam'</span>, loss=<span class="str">'binary_crossentropy'</span>)
+
+<span class="comment"># For scRNA-seq: use NB likelihood instead (see scvi-tools.org for ready code)</span></pre></div>
+
+<div class="code-tab-content" id="np1"><pre><span class="comment"># Minimal VAE forward + ELBO computation — NumPy from scratch</span>
+<span class="comment"># Demonstrates the math; not for production training.</span>
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+np.random.<span class="func">seed</span>(<span class="num">42</span>)
+
+D, H, Z = <span class="num">100</span>, <span class="num">32</span>, <span class="num">4</span>
+W1 = np.random.<span class="func">randn</span>(D, H)*<span class="num">0.1</span>
+Wmu = np.random.<span class="func">randn</span>(H, Z)*<span class="num">0.1</span>; Wlv = np.random.<span class="func">randn</span>(H, Z)*<span class="num">0.1</span>
+W2 = np.random.<span class="func">randn</span>(Z, H)*<span class="num">0.1</span>; W3 = np.random.<span class="func">randn</span>(H, D)*<span class="num">0.1</span>
+
+<span class="kw">def</span> <span class="func">relu</span>(x): <span class="kw">return</span> np.<span class="func">maximum</span>(<span class="num">0</span>, x)
+<span class="kw">def</span> <span class="func">sigmoid</span>(x): <span class="kw">return</span> <span class="num">1</span>/(<span class="num">1</span>+np.<span class="func">exp</span>(-x))
+
+<span class="kw">def</span> <span class="func">vae_forward</span>(x):
+    h = <span class="func">relu</span>(x @ W1)
+    mu = h @ Wmu; logvar = h @ Wlv
+    eps = np.random.<span class="func">randn</span>(*mu.shape)
+    z = mu + np.<span class="func">exp</span>(<span class="num">0.5</span>*logvar) * eps          <span class="comment"># reparameterization</span>
+    x_hat = <span class="func">sigmoid</span>(<span class="func">relu</span>(z @ W2) @ W3)
+    <span class="kw">return</span> x_hat, mu, logvar
+
+<span class="kw">def</span> <span class="func">elbo</span>(x, x_hat, mu, logvar, beta=<span class="num">1.0</span>):
+    eps_ = <span class="num">1e-8</span>
+    bce = -np.<span class="func">sum</span>(x*np.<span class="func">log</span>(x_hat+eps_) + (<span class="num">1</span>-x)*np.<span class="func">log</span>(<span class="num">1</span>-x_hat+eps_))
+    kl  = -<span class="num">0.5</span>*np.<span class="func">sum</span>(<span class="num">1</span> + logvar - mu**<span class="num">2</span> - np.<span class="func">exp</span>(logvar))
+    <span class="kw">return</span> bce + beta*kl                              <span class="comment"># minimize negative ELBO</span>
+
+<span class="comment"># Demo</span>
+x = (np.random.<span class="func">rand</span>(<span class="num">5</span>, D) &gt; <span class="num">0.5</span>).<span class="func">astype</span>(<span class="func">float</span>)
+xh, mu, lv = <span class="func">vae_forward</span>(x)
+<span class="func">print</span>(<span class="str">"−ELBO ="</span>, <span class="func">elbo</span>(x, xh, mu, lv))</pre></div></div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="2"><p data-lang="zh">Reparameterization trick 解決什麼問題？</p><p data-lang="en">The reparameterization trick solves?</p>
+
+<section class="section" id="faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2 data-zh="常見問題 12 個" data-en="FAQ (12)">FAQ 12 題</h2>
+<div class="faq-list">
+
+<div class="faq-item"><button class="faq-q" data-zh="Q1. Reparameterization trick 到底怎麼工作？" data-en="Q1. How does reparameterization actually work?">Q1. Reparameterization trick 怎麼工作？</button>
+<div class="faq-a" data-lang="zh">原本要 <code>z ~ N(μ,σ²)</code>，這是隨機節點，反向傳播沒辦法給 μ、σ 計算偏導。我們改寫成 <code>z = μ + σε, ε~N(0,I)</code>。現在隨機性<strong>外移到 ε</strong>，ε 與 (μ, σ) 無關；z 對 μ、σ 是顯式的可微函數（∂z/∂μ = 1，∂z/∂σ = ε）。前向行為與原來相同（z 的分布還是 N(μ,σ²)），但梯度暢通。</div>
+<div class="faq-a" data-lang="en">Originally <code>z ~ N(μ,σ²)</code> is a stochastic node and backprop cannot compute ∂/∂μ, ∂/∂σ. Rewrite as <code>z = μ + σε, ε~N(0,I)</code>. Randomness is <strong>moved out</strong> to ε, which is independent of (μ, σ); z is now an explicit differentiable function of μ, σ (∂z/∂μ=1, ∂z/∂σ=ε). Forward distribution is unchanged (still N(μ,σ²)) but gradients flow.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q2. ELBO 為什麼是 lower bound？" data-en="Q2. Why is ELBO a lower bound?">Q2. ELBO 為什麼是 lower bound？</button>
+<div class="faq-a" data-lang="zh">兩條等價推導：(a) <code>log p(x) = ELBO + KL[q(z|x)‖p(z|x)]</code>，KL≥0 ⇒ ELBO≤log p(x)；(b) Jensen 不等式：<code>log E<sub>q</sub>[p(x,z)/q] ≥ E<sub>q</sub>[log p(x,z)/q] = ELBO</code>。差距 (gap) 就是後驗逼近誤差 KL[q‖p(z|x)]——所以最大化 ELBO 也在收緊這個 gap。</div>
+<div class="faq-a" data-lang="en">Two equivalent derivations: (a) <code>log p(x) = ELBO + KL[q(z|x)‖p(z|x)]</code>, with KL≥0 ⇒ ELBO ≤ log p(x); (b) Jensen: <code>log E<sub>q</sub>[p(x,z)/q] ≥ E<sub>q</sub>[log p(x,z)/q] = ELBO</code>. The gap is exactly the posterior-approximation error KL[q‖p(z|x)] — maximizing ELBO simultaneously tightens this gap.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q3. β 該怎麼選？" data-en="Q3. How to choose β?">Q3. β 該怎麼選？</button>
+<div class="faq-a" data-lang="zh">先 β=1（標準 VAE）跑 baseline。要 disentangled？試 β∈[2, 8]，同時監看 mutual information I(x;z)；若 I→0 表示太大、有 collapse。要更接近 AE（重構優先）？β &lt; 1。<strong>實務：</strong>大多 scRNA-seq 應用維持 β=1，因為下游任務在乎 representation 結構不在乎 disentanglement。</div>
+<div class="faq-a" data-lang="en">Start with β=1 as baseline. Want disentanglement? Try β∈[2,8] while monitoring mutual information I(x;z); if I→0, too large (collapse). Want more AE-like (recon-first)? β &lt; 1. <strong>In practice:</strong> most scRNA-seq tools keep β=1 because downstream tasks care about representation structure, not disentanglement.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q4. Posterior collapse 怎麼診斷？" data-en="Q4. How to diagnose posterior collapse?">Q4. Posterior collapse 怎麼診斷？</button>
+<div class="faq-a" data-lang="zh">三個訊號：(a) 監看 per-dimension KL，若大多數維度 KL≈0 表示這些 z<sub>j</sub> 被忽略；(b) 計算 mutual information I(x;z)，可用 InfoVAE 估計法；(c) 把 z 換成隨機高斯（亂打），如果 reconstruction 沒變差，就是 collapse。<strong>修正</strong>：KL warmup、free bits、weaker decoder。</div>
+<div class="faq-a" data-lang="en">Three signals: (a) monitor per-dim KL — if most dims have KL≈0, those z<sub>j</sub>'s are ignored; (b) compute I(x;z) via InfoVAE estimators; (c) replace z with random Gaussian — if reconstruction doesn't degrade, that's collapse. <strong>Fixes:</strong> KL warmup, free bits, weaker decoder.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q5. 怎麼防止 blurry 重構？" data-en="Q5. How to prevent blurry reconstructions?">Q5. 怎麼防止模糊重構？</button>
+<div class="faq-a" data-lang="zh">(1) 換 likelihood：用 Laplace（L1 loss）或 perceptual loss (LPIPS)；(2) VAE-GAN 混合：加 adversarial loss 銳化；(3) hierarchical VAE (NVAE)；(4) 改用 VQ-VAE + autoregressive prior；(5) 兩階段：先 VAE 做 latent，再 diffusion 在 latent 上生成（Stable Diffusion 做法）。</div>
+<div class="faq-a" data-lang="en">(1) Change likelihood — Laplace (L1) or perceptual (LPIPS); (2) VAE-GAN hybrid — adversarial loss sharpens; (3) hierarchical VAE (NVAE); (4) switch to VQ-VAE + autoregressive prior; (5) two-stage: VAE for latent, diffusion in latent space (Stable Diffusion approach).</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q6. 潛在維度 z_dim 該選多大？" data-en="Q6. How to pick latent dimension z_dim?">Q6. z_dim 選多大？</button>
+<div class="faq-a" data-lang="zh">經驗法則：影像 z_dim = 32–512（依解析度）；scRNA-seq 10–30（scVI 預設 10）；藥物分子 50–100。太小 → underfitting；太大 → 大多維度 collapse 到 prior（自然正則）。也可用 PCA 95% 解釋變異作為下界。</div>
+<div class="faq-a" data-lang="en">Rules of thumb: images 32–512 (depending on resolution); scRNA-seq 10–30 (scVI default 10); drug molecules 50–100. Too small → underfit; too large → most dims collapse to prior (self-regularize). PCA at 95% explained variance can give a lower bound.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q7. KL annealing 是什麼？" data-en="Q7. What is KL annealing?">Q7. KL annealing / warmup？</button>
+<div class="faq-a" data-lang="zh">把 β 從 0 慢慢升到 1（線性 warmup），讓 reconstruction 先學起來，再逐步壓 KL。Fu 2019 提出 cyclical annealing（β 週期性升降），效果更好。對 NLP/scRNA-seq 通常都需要 annealing。</div>
+<div class="faq-a" data-lang="en">Ramp β from 0 to 1 (linear warmup) so reconstruction is learned first before KL is pushed. Fu 2019 proposed cyclical annealing (β oscillates), often better. NLP/scRNA-seq usually need it.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q8. VAE 的 loss 該怎麼直觀解釋？" data-en="Q8. How to intuitively explain the VAE loss?">Q8. VAE 損失怎麼解釋？</button>
+<div class="faq-a" data-lang="zh">兩股拉力：(a) <strong>Reconstruction</strong>「請告訴我完整資訊讓我還原 x」；(b) <strong>KL</strong>「但你回報的 z 分布要像 N(0,I)」。前者鼓勵 encoder 用每個 bit；後者壓縮 bits。<em>Information-theoretic 看：</em>VAE = rate-distortion，KL 是 rate（傳送 z 的成本），recon 是 distortion。</div>
+<div class="faq-a" data-lang="en">Two forces: (a) <strong>reconstruction</strong> "give me enough info to rebuild x"; (b) <strong>KL</strong> "but your z must look like N(0,I)". One uses bits; the other compresses bits. <em>Information view:</em> VAE = rate-distortion, KL is the rate (cost of sending z), recon is distortion.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q9. 變分推論 (VI) 與 MCMC 差在哪？" data-en="Q9. Variational inference vs MCMC?">Q9. VI vs MCMC？</button>
+<div class="faq-a" data-lang="zh">MCMC 給<em>無偏</em>後驗樣本，但慢、難收斂；VI 把推論變最佳化（找 q 最小化 KL），快、可擴大規模，但<em>有偏</em>（受 q 家族限制）。VAE 進一步用 amortized VI：一個 encoder 對所有 x 做 inference，<em>O(1) 推論</em>。對大資料更實用。</div>
+<div class="faq-a" data-lang="en">MCMC gives <em>unbiased</em> posterior samples but is slow and hard to converge; VI turns inference into optimization (find q to minimize KL), fast and scalable but <em>biased</em> (limited by q family). VAE uses amortized VI — one encoder handles all x's, <em>O(1) inference</em>. Practical for big data.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q10. ELBO 越高代表生成越好嗎？" data-en="Q10. Does higher ELBO mean better generation?">Q10. ELBO 越高 = 生成越好？</button>
+<div class="faq-a" data-lang="zh">不必然。ELBO 是 likelihood 的下界，但兩者差距（KL[q‖p(z|x)]）可能不同。實務上：影像比 FID、KID；biology 比下游任務（聚類 ARI、imputation MAE、docking score）。模型 A 的 ELBO 較高但 FID 較差時有時發生。</div>
+<div class="faq-a" data-lang="en">Not necessarily. ELBO is a lower bound on likelihood, and the gap (KL[q‖p(z|x)]) can vary. In practice: compare FID/KID for images, downstream metrics for biology (clustering ARI, imputation MAE, docking score). A model with higher ELBO can have worse FID.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q11. VAE 能做 outlier detection 嗎？" data-en="Q11. Can VAE do outlier detection?">Q11. VAE 能做 outlier detection？</button>
+<div class="faq-a" data-lang="zh">可以也常踩雷。直覺：out-of-distribution (OOD) 樣本應有低 log p(x)。但 Nalisnick 2019 顯示 VAE/Flow 在某些 OOD 資料反而給<em>高</em>likelihood（如 CIFAR-trained VAE 給 SVHN 更高分）。較穩的做法：reconstruction error、KL[q(z|x)‖N(0,I)] 異常大、或結合多種統計量。</div>
+<div class="faq-a" data-lang="en">Possible but tricky. Intuition: OOD samples should have low log p(x). But Nalisnick 2019 showed VAEs/Flows give <em>higher</em> likelihood to some OOD data (e.g. CIFAR-trained VAE rates SVHN higher). More robust signals: reconstruction error, abnormally large KL[q(z|x)‖N(0,I)], or combinations.</div>
+</div>
+
+<div class="faq-item"><button class="faq-q" data-zh="Q12. VAE 已過時嗎？2026 還值得學嗎？" data-en="Q12. Is VAE obsolete in 2026?">Q12. VAE 過時了嗎？</button>
+<div class="faq-a" data-lang="zh">沒有。在影像生成它輸給 diffusion，但 (a) Stable Diffusion 內部用 KL-VAE 做 latent 壓縮；(b) scVI、totalVI、MultiVI 仍是 scRNA-seq/CITE-seq 主流；(c) VQ-VAE 是 ESM3、AlphaFold 3 的 tokenizer 基石；(d) 概念上 VAE 是<strong>機率深度學習</strong>的入門必修——理解 ELBO、reparam、variational inference 才能讀懂 diffusion / score-based / normalizing flow。</div>
+<div class="faq-a" data-lang="en">No. It lost image generation to diffusion, but (a) Stable Diffusion still uses a KL-VAE for latent compression; (b) scVI, totalVI, MultiVI dominate scRNA-seq/CITE-seq; (c) VQ-VAE is the tokenizer foundation for ESM3, AlphaFold 3; (d) conceptually VAE is the gateway to <strong>probabilistic deep learning</strong> — understanding ELBO, reparam, and VI is prerequisite for diffusion / score-based / normalizing flow.</div>
+</div>
+
+</div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸閱讀 / 自我檢測" data-en="FURTHER / QUIZ">延伸 / 檢測</div><h2 data-zh="延伸閱讀 + 自我檢測 7 題" data-en="Further reading + self-check (7)">延伸閱讀 + 檢測 7 題</h2>
+
+<div data-lang="zh">
+<h4>必讀經典</h4>
+<ul style="line-height:1.85;color:var(--c-ink-light);font-size:.92rem">
+<li><strong>Kingma & Welling 2014</strong> — <em>Auto-Encoding Variational Bayes</em>, ICLR. <a href="https://arxiv.org/abs/1312.6114" target="_blank">arxiv:1312.6114</a> — VAE 原始論文，必讀。</li>
+<li><strong>Rezende, Mohamed, Wierstra 2014</strong> — <em>Stochastic Backpropagation and Approximate Inference in Deep Generative Models</em>, ICML. <a href="https://arxiv.org/abs/1401.4082" target="_blank">arxiv:1401.4082</a></li>
+<li><strong>Higgins et al. 2017</strong> — <em>β-VAE: Learning Basic Visual Concepts</em>, ICLR.</li>
+<li><strong>van den Oord et al. 2017</strong> — <em>Neural Discrete Representation Learning (VQ-VAE)</em>, NeurIPS. <a href="https://arxiv.org/abs/1711.00937" target="_blank">arxiv:1711.00937</a></li>
+<li><strong>Lopez et al. 2018</strong> — <em>Deep generative modeling for single-cell transcriptomics (scVI)</em>, Nat. Methods 15:1053-1058.</li>
+<li><strong>Vahdat & Kautz 2020</strong> — <em>NVAE: A Deep Hierarchical Variational Autoencoder</em>, NeurIPS.</li>
+<li><strong>Esser, Rombach, Ommer 2021</strong> — <em>Taming Transformers for High-Resolution Image Synthesis (VQ-GAN)</em>, CVPR.</li>
+<li><strong>Hayes et al. 2024 (ESM3)</strong> — <em>Simulating 500 million years of evolution with a language model</em>, Science / EvolutionaryScale.</li>
+</ul>
+<h4>互動 / 入門資源</h4>
+<ul style="line-height:1.85;color:var(--c-ink-light);font-size:.92rem">
+<li>Jaan Altosaar — <em>Tutorial: What is a VAE?</em> <a href="https://jaan.io/what-is-variational-autoencoder-vae-tutorial/" target="_blank">jaan.io</a></li>
+<li>scvi-tools 官方教學 <a href="https://scvi-tools.org" target="_blank">scvi-tools.org</a> — scVI / totalVI / MultiVI 程式碼與 colab。</li>
+<li>Distill — <em>Visualizing the Reparameterization Trick</em>.</li>
+</ul>
+</div>
+
+<div data-lang="en">
+<h4>Essential papers</h4>
+<ul style="line-height:1.85;color:var(--c-ink-light);font-size:.92rem">
+<li><strong>Kingma & Welling 2014</strong> — VAE original. <a href="https://arxiv.org/abs/1312.6114" target="_blank">arxiv:1312.6114</a></li>
+<li><strong>Rezende et al. 2014</strong> — Stochastic Backprop. <a href="https://arxiv.org/abs/1401.4082" target="_blank">arxiv:1401.4082</a></li>
+<li><strong>Higgins et al. 2017</strong> — β-VAE.</li>
+<li><strong>van den Oord et al. 2017</strong> — VQ-VAE. <a href="https://arxiv.org/abs/1711.00937" target="_blank">arxiv:1711.00937</a></li>
+<li><strong>Lopez et al. 2018</strong> — scVI, Nat. Methods.</li>
+<li><strong>Vahdat & Kautz 2020</strong> — NVAE.</li>
+<li><strong>Esser et al. 2021</strong> — VQ-GAN, CVPR.</li>
+<li><strong>Hayes et al. 2024</strong> — ESM3, Science / EvolutionaryScale.</li>
+</ul>
+<h4>Interactive / intro</h4>
+<ul style="line-height:1.85;color:var(--c-ink-light);font-size:.92rem">
+<li>Jaan Altosaar — What is a VAE? <a href="https://jaan.io/what-is-variational-autoencoder-vae-tutorial/" target="_blank">jaan.io</a></li>
+<li>scvi-tools — official tutorials. <a href="https://scvi-tools.org" target="_blank">scvi-tools.org</a></li>
+<li>Distill — Visualizing the Reparameterization Trick.</li>
+</ul>
+</div>
+
+<div class="quiz-section" style="margin-top:24px"><h3>📝 <span data-zh="自我檢測（7 題）" data-en="Self-check (7)">自我檢測（7 題）</span></h3>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">1. Reparameterization trick 解決什麼問題？</p><p data-lang="en">1. The reparameterization trick solves?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 過擬合</span><span data-lang="en">A. Overfitting</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. KL 散度數值不穩定</span><span data-lang="en">B. KL numerical instability</span></div>
-<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 從 q<sub>φ</sub> 取樣 z 本來不可微分，trick 讓梯度能穿過取樣</span><span data-lang="en">C. Sampling z is non-differentiable; the trick lets gradients pass through</span></div>
-<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. encoder 和 decoder 維度不匹配</span><span data-lang="en">D. Encoder–decoder dimension mismatch</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 從 q<sub>φ</sub> 取樣 z 本來不可微分，trick 讓梯度能穿過取樣</span><span data-lang="en">C. Sampling z is non-differentiable; the trick lets gradients flow through</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. encoder 和 decoder 維度不匹配</span><span data-lang="en">D. Encoder–decoder dim mismatch</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="0"><p data-lang="zh">為什麼 plain Autoencoder 不適合做「生成」？</p><p data-lang="en">Why is a plain Autoencoder bad at generation?</p>
+<div class="quiz-q" data-answer="0"><p data-lang="zh">2. 為什麼 plain Autoencoder 不適合做「生成」？</p><p data-lang="en">2. Why is a plain Autoencoder bad at generation?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 潛在空間沒結構，z 之間內插無意義</span><span data-lang="en">A. Latent space lacks structure; interpolations are meaningless</span></div>
-<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 缺乏激活函數</span><span data-lang="en">B. Lacks activation functions</span></div>
-<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 無法反向傳播</span><span data-lang="en">C. Can't backpropagate</span></div>
-<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 訓練資料太少</span><span data-lang="en">D. Insufficient training data</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 缺乏激活函數</span><span data-lang="en">B. Lacks activations</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 無法反向傳播</span><span data-lang="en">C. Can't backprop</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 訓練資料太少</span><span data-lang="en">D. Insufficient data</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">3. 下列哪個 likelihood 最適合 scRNA-seq UMI counts？</p><p data-lang="en">3. Which likelihood is most appropriate for scRNA-seq UMI counts?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Gaussian (MSE)</span><span data-lang="en">A. Gaussian (MSE)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. Bernoulli (BCE)</span><span data-lang="en">B. Bernoulli (BCE)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Laplace (L1)</span><span data-lang="en">C. Laplace (L1)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Negative Binomial / ZINB</span><span data-lang="en">D. Negative Binomial / ZINB</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">4. 兩個高斯 N(μ, σ²) 與 N(0, 1) 的 KL 散度封閉形式是？</p><p data-lang="en">4. The closed-form KL between N(μ, σ²) and N(0, 1) is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. ½(μ² + σ² + log σ² + 1)</span><span data-lang="en">A. ½(μ² + σ² + log σ² + 1)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. log σ² − μ²</span><span data-lang="en">B. log σ² − μ²</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. ½(μ² + σ² − log σ² − 1)</span><span data-lang="en">C. ½(μ² + σ² − log σ² − 1)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. ½(μ + σ² − 1)</span><span data-lang="en">D. ½(μ + σ² − 1)</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="1" data-multi="1"><p data-lang="zh">5.（多選）哪些是「posterior collapse」的有效修正方法？</p><p data-lang="en">5. (Multi) Which are valid fixes for posterior collapse?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 增加 β 到 10 以上</span><span data-lang="en">A. Increase β above 10</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. KL warmup（β 由 0 慢慢升到 1）</span><span data-lang="en">B. KL warmup (ramp β from 0 to 1)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Free bits（每維 KL 最低 0.1）</span><span data-lang="en">C. Free bits (min KL ≥ 0.1 per dim)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 減弱 decoder（限制感受野）</span><span data-lang="en">D. Weaken decoder (limit receptive field)</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">6. VQ-VAE 與標準 VAE 最大的差別是？</p><p data-lang="en">6. The key difference between VQ-VAE and a standard VAE is?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. VQ-VAE 的 latent 是離散 token（codebook 量化）</span><span data-lang="en">A. VQ-VAE has discrete latents (codebook-quantized)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. VQ-VAE 沒有 decoder</span><span data-lang="en">B. VQ-VAE has no decoder</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. VQ-VAE 不需要 KL</span><span data-lang="en">C. VQ-VAE has no KL</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. VQ-VAE 是無監督的，VAE 不是</span><span data-lang="en">D. VQ-VAE is unsupervised, VAE isn't</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">7. 下列何者最能解釋「VAE 生影像通常 blurry」？</p><p data-lang="en">7. What best explains "VAE images tend to be blurry"?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. KL 散度永遠等於零</span><span data-lang="en">A. KL is always zero</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. encoder 沒有 ReLU</span><span data-lang="en">B. Encoder has no ReLU</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Gaussian / MSE likelihood 等於 p(x|z) 的 mean estimation，多模樣本被平均成模糊</span><span data-lang="en">C. Gaussian/MSE likelihood = mean estimation of p(x|z); multimodal samples are averaged into blur</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. VAE 訓練輪數太少</span><span data-lang="en">D. Too few training epochs</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+</div>
 </section>
 
 <nav class="page-nav"><a href="transformer.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.8 Transformer" data-en="Ch.8 Transformer">Ch.8 Transformer</span></a><a href="gan-diffusion.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.10 GAN & Diffusion" data-en="Ch.10 GAN & Diffusion">Ch.10 GAN & Diffusion</span></a></nav>
@@ -119,11 +959,131 @@ vae.<span class="func">add_loss</span>(tf.<span class="func">reduce_mean</span>(
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// VAE beta-tradeoff
+// ---------------- Sim 1: bottleneck dim ----------------
+const dimVals=[1,2,4,8,16,32,64];
+// 10x10 binary "7" pattern as toy data (D=100)
+const seven=[
+0,0,0,1,1,1,1,1,1,1,
+0,0,0,1,1,1,1,1,1,1,
+0,0,0,0,0,0,0,1,1,1,
+0,0,0,0,0,0,1,1,1,0,
+0,0,0,0,0,1,1,1,0,0,
+0,0,0,0,1,1,1,0,0,0,
+0,0,0,1,1,1,0,0,0,0,
+0,0,1,1,1,0,0,0,0,0,
+0,0,1,1,0,0,0,0,0,0,
+0,1,1,1,0,0,0,0,0,0
+];
+function drawGrid(svgId,arr,fillFn){const svg=document.getElementById(svgId);svg.innerHTML='';for(let r=0;r<10;r++)for(let c=0;c<10;c++){const v=arr[r*10+c];const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');rect.setAttribute('x',5+c*10);rect.setAttribute('y',5+r*10);rect.setAttribute('width',9.5);rect.setAttribute('height',9.5);rect.setAttribute('fill',fillFn(v));rect.setAttribute('stroke','#e5e7eb');rect.setAttribute('stroke-width',0.3);svg.appendChild(rect);}}
+function drawZ(svgId,d){const svg=document.getElementById(svgId);svg.innerHTML='';const w=100/Math.max(d,1);for(let i=0;i<d;i++){const v=0.3+Math.random()*0.7;const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');rect.setAttribute('x',5+i*w);rect.setAttribute('y',5);rect.setAttribute('width',Math.max(w-0.5,1));rect.setAttribute('height',20);rect.setAttribute('fill','#b45309');rect.setAttribute('opacity',v);svg.appendChild(rect);}}
+function reconstruct(d){// blur as d shrinks
+const out=new Array(100);const sigma=Math.max(0.1,4/Math.sqrt(d));
+for(let r=0;r<10;r++)for(let c=0;c<10;c++){let s=0,wsum=0;for(let r2=0;r2<10;r2++)for(let c2=0;c2<10;c2++){const w=Math.exp(-((r-r2)**2+(c-c2)**2)/(2*sigma*sigma));s+=seven[r2*10+c2]*w;wsum+=w;}out[r*10+c]=s/wsum;}return out;}
+function upBottleneck(){const i=+document.getElementById('sliderDim').value;const d=dimVals[i];document.getElementById('valDim').textContent=d;document.getElementById('kpiD').textContent=d;
+const recon=reconstruct(d);
+drawGrid('svgOrig',seven,v=>v?'#1e3a8a':'#fff');
+drawZ('svgZ',d);
+drawGrid('svgRecon',recon,v=>{const g=Math.floor(255*(1-v));return `rgb(${g},${g},${Math.max(g,60)})`;});
+let mse=0;for(let k=0;k<100;k++)mse+=(recon[k]-seven[k])**2;mse/=100;
+document.getElementById('kpiMSE').textContent=mse.toFixed(3);
+const psnr=mse>0?(10*Math.log10(1/mse)).toFixed(1):'∞';
+document.getElementById('kpiPSNR').textContent=psnr;
+document.getElementById('kpiCR').textContent=(100/d).toFixed(1)+'×';
+const L=I18n.get();let desc;
+if(d<=2)desc=L==='zh'?'d 太小：嚴重欠擬合，重構幾乎只剩平均亮度':'d too small: severe underfit; reconstruction is near the mean image';
+else if(d<=8)desc=L==='zh'?'d 適中：保留主結構，細節模糊（合理壓縮）':'d moderate: keeps main structure, blurs details (reasonable compression)';
+else if(d<=32)desc=L==='zh'?'d 較大：重構清晰但壓縮比不高':'d large: sharp reconstruction but low compression ratio';
+else desc=L==='zh'?'d 接近 D：AE 退化為恆等映射，失去壓縮意義':'d ≈ D: AE degenerates to identity map, loses the compression purpose';
+document.getElementById('bnDesc').textContent='d='+d+' · '+desc;}
+document.getElementById('sliderDim').addEventListener('input',upBottleneck);
+document.addEventListener('langchange',upBottleneck);upBottleneck();
+
+// ---------------- Sim 2: reparameterization trick ----------------
+let reparamMode='direct';
+function upReparam(){const mu=+document.getElementById('sliderMu').value;const sig=+document.getElementById('sliderSig').value;
+document.getElementById('valMu').textContent=mu.toFixed(1);document.getElementById('valSig').textContent=sig.toFixed(1);
+const isR=reparamMode==='reparam';
+document.getElementById('btnDirect').classList.toggle('active',!isR);
+document.getElementById('btnReparam').classList.toggle('active',isR);
+// epsilon box visibility
+['epsBox','epsText','epsArr'].forEach(id=>{document.getElementById(id).style.display=isR?'':'none';});
+// sampling node colour
+document.getElementById('samNode').setAttribute('fill',isR?'#16a34a':'#dc2626');
+document.getElementById('samText').textContent=isR?'z = μ+σε':'z ~ N';
+document.getElementById('samMode').textContent=isR?'reparam ✓':'stochastic ✗';
+// gradient flow arrows
+document.getElementById('gradArr1').setAttribute('stroke',isR?'#16a34a':'#dc2626');
+document.getElementById('gradArr1').setAttribute('marker-end',isR?'url(#arrG)':'url(#arrR)');
+document.getElementById('gradArr2').setAttribute('stroke',isR?'#16a34a':'#dc2626');
+document.getElementById('gradArr2').setAttribute('marker-end',isR?'url(#arrG)':'url(#arrR)');
+document.getElementById('gradArr2').setAttribute('opacity',isR?'1':'0.25');
+document.getElementById('gradLabel').setAttribute('fill',isR?'#16a34a':'#dc2626');
+const L=I18n.get();
+document.getElementById('gradLabel').textContent=isR?(L==='zh'?'✓ 梯度沿 (μ,σ) 流回 encoder':'✓ Gradient flows back through (μ,σ) to encoder'):(L==='zh'?'✗ 梯度在 sampling 處斷裂':'✗ Gradient broken at sampling');
+document.getElementById('reparamModeLabel').textContent=isR?(L==='zh'?'模式：reparam（可訓練）':'mode: reparam (trainable)'):(L==='zh'?'模式：直接採樣（不可訓練）':'mode: direct sampling (not trainable)');
+let desc;
+if(!isR){desc=L==='zh'?'❌ 直接 z~N(μ,σ²)：z 是隨機節點，反向到 (μ,σ) 的偏導未定義。encoder 收不到 reconstruction loss 的梯度 → 無法訓練。當前 μ='+mu.toFixed(2)+', σ='+sig.toFixed(2):'❌ Direct z~N(μ,σ²): z is a stochastic node; ∂z/∂μ, ∂z/∂σ undefined; encoder receives no gradient from reconstruction → untrainable. μ='+mu.toFixed(2)+', σ='+sig.toFixed(2);
+}else{desc=L==='zh'?'✓ z = μ+σε: 隨機性外移到 ε（與 μ,σ 無關）。∂z/∂μ=1, ∂z/∂σ=ε。梯度可順著 z 流回 (μ,σ) 再回 encoder → 整個網路可端對端訓練。當前 μ='+mu.toFixed(2)+', σ='+sig.toFixed(2):'✓ z = μ+σε: randomness moved out to ε (independent of μ,σ). ∂z/∂μ=1, ∂z/∂σ=ε. Gradient flows through z back to (μ,σ) and the encoder → fully end-to-end trainable. μ='+mu.toFixed(2)+', σ='+sig.toFixed(2);}
+document.getElementById('reparamDesc').textContent=desc;}
+document.getElementById('btnDirect').addEventListener('click',()=>{reparamMode='direct';upReparam();});
+document.getElementById('btnReparam').addEventListener('click',()=>{reparamMode='reparam';upReparam();});
+document.getElementById('sliderMu').addEventListener('input',upReparam);
+document.getElementById('sliderSig').addEventListener('input',upReparam);
+document.addEventListener('langchange',upReparam);upReparam();
+
+// ---------------- Sim 3: β-VAE ELBO breakdown ----------------
 const vaeChart=new Chart(document.getElementById('vaeChart'),{type:'line',data:{labels:Array.from({length:50},(_,i)=>(i*0.2).toFixed(1)),datasets:[{label:'Reconstruction loss',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.3,fill:false,pointRadius:0},{label:'KL divergence',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.3,fill:false,pointRadius:0},{label:'Total ELBO loss',data:[],borderColor:'#d4a03c',borderDash:[6,4],tension:0.3,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'β'}},y:{title:{display:true,text:'loss (a.u.)'}}}}});
-function upVAE(){const b=+document.getElementById('sliderB').value;document.getElementById('valB').textContent=b.toFixed(1);const betas=Array.from({length:50},(_,i)=>i*0.2);const rec=betas.map(beta=>30+25*beta/(beta+1));const kl=betas.map(beta=>40/(1+beta*0.6));const tot=rec.map((r,i)=>r+betas[i]*kl[i]);vaeChart.data.datasets[0].data=rec;vaeChart.data.datasets[1].data=kl;vaeChart.data.datasets[2].data=tot;vaeChart.update('none');const L=I18n.get();let interp;if(b<0.3)interp=L==='zh'?'β→0：退化為 AE，重構好但潛在空間無結構':'β→0: degenerates to AE — good recon, no structure';else if(b>5)interp=L==='zh'?'β太大：posterior collapse，z 完全與 x 無關':'β too large: posterior collapse, z ignores x';else interp=L==='zh'?'✓ β≈1：標準 VAE 平衡點':'✓ β≈1: standard VAE balance';document.getElementById('vaeDesc').innerHTML='β='+b.toFixed(1)+' · '+interp;}
+function drawLatentScatter(beta){const svg=document.getElementById('svgLatent');svg.innerHTML='';
+// frame
+svg.innerHTML='<rect x="0" y="0" width="400" height="220" fill="#fafafa"/>';
+// determine layout based on beta
+const cx=200,cy=110;
+let pts=[];const colors=['#1d4ed8','#dc2626','#059669','#b45309'];
+for(let cls=0;cls<4;cls++){const baseTheta=cls*Math.PI/2;
+let spread;
+if(beta<0.5){spread=80;}else if(beta<=2){spread=30;}else{spread=Math.max(8,30-(beta-2)*4);}
+// scatter shift: small beta -> far apart, large beta -> collapse to centre
+let shift;
+if(beta<0.5){shift=70;}else if(beta<=2){shift=Math.max(20,55-(beta)*15);}else{shift=Math.max(2,15-(beta-2)*2.5);}
+const ox=Math.cos(baseTheta)*shift,oy=Math.sin(baseTheta)*shift;
+for(let i=0;i<8;i++){const r=Math.random()*spread;const t=Math.random()*Math.PI*2;pts.push({x:cx+ox+r*Math.cos(t),y:cy+oy+r*Math.sin(t),c:colors[cls]});}}
+// prior circle
+svg.innerHTML+=`<circle cx="${cx}" cy="${cy}" r="60" fill="none" stroke="#1a6b5a" stroke-width="1.2" stroke-dasharray="4,3" opacity="0.6"/>`;
+svg.innerHTML+=`<text x="${cx}" y="${cy-65}" text-anchor="middle" font-size="9" fill="#1a6b5a">N(0,I) prior</text>`;
+pts.forEach(p=>{svg.innerHTML+=`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${p.c}" opacity="0.85"/>`;});
+// caption
+let cap;
+if(beta<0.5)cap='β→0: AE-like — sharp clusters, big gaps, no continuity';
+else if(beta<=2)cap='β≈1: standard VAE — overlap softly, smooth interpolation';
+else cap='β≫1: posterior collapse — all classes collapse to N(0,I)';
+svg.innerHTML+=`<text x="200" y="210" text-anchor="middle" font-size="10" fill="#475569">${cap}</text>`;
+}
+function upVAE(){const b=+document.getElementById('sliderB').value;document.getElementById('valB').textContent=b.toFixed(1);const betas=Array.from({length:50},(_,i)=>i*0.2);const rec=betas.map(beta=>30+25*beta/(beta+1));const kl=betas.map(beta=>40/(1+beta*0.6));const tot=rec.map((r,i)=>r+betas[i]*kl[i]);vaeChart.data.datasets[0].data=rec;vaeChart.data.datasets[1].data=kl;vaeChart.data.datasets[2].data=tot;vaeChart.update('none');
+drawLatentScatter(b);
+const L=I18n.get();let interp;if(b<0.3)interp=L==='zh'?'β→0：退化為 AE，重構好但潛在空間無結構':'β→0: degenerates to AE — good recon, no structure';else if(b>5)interp=L==='zh'?'β太大：posterior collapse，z 完全與 x 無關':'β too large: posterior collapse, z ignores x';else interp=L==='zh'?'✓ β≈1：標準 VAE 平衡點':'✓ β≈1: standard VAE balance';document.getElementById('vaeDesc').innerHTML='β='+b.toFixed(1)+' · '+interp;}
 document.getElementById('sliderB').addEventListener('input',upVAE);document.addEventListener('langchange',upVAE);upVAE();
 
-window._QF={zh:{q1_y:'正確！把隨機性外移到 ε，z=μ+σε 對 (μ,σ) 可微。',q1_n:'答案是 C。reparam 是 VAE 能用梯度下降的關鍵。',q2_y:'正確！AE 潛在空間沒有先驗約束，連續性無保證。',q2_n:'答案是 A。VAE 透過 KL 把後驗推向 N(0,I)，賦予潛在空間結構。'},en:{q1_y:'Correct — move randomness to ε; z=μ+σε is differentiable in (μ,σ).',q1_n:'Answer: C. Reparam enables gradient descent on VAEs.',q2_y:'Correct — plain AE has no prior on the latent space.',q2_n:'Answer: A. VAE pushes posterior toward N(0,I) via KL, structuring the latent space.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+// ---------------- FAQ accordion ----------------
+document.querySelectorAll('.faq-q').forEach(q=>{q.addEventListener('click',()=>{q.classList.toggle('open');const a=q.nextElementSibling;if(a&&a.classList.contains('faq-a'))a.classList.toggle('open');});});
+
+// ---------------- Quiz logic ----------------
+window._QF={zh:{
+q1_y:'正確！把隨機性外移到 ε，z=μ+σε 對 (μ,σ) 可微。',q1_n:'答案是 C。reparam 是 VAE 能用梯度下降的關鍵。',
+q2_y:'正確！AE 潛在空間沒有先驗約束，連續性無保證。',q2_n:'答案是 A。VAE 透過 KL 把後驗推向 N(0,I)，賦予潛在空間結構。',
+q3_y:'正確！scRNA-seq counts 是過分散整數，NB / ZINB 才正確。',q3_n:'答案是 D。MSE 把 counts 當 Gaussian 會壓抑高表現基因，scVI 用 NB/ZINB。',
+q4_y:'正確！KL = ½(μ² + σ² − log σ² − 1)，是 VAE 程式碼中那行 KL 的來源。',q4_n:'答案是 C。注意符號：是「−log σ² − 1」不是「+log σ² + 1」。',
+q5_y:'正確！B+C+D 都能緩解 posterior collapse；A（增大 β）反而加劇。',q5_n:'正確答案是 B+C+D。A 是反向操作。',
+q6_y:'正確！VQ-VAE 用 codebook 把連續 z 量化成離散 token，是 ESM3 / AlphaFold 3 的基礎。',q6_n:'答案是 A。VQ-VAE 還是有 decoder、有對應的 commitment loss。',
+q7_y:'正確！Gaussian likelihood 等於對 p(x|z) 做 mean 估計；多模樣本被平均成模糊。',q7_n:'答案是 C。可用 LPIPS / VAE-GAN / VQ-VAE+AR prior / latent diffusion 改善。'
+},en:{
+q1_y:'Correct — move randomness to ε; z=μ+σε is differentiable in (μ,σ).',q1_n:'Answer: C. Reparam enables gradient descent on VAEs.',
+q2_y:'Correct — plain AE has no prior on the latent space.',q2_n:'Answer: A. VAE pushes posterior toward N(0,I) via KL, structuring the latent space.',
+q3_y:'Correct — scRNA-seq counts are overdispersed integers; NB / ZINB are appropriate.',q3_n:'Answer: D. MSE treating counts as Gaussian suppresses highly expressed genes; scVI uses NB/ZINB.',
+q4_y:'Correct! KL = ½(μ² + σ² − log σ² − 1). Source of the KL line in VAE code.',q4_n:'Answer: C. Note signs: it is "−log σ² − 1", not "+log σ² + 1".',
+q5_y:'Correct! B+C+D all mitigate posterior collapse; A (increasing β) makes it worse.',q5_n:'Correct answer: B+C+D. A is the opposite.',
+q6_y:'Correct! VQ-VAE quantizes continuous z into discrete tokens via a codebook — foundation for ESM3 / AlphaFold 3.',q6_n:'Answer: A. VQ-VAE still has a decoder and a commitment loss.',
+q7_y:'Correct! Gaussian likelihood = mean estimation of p(x|z); multimodal samples are averaged into blur.',q7_n:'Answer: C. Mitigations: LPIPS / VAE-GAN / VQ-VAE+AR prior / latent diffusion.'
+}};
+const QF=window._QF||{};
+document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;const multi=q.dataset.multi==='1';q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=multi?true:+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok&&!multi)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
 </script></body></html>

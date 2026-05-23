@@ -1,104 +1,908 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Genomic Sequences — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
-<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html" class=active>Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html" class="active">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 11 / 14</div><h1 data-zh="基因組序列模型" data-en="Genomic Sequence Models">基因組序列模型</h1><p class="subtitle" data-lang="zh">從 DeepBind 到 Enformer / DNABERT-2——CNN 與 Transformer 如何讀懂 DNA。</p><p class="subtitle" data-lang="en">From DeepBind to Enformer / DNABERT-2 — how CNN and Transformer read DNA.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 11 / 14</div><h1 data-zh="基因組序列模型" data-en="Genomic Sequence Models">基因組序列模型</h1><p class="subtitle" data-lang="zh">從 DeepBind 到 Enformer / DNABERT-2 / HyenaDNA / Caduceus / Evo——CNN、Transformer 與 SSM 如何讀懂 DNA 的「語法」。</p><p class="subtitle" data-lang="en">From DeepBind to Enformer / DNABERT-2 / HyenaDNA / Caduceus / Evo — how CNN, Transformer, and SSM read the "grammar" of DNA.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="輸入表示" data-en="INPUT">輸入表示</div><h2 data-zh="DNA 如何餵進神經網路？" data-en="How to feed DNA into a network?">DNA 編碼方式</h2>
-<div data-lang="zh"><p>三種主流做法：</p>
-<ul style="margin-left:24px">
-<li><strong>One-hot：</strong>A=[1000], C=[0100], G=[0010], T=[0001]，N=[¼,¼,¼,¼]。輸入維度 = (L, 4)。1D CNN 標準做法。</li>
-<li><strong>k-mer tokenization：</strong>把序列切成重疊 k-mer（如 k=6 有 4096 個 token），DNABERT 採用。</li>
-<li><strong>BPE / 學習式 tokenization：</strong>Nucleotide Transformer、DNABERT-2 採用，與 NLP 相同。</li>
-</ul></div>
-<div data-lang="en"><p>Three mainstream approaches:</p>
-<ul style="margin-left:24px">
-<li><strong>One-hot:</strong> A=[1000], C=[0100], G=[0010], T=[0001], N=[¼,¼,¼,¼]. Input shape (L, 4). Standard for 1D CNN.</li>
-<li><strong>k-mer tokenization:</strong> split into overlapping k-mers (4096 tokens for k=6). Used by DNABERT.</li>
-<li><strong>BPE / learned tokenization:</strong> used by Nucleotide Transformer and DNABERT-2 (NLP-style).</li>
-</ul></div>
 
-<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>反向互補增強：</strong>DNA 是雙股螺旋，f(seq) 應等於 f(reverse_complement(seq))。把兩股一起餵入、共享權重（reverse-complement equivariant CNN）可顯著提升效能。</div><div data-lang="en"><strong>Reverse-complement augmentation:</strong> DNA is double-stranded; f(seq) should equal f(reverse_complement(seq)). Feeding both strands with shared weights (RC-equivariant CNN) helps a lot.</div></div>
+<!-- ===== Mini TOC ===== -->
+<section class="section"><div class="section-label" data-zh="導覽" data-en="TOC">本章導覽</div>
+<div class="callout tip"><span class="callout-icon">🗺️</span><div data-lang="zh"><strong>本章地圖：</strong>1. 概覽與利害關係 · 2. 歷史脈絡（2013→2024） · 3. DNA 編碼策略 · 4. 互動 1：One-hot · 5. 互動 2：CNN motif 偵測 · 6. 互動 3：感受野計算 · 7. 里程碑模型詳解 · 8. 核心專有名詞 · 9. 變異效應預測 · 10. Foundation models 比較 · 11. 互動 4：變異效應分數 · 12. 生物背景知識 · 13. 常見陷阱 · 14. 案例研究 · 15. 討論點 · 16. 程式碼（4 tabs） · 17. FAQ · 18. 延伸閱讀 · 19. 自我檢測</div><div data-lang="en"><strong>Chapter map:</strong> 1. Overview &amp; stakes · 2. Historical timeline (2013→2024) · 3. DNA encoding · 4. Interactive 1: One-hot · 5. Interactive 2: CNN motif · 6. Interactive 3: Receptive field · 7. Milestone models · 8. Glossary · 9. Variant effect prediction · 10. Foundation models comparison · 11. Interactive 4: Variant effect score · 12. Biology background · 13. Pitfalls · 14. Case studies · 15. Discussion · 16. Code (4 tabs) · 17. FAQ · 18. Further reading · 19. Self-check</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="里程碑" data-en="MILESTONES">里程碑</div><h2 data-zh="關鍵模型演進" data-en="Key Models Timeline">關鍵模型</h2>
+<!-- ===== Section 1: 概覽 ===== -->
+<section class="section"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽：為什麼 DL 適合基因組</div><h2 data-zh="DL 為何主宰基因組學？" data-en="Why DL dominates genomics?">DL 主宰基因組的三大理由</h2>
 
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">DeepBind (2015) — TF/RBP 結合特異性</button>
-<div class="accordion-body"><p data-lang="zh">第一個用 CNN 預測 TF/RBP 結合位的代表作（Alipanahi et al., Nat. Biotech.）。架構極簡：1 層 conv + max-pool + FC。filter 可直接視覺化為 motif，匹配實驗 PWM。</p><p data-lang="en">First landmark CNN for TF/RBP binding (Alipanahi et al., Nat. Biotech.). Simple: 1 conv + max-pool + FC. Filters visualize as motifs matching experimental PWMs.</p></div></div>
+<div data-lang="zh"><p>人類基因組約 30 億 bp，其中 <strong>編碼蛋白質的部分僅約 1–2%</strong>，剩餘 98% 屬於非編碼 (non-coding) 區域——啟動子、增強子、絕緣子、剪接訊號、RNA 元件、結構性 RNA 等。每個個體相對於參考基因組約有 <strong>4–5 百萬個變異</strong>（SNV + small indels），其中超過 <strong>100,000 個落在調控元件</strong>，但傳統位置權重矩陣 (PWM) 與專家規則只能解釋極小部分。深度學習成為破解非編碼變異「黑暗物質」的主力工具。</p>
+<p>三個主要理由：</p>
+<ol style="margin-left:24px;line-height:1.85">
+<li><strong>資料量足夠 (data-rich)：</strong>ENCODE、Roadmap Epigenomics、4D Nucleome、GTEx v8、UK Biobank WGS 提供數十 TB 標註好的訓練資料；CRISPR-screen 與 MPRA 為函式驗證提供金標準。</li>
+<li><strong>「語法」存在但難寫規則：</strong>DNA 的調控語法有方向性、組合性、距離依賴（enhancer-promoter 可達 1 Mb），但「規則」無人能完整描述。CNN/Transformer 自動學出 motif 與其組合方式。</li>
+<li><strong>監督訊號豐富：</strong>每個 base 都可標註是否為 TF binding、ATAC peak、splice site、histone mark。多任務學習 (multi-task learning) 把這數百個訊號當成 multi-head output，模型一次訓練學會所有 epigenome track。</li>
+</ol></div>
 
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">DeepSEA (2015) — 非編碼變異功能注釋</button>
-<div class="accordion-body"><p data-lang="zh">3 層 CNN，輸入 1000bp DNA，輸出 919 個 chromatin features (TF binding, DHS, histone marks)。能預測非編碼變異對表觀基因組的影響（Zhou & Troyanskaya, Nat. Methods）。</p><p data-lang="en">3-layer CNN, 1000bp DNA → 919 chromatin features (TF binding, DHS, histone marks). Predicts non-coding variant effects on the epigenome (Zhou & Troyanskaya, Nat. Methods).</p></div></div>
+<div data-lang="en"><p>The human genome is ~3 Gbp, but only <strong>1–2% codes for proteins</strong>; the remaining 98% is non-coding — promoters, enhancers, insulators, splice signals, RNA elements. Each individual carries <strong>4–5 million variants</strong> versus the reference, of which <strong>more than 100,000 land in regulatory elements</strong>. Traditional position weight matrices (PWMs) and expert rules explain only a tiny fraction. Deep learning has become the main tool for cracking this non-coding "dark matter".</p>
+<p>Three key reasons:</p>
+<ol style="margin-left:24px;line-height:1.85">
+<li><strong>Data is abundant:</strong> ENCODE, Roadmap Epigenomics, 4D Nucleome, GTEx v8, UK Biobank WGS provide tens of TB of labelled training data; CRISPR screens and MPRA give gold-standard functional readouts.</li>
+<li><strong>Grammar exists but is hard to hand-write:</strong> regulatory grammar is directional, combinatorial, distance-dependent (enhancer-promoter loops span up to 1 Mb). CNN/Transformer learns the motifs and their combinations automatically.</li>
+<li><strong>Rich supervision:</strong> every base can be labelled with TF binding, ATAC peaks, splice sites, histone marks. Multi-task heads let one model learn hundreds of tracks at once.</li>
+</ol></div>
 
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">Basenji / Basset (2018-2019) — 長序列轉錄預測</button>
-<div class="accordion-body"><p data-lang="zh">用 dilated convolution 擴大感受野到 40 kb，預測組織特異性轉錄活性與 CAGE 訊號。</p><p data-lang="en">Use dilated convolutions to enlarge receptive field to 40 kb; predict tissue-specific transcription and CAGE signals.</p></div></div>
+<div class="analogy-box"><h4 data-lang="zh">直覺類比：DL = 會讀小說的偵探</h4><h4 data-lang="en">Analogy: DL = a detective who reads novels</h4>
+<p data-lang="zh">傳統方法 (PWM, MaxEntScan) 像查字典——逐字比對，看到 <code>GATA</code> 就猜是 GATA1 TF，看到 <code>GT…AG</code> 就猜是 splice site。但真實調控更像小說：同一個字 (motif) 出現在不同段落 (context) 意思不同；遠距的兩個字會互相呼應 (long-range interaction)；標點符號 (chromatin state) 改變語氣 (activity)。深度學習偵探把整段「小說」（10 kb–1 Mb 序列）讀完，才下結論「這個變異會打斷剪接」。</p>
+<p data-lang="en">Classical methods (PWM, MaxEntScan) are dictionary lookups — see <code>GATA</code>, predict GATA1; see <code>GT…AG</code>, predict splice. But real regulation is more like a novel: the same word (motif) means different things in different paragraphs (context); distant words echo each other (long-range interactions); punctuation (chromatin state) changes mood (activity). A DL detective reads the whole "novel" (10 kb–1 Mb of sequence) before concluding "this variant disrupts splicing".</p></div>
 
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">SpliceAI (2019, Cell) — Cryptic splice variants</button>
-<div class="accordion-body"><p data-lang="zh">32 層 dilated CNN (10 kb 上下文)，輸出每個位置成為 splice donor/acceptor 的機率。預測能力遠勝 MaxEntScan，被 ClinGen 採用作為基因檢測支援。</p><p data-lang="en">32-layer dilated CNN with 10 kb context, predicts splice donor/acceptor probability per position. Vastly outperforms MaxEntScan; adopted by ClinGen for variant interpretation.</p></div></div>
-
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">Enformer (2021, Nat. Methods) — Transformer 看 100 kb</button>
-<div class="accordion-body"><p data-lang="zh">CNN 前端 + Transformer 後端：196 kb 輸入，128 bp 解析度，預測 5,313 個人類 + 1,643 個小鼠 epigenome tracks。把人類 enhancer-promoter 互動寫進 DNA 序列模型，並在 eQTL 預測上達 SOTA（Avsec et al., DeepMind）。</p><p data-lang="en">CNN front-end + Transformer back-end: 196 kb input at 128 bp resolution → 5,313 human + 1,643 mouse epigenome tracks. Encodes enhancer-promoter interactions directly from DNA; SOTA on eQTL prediction (Avsec et al., DeepMind).</p></div></div>
-
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">DNABERT-2 (2024) — 高效基礎模型</button>
-<div class="accordion-body"><p data-lang="zh">用 BPE tokenization 取代 k-mer，BERT 架構但模型大小較 NT 小 21×、GPU 時數少 92×，效能相當。</p><p data-lang="en">Uses BPE instead of k-mers; BERT-style but 21× smaller and 92× cheaper than Nucleotide Transformer with similar accuracy.</p></div></div>
-
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">Nucleotide Transformer (2024, Nat. Methods) — 50M–2.5B 參數</button>
-<div class="accordion-body"><p data-lang="zh">InstaDeep 推出 50M–2.5B 參數的基礎模型系列，預訓練資料整合 3,202 人類基因組 + 850 多物種基因組。在 promoter、splice site 等 18 個任務上達 SOTA。</p><p data-lang="en">Family of 50M–2.5B parameter foundation models pretrained on 3,202 human genomes + 850 species. SOTA on 18 downstream tasks including promoter and splice site prediction.</p></div></div>
-
-<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');">HyenaDNA / Caduceus — 處理 million-bp 長距</button>
-<div class="accordion-body"><p data-lang="zh">用 Hyena (long convolution) 取代 attention，把 context 拉到 1M bp，計算成本線性。Caduceus 加上 reverse-complement equivariance。</p><p data-lang="en">Replace attention with Hyena (long convolutions) for million-bp context at linear cost. Caduceus adds RC-equivariance.</p></div></div>
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>但黑盒子代價真實：</strong>DL 模型解釋性遠不如 PWM。臨床應用必須 (1) 報告校準分數而非二元判定 (2) 提供 in silico mutagenesis 圖 (3) 對照實驗驗證高風險預測。SpliceAI 被 ClinGen 採用，但仍要求人工複核高 △-score 變異。</div><div data-lang="en"><strong>But the black-box cost is real:</strong> DL is far less interpretable than PWMs. Clinical use must (1) report calibrated scores, not binary calls (2) provide in silico mutagenesis maps (3) wet-lab confirm high-risk predictions. SpliceAI is adopted by ClinGen but high △-score variants still need expert review.</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="序列 motif 偵測" data-en="Sequence Motif Detection">CNN 偵測 motif</h2>
-<div data-lang="zh"><p>產生含「隱藏 motif」的隨機序列，調整 CNN filter 滑窗位置看 activation score。</p></div>
-<div data-lang="en"><p>Generate a random sequence with a hidden motif; slide the CNN filter to see activation scores.</p></div>
+<!-- ===== Section 2: 歷史脈絡 ===== -->
+<section class="section"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史脈絡</div><h2 data-zh="2013→2024 演進時間軸" data-en="2013→2024 Evolution Timeline">演進時間軸</h2>
+
+<div data-lang="zh"><p>基因組 DL 的十年發展可分為四個階段：<strong>(A) PWM 之外的覺醒 (2013–2014)</strong>、<strong>(B) CNN 黃金期 (2015–2019)</strong>、<strong>(C) Transformer 與長距 (2021)</strong>、<strong>(D) Foundation model 時代 (2023–2024)</strong>。</p></div>
+<div data-lang="en"><p>A decade in four phases: <strong>(A) Beyond PWM awakening (2013–2014)</strong>, <strong>(B) Golden age of CNN (2015–2019)</strong>, <strong>(C) Transformer &amp; long range (2021)</strong>, <strong>(D) Foundation-model era (2023–2024)</strong>.</p></div>
+
+<div class="timeline">
+<div class="timeline-item"><span class="level-tag beg">2013</span><strong>Beer &amp; Tavazoie</strong> — k-mer SVM 預測 tissue-specific expression (Cell)，證明 sequence-only ML 可解碼調控元件。</div>
+<div class="timeline-item milestone"><span class="level-tag int">2015</span><strong>DeepBind</strong> (Alipanahi et al., Nat. Biotech.) — 第一個用 CNN 取代 PWM 的 TF/RBP binding 模型，filter 可直接視覺化為 motif。</div>
+<div class="timeline-item milestone"><span class="level-tag int">2015</span><strong>DeepSEA</strong> (Zhou &amp; Troyanskaya, Nat. Methods) — 3 層 CNN，1000 bp → 919 chromatin features，首度示範非編碼變異功能預測。</div>
+<div class="timeline-item"><span class="level-tag int">2016</span><strong>Basset</strong> (Kelley et al., Genome Res.) — CNN 預測 164 cell types 的 DNase 可及性，把 epigenome 預測規模化。</div>
+<div class="timeline-item"><span class="level-tag int">2018</span><strong>Basenji</strong> (Kelley et al., Genome Res.) — dilated CNN 擴大 RF 至 40 kb，預測 CAGE 與 RNA-seq tracks。</div>
+<div class="timeline-item milestone"><span class="level-tag adv">2019</span><strong>SpliceAI</strong> (Jaganathan et al., Cell) — 32 層 dilated ResNet，10 kb 上下文預測 cryptic splice，遠勝 MaxEntScan，被 ClinGen 採用。</div>
+<div class="timeline-item milestone"><span class="level-tag adv">2021</span><strong>Enformer</strong> (Avsec et al., Nat. Methods, DeepMind) — CNN + Transformer，196 kb 上下文，128 bp 解析度，eQTL 預測 SOTA。</div>
+<div class="timeline-item"><span class="level-tag int">2021</span><strong>DNABERT</strong> (Ji et al., Bioinformatics) — k-mer tokenization + BERT pretraining，首個 DNA 基礎模型。</div>
+<div class="timeline-item"><span class="level-tag adv">2023</span><strong>HyenaDNA</strong> (Nguyen et al., NeurIPS) — long convolution (Hyena) 取代 attention，context 拉到 <strong>1 M bp</strong>，計算成本線性。</div>
+<div class="timeline-item"><span class="level-tag adv">2024</span><strong>DNABERT-2</strong> (Zhou et al., ICLR) — BPE 取代 k-mer，21× 小於 NT，效能相當。</div>
+<div class="timeline-item milestone"><span class="level-tag adv">2024</span><strong>Nucleotide Transformer</strong> (Dalla-Torre et al., Nat. Methods, InstaDeep) — 50M–2.5B 參數 foundation model，3,202 人類 + 850 物種預訓練。</div>
+<div class="timeline-item"><span class="level-tag adv">2024</span><strong>Caduceus</strong> (Schiff et al., ICML) — RC-equivariant SSM (Mamba)，雙鏈對稱性內建於架構。</div>
+<div class="timeline-item"><span class="level-tag adv">2024</span><strong>Evo</strong> (Nguyen et al., Science / Arc Institute) — StripedHyena 架構，生成式模型可寫整段基因組，包括 CRISPR-Cas systems。</div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">📈</span><div data-lang="zh"><strong>整體趨勢：</strong>(1) Context 從 1 kb → 100 kb → 1 Mb，反映「調控是長距的」共識；(2) 任務從 single-task → multi-task → foundation pretraining；(3) 架構從 1D CNN → dilated CNN → CNN+Transformer → SSM/Mamba；(4) 從判別式 (discriminative) 走向生成式 (generative)。</div><div data-lang="en"><strong>Overall trend:</strong> (1) Context: 1 kb → 100 kb → 1 Mb (regulation is long range); (2) tasks: single-task → multi-task → foundation pretraining; (3) architectures: 1D CNN → dilated → CNN+Transformer → SSM/Mamba; (4) discriminative → generative.</div></div>
+</section>
+
+<!-- ===== Section 3: DNA 編碼策略 ===== -->
+<section class="section"><div class="section-label" data-zh="編碼" data-en="ENCODING">DNA 編碼策略</div><h2 data-zh="DNA 如何餵進神經網路？" data-en="How to feed DNA into a network?">三種主流編碼</h2>
+
+<div data-lang="zh"><p>「DNA 怎麼 tokenize？」是基因組 DL 第一個關鍵設計決定，直接影響架構選擇、context 長度、變異敏感性。</p>
+<ul style="margin-left:24px;line-height:1.85">
+<li><span class="level-tag beg"></span><strong>One-hot (4-channel)：</strong>A=[1000], C=[0100], G=[0010], T=[0001]，N=[¼,¼,¼,¼]。輸入維度 = (L, 4)。1D CNN 標準做法。優點：每個 nucleotide 一格，base-level 解析度，變異效應計算直觀。缺點：序列長則記憶體大；不適合超長 context (&gt;100 kb)。</li>
+<li><span class="level-tag int"></span><strong>k-mer tokenization：</strong>把序列切成重疊或不重疊 k-mer（如 k=6 共 4⁶ = 4096 個 token），DNABERT (k=3,4,5,6) 採用。優點：詞彙量小、與 NLP 工具相容。缺點：(1) 重疊 k-mer 會在 token 之間洩漏資訊 (k-mer leakage)，(2) 點突變影響 k 個 token 而非 1，(3) 序列長度只壓縮 k× 但變異稀釋。</li>
+<li><span class="level-tag adv"></span><strong>BPE (Byte-Pair Encoding)：</strong>DNABERT-2、Nucleotide Transformer 採用。資料驅動學出 token (典型 4096–32768)，平均 5–9 bp 一個 token。優點：壓縮率高、序列縮短 5×–9×、可訓更長 context。缺點：variant-token 對應變複雜，需 sub-token attribution。</li>
+<li><span class="level-tag adv"></span><strong>Char-level + 長卷積 (HyenaDNA, Caduceus)：</strong>不 tokenize，直接 char-by-char + long convolution / state-space。優點：base-level 解析度 + 1 M bp context。代價：訓練計算量大。</li>
+</ul></div>
+
+<div data-lang="en"><p>"How to tokenize DNA?" is the first key design decision in genomic DL, directly shaping architecture, context length, and variant sensitivity.</p>
+<ul style="margin-left:24px;line-height:1.85">
+<li><strong>One-hot (4-channel):</strong> standard for 1D CNN. Base-level resolution, direct variant effect. Memory heavy for &gt;100 kb context.</li>
+<li><strong>k-mer:</strong> overlapping k-mers (4096 tokens for k=6). Used by DNABERT. Suffers from (1) k-mer leakage, (2) point mutations hit k tokens, (3) only ~k× compression.</li>
+<li><strong>BPE:</strong> DNABERT-2 / NT — data-driven, 4096–32768 tokens averaging 5–9 bp each. 5–9× compression enables longer context, but variant-to-token mapping is harder.</li>
+<li><strong>Char-level + long conv (HyenaDNA, Caduceus):</strong> no tokenization; char-by-char + long convolution / SSM. Base-level + 1 Mbp context.</li>
+</ul></div>
+
+<div class="compare-twoside">
+<div class="compare-side">
+<h4 data-lang="zh">One-hot — 適合 CNN</h4><h4 data-lang="en">One-hot — for CNN</h4>
+<ul data-lang="zh" style="margin-left:18px;font-size:.92rem">
+<li>輸入 shape: (4, L)</li>
+<li>變異 = 改一個欄位 (one column flip)</li>
+<li>RC-equivariant 容易實現 (反轉+通道交換)</li>
+<li>記憶體 4×L bytes，10 kb 僅 40 KB</li>
+<li>適用：DeepBind, DeepSEA, Basenji, SpliceAI, Enformer 前端</li>
+</ul>
+<ul data-lang="en" style="margin-left:18px;font-size:.92rem">
+<li>Input shape: (4, L)</li>
+<li>Variant = single column flip</li>
+<li>Easy RC-equivariance (flip + channel swap)</li>
+<li>4×L bytes, 10 kb = 40 KB</li>
+<li>Used by: DeepBind, DeepSEA, Basenji, SpliceAI, Enformer front-end</li>
+</ul>
+</div>
+<div class="compare-side">
+<h4 data-lang="zh">BPE — 適合 Transformer</h4><h4 data-lang="en">BPE — for Transformer</h4>
+<ul data-lang="zh" style="margin-left:18px;font-size:.92rem">
+<li>vocab size: 4096–32768</li>
+<li>平均壓縮 5–9×：10 kb ≈ 1.5 k tokens</li>
+<li>支援 attention，能拉長 context</li>
+<li>變異 → sub-token 重新分割（複雜）</li>
+<li>適用：DNABERT-2, Nucleotide Transformer, Evo</li>
+</ul>
+<ul data-lang="en" style="margin-left:18px;font-size:.92rem">
+<li>Vocab: 4096–32768</li>
+<li>5–9× compression: 10 kb ≈ 1.5 k tokens</li>
+<li>Compatible with attention, longer context</li>
+<li>Variants re-segment sub-tokens (tricky)</li>
+<li>Used by: DNABERT-2, NT, Evo</li>
+</ul>
+</div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>反向互補增強 (RC augmentation)：</strong>DNA 是雙股螺旋，f(seq) 應等於 f(reverse_complement(seq))。三種做法：(1) 訓練時隨機選一股；(2) 兩股都 forward 取平均；(3) 架構內建 RC-equivariance (Bartoszewicz 2020, Mallet 2023, Caduceus 2024)。實證：對 TF binding/ATAC 任務可提升 1–3% AUC，且減少模型參數量一半。</div><div data-lang="en"><strong>Reverse-complement augmentation:</strong> DNA is double-stranded, f(seq) should equal f(rev_comp(seq)). Three approaches: (1) random strand per batch; (2) forward both strands and average; (3) RC-equivariant architecture (Bartoszewicz 2020, Mallet 2023, Caduceus 2024). Improves TF/ATAC AUC by 1–3% and can halve parameters.</div></div>
+</section>
+
+<!-- ===== Interactive 1: One-hot ===== -->
+<section class="section"><div class="section-label" data-zh="互動 1" data-en="DEMO 1">互動模擬 1：DNA → one-hot 編碼</div><h2 data-zh="親手把序列變成 (4, L) 矩陣" data-en="Encode a sequence into a (4, L) matrix">One-hot encoder &amp; 反向互補</h2>
+
+<div data-lang="zh"><p>輸入一段 DNA（可用預設），即時顯示 one-hot 編碼矩陣與反向互補序列。觀察重點：(1) 每欄只有一個 1，其餘為 0；(2) reverse complement = 反轉序列 + A↔T、C↔G 互換 = 矩陣垂直翻轉 + 水平翻轉。</p></div>
+<div data-lang="en"><p>Type a DNA sequence (or use a preset) to see the one-hot matrix and the reverse complement. Note: (1) each column has exactly one 1; (2) reverse complement = reverse + A↔T, C↔G swap = vertical flip + horizontal flip of the matrix.</p></div>
+
 <div class="interactive-panel">
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+<button onclick="loadPreset(0)" class="btn-small">CRE: TGACGTCA</button>
+<button onclick="loadPreset(1)" class="btn-small">GATA: AGATAA</button>
+<button onclick="loadPreset(2)" class="btn-small">E-box: CACGTG</button>
+<button onclick="loadPreset(3)" class="btn-small">Splice donor: GTAAGT</button>
+<button onclick="loadPreset(4)" class="btn-small">Random 20 bp</button>
+</div>
+<label data-zh="輸入序列 (A/C/G/T/N，最長 40bp)" data-en="Input sequence (A/C/G/T/N, max 40bp)" style="font-size:.85rem;color:var(--c-ink-light)">輸入序列</label>
+<input type="text" id="seqInput" value="TGACGTCA" maxlength="40" style="width:100%;font-family:var(--font-mono);padding:8px;border:1px solid var(--c-border-light);border-radius:6px;margin-top:6px;letter-spacing:.15em">
+<div id="oneHotOut" style="margin-top:14px;overflow-x:auto"></div>
+<div id="rcOut" style="margin-top:10px;font-family:var(--font-mono);font-size:.9rem;background:var(--c-bg-alt);padding:10px;border-radius:6px"></div>
+</div>
+<style>
+.btn-small{padding:5px 10px;font-size:.78rem;background:var(--c-accent-light);color:var(--c-accent-dark);border:1px solid var(--c-accent);border-radius:5px;cursor:pointer;font-family:var(--font-mono)}
+.btn-small:hover{background:var(--c-accent);color:#fff}
+.oh-table{border-collapse:collapse;font-family:var(--font-mono);font-size:.82rem}
+.oh-table td{border:1px solid var(--c-border-light);padding:3px 7px;text-align:center;width:24px;height:22px}
+.oh-table .row-label{background:var(--c-accent-dark);color:#fff;font-weight:700}
+.oh-table td.one{background:var(--c-accent);color:#fff;font-weight:700}
+.oh-table td.col-base{background:var(--c-accent-light);font-weight:700;color:var(--c-accent-dark)}
+.timeline-item{position:relative;padding:10px 0 10px 8px;color:var(--c-ink-light);font-size:.93rem;line-height:1.65}
+.timeline-item::before{content:'';position:absolute;left:-28px;top:18px;width:11px;height:11px;background:var(--c-accent);border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px var(--c-accent)}
+.timeline-item.milestone::before{background:var(--c-highlight);box-shadow:0 0 0 2px var(--c-highlight);width:14px;height:14px;left:-29px;top:17px}
+.timeline-item strong{color:var(--c-ink)}
+.compare-side{background:var(--c-surface);border:1px solid var(--c-border-light);border-radius:var(--radius);padding:16px 18px}
+.compare-side h4{font-family:var(--font-display);font-size:1rem;color:var(--c-accent-dark);margin-bottom:10px}
+</style>
+</section>
+
+<!-- ===== Interactive 2: CNN motif detection (EXPANDED) ===== -->
+<section class="section"><div class="section-label" data-zh="互動 2" data-en="DEMO 2">互動模擬 2：CNN 偵測 motif</div><h2 data-zh="挑 motif、看 filter 找到它" data-en="Pick a motif, watch the filter find it">CNN motif scanner</h2>
+
+<div data-lang="zh"><p>選擇要插入序列的 motif，調整 filter 滑窗位置觀察 activation。CNN 在訓練後 filter 通常與真實 PWM 對齊；這個 demo 用 hard-match 簡化。觀察重點：(1) motif 位置 activation 達到峰值；(2) 隨機序列也偶爾「假陽性」匹配——CNN 需多層才能區分；(3) 換 motif 後重新生成序列。</p></div>
+<div data-lang="en"><p>Choose a motif to embed, slide the filter window, and watch activation peak. Trained CNN filters typically align with real PWMs; this demo uses hard match for clarity. Note: (1) activation peaks at motif position; (2) random sequences sometimes show false positives — deep CNNs resolve this; (3) switching motif regenerates the sequence.</p></div>
+
+<div class="interactive-panel">
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+<button onclick="setMotif('TGACGTCA','CRE / AP-1')" class="btn-small">CRE (TGACGTCA)</button>
+<button onclick="setMotif('AGATAAG','GATA')" class="btn-small">GATA (AGATAAG)</button>
+<button onclick="setMotif('CACGTG','E-box / MYC')" class="btn-small">E-box (CACGTG)</button>
+<button onclick="setMotif('TATAAA','TATA-box')" class="btn-small">TATA (TATAAA)</button>
+<button onclick="setMotif('GGGCGG','Sp1 / GC-box')" class="btn-small">Sp1 (GGGCGG)</button>
+</div>
+<div id="currentMotifLabel" style="font-size:.85rem;color:var(--c-accent-dark);margin-bottom:8px;font-weight:600"></div>
 <div style="margin-bottom:10px;font-size:.85rem;font-family:var(--font-mono);overflow-x:auto;white-space:nowrap;padding:8px;background:#f3f0e8;border-radius:6px" id="seqShow"></div>
 <div class="slider-group"><label data-zh="Filter 位置" data-en="Filter position">Filter 位置 <span id="valPos">0</span></label><input type="range" id="sliderPos" min="0" max="92" value="0" step="1"></div>
-<div id="motifDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
-<div class="chart-container" style="height:200px;"><canvas id="motifChart"></canvas></div>
-</div></section>
-
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (one-hot + 1D CNN)</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow (Basenji-like)</button><button class="code-tab-btn" onclick="switchTab(this,'hf1')">HuggingFace (DNABERT-2)</button></div>
-<div class="code-tab-content active" id="pt1"><pre><span class="kw">def</span> <span class="func">one_hot</span>(seq):
-    m = {<span class="str">'A'</span>:<span class="num">0</span>,<span class="str">'C'</span>:<span class="num">1</span>,<span class="str">'G'</span>:<span class="num">2</span>,<span class="str">'T'</span>:<span class="num">3</span>}
-    x = torch.<span class="func">zeros</span>(<span class="num">4</span>, <span class="func">len</span>(seq))
-    <span class="kw">for</span> i,b <span class="kw">in</span> <span class="func">enumerate</span>(seq): x[m[b], i] = <span class="num">1</span>
-    <span class="kw">return</span> x
-
-<span class="kw">class</span> <span class="func">SpliceAILike</span>(nn.Module):
-    <span class="kw">def</span> __init__(self):
-        <span class="func">super</span>().__init__()
-        self.stem = nn.<span class="func">Conv1d</span>(<span class="num">4</span>, <span class="num">64</span>, <span class="num">11</span>, padding=<span class="num">5</span>)
-        self.blocks = nn.<span class="func">ModuleList</span>([
-            nn.<span class="func">Conv1d</span>(<span class="num">64</span>, <span class="num">64</span>, <span class="num">11</span>, padding=d*<span class="num">5</span>, dilation=d)   <span class="comment"># 擴張卷積</span>
-            <span class="kw">for</span> d <span class="kw">in</span> [<span class="num">1</span>,<span class="num">4</span>,<span class="num">10</span>,<span class="num">25</span>]
-        ])
-        self.head = nn.<span class="func">Conv1d</span>(<span class="num">64</span>, <span class="num">3</span>, <span class="num">1</span>)              <span class="comment"># [neither, donor, acceptor]</span>
-    <span class="kw">def</span> <span class="func">forward</span>(self, x):
-        h = torch.<span class="func">relu</span>(self.<span class="func">stem</span>(x))
-        <span class="kw">for</span> b <span class="kw">in</span> self.blocks: h = h + torch.<span class="func">relu</span>(b(h))    <span class="comment"># residual</span>
-        <span class="kw">return</span> self.<span class="func">head</span>(h).<span class="func">softmax</span>(<span class="num">1</span>)</pre></div>
-<div class="code-tab-content" id="tf1"><pre><span class="comment"># Basenji-style: CNN → dilated CNN → 預測 epigenome tracks</span>
-inputs = tf.keras.<span class="func">Input</span>((<span class="num">131072</span>, <span class="num">4</span>))           <span class="comment"># 128 kb DNA</span>
-x = layers.<span class="func">Conv1D</span>(<span class="num">256</span>, <span class="num">15</span>, padding=<span class="str">'same'</span>)(inputs)
-x = layers.<span class="func">MaxPool1D</span>(<span class="num">8</span>)(x)
-<span class="kw">for</span> d <span class="kw">in</span> [<span class="num">1</span>,<span class="num">2</span>,<span class="num">4</span>,<span class="num">8</span>,<span class="num">16</span>,<span class="num">32</span>]:
-    h = layers.<span class="func">Conv1D</span>(<span class="num">256</span>, <span class="num">3</span>, dilation_rate=d, padding=<span class="str">'same'</span>, activation=<span class="str">'gelu'</span>)(x)
-    x = layers.<span class="func">Add</span>()([x, h])
-outputs = layers.<span class="func">Conv1D</span>(<span class="num">5313</span>, <span class="num">1</span>, activation=<span class="str">'softplus'</span>)(x)
-model = tf.keras.<span class="func">Model</span>(inputs, outputs)</pre></div>
-<div class="code-tab-content" id="hf1"><pre><span class="kw">from</span> transformers <span class="kw">import</span> AutoTokenizer, AutoModel
-tok = AutoTokenizer.<span class="func">from_pretrained</span>(<span class="str">"zhihan1996/DNABERT-2-117M"</span>)
-m   = AutoModel.<span class="func">from_pretrained</span>(<span class="str">"zhihan1996/DNABERT-2-117M"</span>, trust_remote_code=<span class="kw">True</span>)
-seq = <span class="str">"ATCGGATTACAATGCCATTGAGC..."</span>
-inp = tok(seq, return_tensors=<span class="str">"pt"</span>)
-emb = m(**inp).last_hidden_state         <span class="comment"># (1, L, 768)</span></pre></div></div>
+<div id="motifDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-top:6px"></div>
+<div class="chart-container" style="height:220px;"><canvas id="motifChart"></canvas></div>
+</div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<!-- ===== Interactive 3: Receptive field calculator ===== -->
+<section class="section"><div class="section-label" data-zh="互動 3" data-en="DEMO 3">互動模擬 3：感受野計算 (dilated CNN)</div><h2 data-zh="SpliceAI 如何用 32 層達到 10 kb 上下文？" data-en="How does SpliceAI achieve 10 kb context in 32 layers?">Dilated 感受野計算機</h2>
+
+<div data-lang="zh"><p>普通 CNN 第 N 層感受野 = (kernel - 1) × N + 1，要達 10 kb 上下文 (k=11) 需 ~1000 層。Dilated convolution 把 kernel 元素之間插入 (d-1) 個 0，感受野隨 d 指數放大：<code>RF = 1 + Σ (kernel-1) × dilation_l</code>。SpliceAI 的設計：32 層 ResBlocks，dilations = [1,1,1,1, 4,4,4,4, 10,10,10,10, 25,25,25,25]，kernel=11，每組 4 層 → RF ≈ 10 kbp，每層僅 64 channels。試試調整參數看 RF 變化。</p></div>
+<div data-lang="en"><p>Plain CNN RF at layer N = (kernel - 1) × N + 1; reaching 10 kb with k=11 needs ~1000 layers. Dilated conv inserts (d-1) zeros between kernel taps, RF grows exponentially: <code>RF = 1 + Σ (kernel-1) × dilation_l</code>. SpliceAI's design: 32 ResBlocks, dilations = [1,1,1,1, 4,4,4,4, 10,10,10,10, 25,25,25,25], kernel=11 → RF ≈ 10 kbp with only 64 channels per layer. Try the sliders.</p></div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="Kernel size k" data-en="Kernel size k">Kernel size: <span id="rfK">11</span></label><input type="range" id="sliderRfK" min="3" max="21" value="11" step="2"></div>
+<div class="slider-group"><label data-zh="ResBlock 數 N (每組 4 層)" data-en="Number of blocks N (4 per group)">N: <span id="rfN">32</span></label><input type="range" id="sliderRfN" min="4" max="64" value="32" step="4"></div>
+<div class="slider-group"><label data-zh="最大 dilation (d_max)" data-en="Max dilation (d_max)">d_max: <span id="rfD">25</span></label><input type="range" id="sliderRfD" min="1" max="100" value="25" step="1"></div>
+<div id="rfResult" style="background:var(--c-accent-light);padding:14px 18px;border-radius:8px;margin-top:14px;font-size:.95rem;color:var(--c-accent-dark);line-height:1.7"></div>
+<div class="chart-container" style="height:220px;margin-top:14px"><canvas id="rfChart"></canvas></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">📐</span><div data-lang="zh"><strong>記憶法：</strong>普通 CNN 是「土法走路」，每層只多看 (k-1)；dilated 是「跳格子」，每層看 (k-1)×d 個位置。SpliceAI 的對稱 dilation pattern [1,4,10,25] 是經驗最佳，使 RF 平緩擴張且避免 gridding artifact (連續高 dilation 會有 checkerboard 漏洞)。</div><div data-lang="en"><strong>Mnemonic:</strong> Plain CNN "walks" (k-1) more per layer; dilated "hops" (k-1)×d. SpliceAI's symmetric pattern [1,4,10,25] is empirically best — smooth RF expansion and avoids gridding artifact (continuous high dilation leaves checkerboard holes).</div></div>
+</section>
+
+<!-- ===== Section: 里程碑模型詳解 ===== -->
+<section class="section"><div class="section-label" data-zh="里程碑" data-en="MILESTONES">里程碑模型詳解</div><h2 data-zh="關鍵模型深入解析" data-en="Deep dive: key models">10 個關鍵模型深入</h2>
+
+<div data-lang="zh"><p>以下 10 個模型涵蓋從 1 層 CNN 到 1 Mbp 生成式基礎模型的完整光譜。每個模型按 <strong>動機 / 架構 / 訓練資料 / 關鍵結果 / 限制</strong> 五個面向說明。</p></div>
+<div data-lang="en"><p>The 10 models below cover the full spectrum from 1-layer CNN to 1 Mbp generative foundation models. Each is broken down into <strong>motivation / architecture / training data / key results / limitations</strong>.</p></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag int"></span>DeepBind (Alipanahi et al., Nat. Biotech. 2015) — TF / RBP binding</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>PWM 對單一 TF 都需要繁瑣的對齊與背景校正，且僅捕捉 position-independent additive 訊號。CNN 的 convolution 操作天然就是「滑動 PWM」，再加上 max-pool 與 FC 學出非線性組合。</p>
+<p><strong>架構：</strong>1 層 conv (16–32 filters, k=24) → ReLU → global max-pool → 2 層 FC → sigmoid。約 5 萬參數，可在單張 GPU 上 1 小時訓完。</p>
+<p><strong>訓練資料：</strong>506 個 ChIP-seq 實驗 (TF binding)、194 個 RNAcompete 實驗 (RBP binding)、194 個 HT-SELEX experiments。輸入 ~101 bp。</p>
+<p><strong>關鍵結果：</strong>(1) 在 86% 的任務上勝過當時 SOTA (DeepBind 原始論文 Table S5)；(2) filter 視覺化得到的 motif 與 JASPAR PWM 高度相關；(3) 提供 in silico mutagenesis 工具，可預測點突變如何改變結合親和力。</p>
+<p><strong>限制：</strong>單層 CNN 看不到 long-range 互動；對 cell-type 特異性無法直接建模（後續 DeepSEA / FactorNet 補齊）。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> PWMs only capture position-independent additive signal. CNN convolution is naturally "sliding PWM" plus non-linear combinations via max-pool + FC.</p>
+<p><strong>Architecture:</strong> 1 conv layer (16–32 filters, k=24) → ReLU → global max-pool → 2 FC → sigmoid. ~50k params, trains in &lt;1 h on one GPU.</p>
+<p><strong>Training data:</strong> 506 ChIP-seq + 194 RNAcompete + 194 HT-SELEX, ~101 bp input.</p>
+<p><strong>Key results:</strong> (1) Beats SOTA on 86% of tasks; (2) filter motifs strongly correlate with JASPAR PWMs; (3) in silico mutagenesis tool predicts how point mutations alter binding.</p>
+<p><strong>Limitations:</strong> single layer sees no long-range interactions; cannot model cell-type specificity directly (DeepSEA / FactorNet fill this).</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag int"></span>DeepSEA (Zhou &amp; Troyanskaya, Nat. Methods 2015) — 非編碼變異功能注釋</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>GWAS 找到的 SNP 90%+ 在非編碼區，但缺乏功能注釋工具。希望從 sequence 預測 chromatin 與 TF binding 狀態，再評估變異效應。</p>
+<p><strong>架構：</strong>3 層 CNN (320/480/960 filters)，每層接 ReLU + max-pool；2 層 FC → sigmoid。輸入 1000 bp，輸出 919 維 (690 TF + 125 DHS + 104 histone marks)。</p>
+<p><strong>訓練資料：</strong>ENCODE + Roadmap Epigenomics 共 919 個 cell-type × assay tracks。約 521 萬個訓練樣本。</p>
+<p><strong>關鍵結果：</strong>(1) 多任務 AUC 中位數 0.958；(2) 提出「functional significance score」（變異對 919 個 track 的最大改變），預測 GWAS hits 顯著富集；(3) 後續 DeepSEA Beluga (2018, Nat. Genet.) 擴增至 2002 個 features，被廣泛用作 GWAS post-processing 工具。</p>
+<p><strong>限制：</strong>1000 bp context 不足以捕捉 enhancer-promoter 互動；對 cell-type-specific 預測解析度仍粗。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> 90%+ of GWAS SNPs are non-coding but lack functional annotation. Predict chromatin/TF state from sequence, then evaluate variants.</p>
+<p><strong>Architecture:</strong> 3-layer CNN (320/480/960 filters), ReLU+pool, 2 FC, sigmoid. Input 1000 bp → 919 dims (690 TF + 125 DHS + 104 histone marks).</p>
+<p><strong>Training data:</strong> ENCODE + Roadmap, 919 tracks, ~5.21M training samples.</p>
+<p><strong>Key results:</strong> (1) Multi-task median AUC 0.958; (2) "functional significance score" (max delta across 919 tracks) enriched for GWAS hits; (3) DeepSEA Beluga (2018, Nat. Genet.) extended to 2002 features and is widely used for GWAS post-processing.</p>
+<p><strong>Limitations:</strong> 1000 bp insufficient for enhancer-promoter loops; cell-type resolution still coarse.</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag int"></span>Basset / Basenji (Kelley et al., Genome Res. 2016 / 2018) — 染色質可及性與轉錄</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>把預測規模從 919 track 拉到數千 track，並擴大 context 從 1 kb 到 40 kb。</p>
+<p><strong>架構：</strong>Basset 是 3 層 CNN 預測 164 cell types DNase 可及性；Basenji 加入 dilated convolution stack (dilations 1,2,4,8,16,32...)，把 RF 推到 32–40 kb，並用 multi-task head 預測 4229 個 human + 1924 mouse tracks (CAGE / ATAC / DNase / ChIP)。</p>
+<p><strong>訓練資料：</strong>ENCODE + FANTOM5 CAGE + Roadmap，binning at 128 bp 解析度。</p>
+<p><strong>關鍵結果：</strong>(1) 對 enhancer 預測勝過 DeepSEA；(2) 可預測 tissue-specific eQTL effect direction；(3) Basenji2 (2020) 進一步整合 RNA-seq，可預測 gene expression 變化。</p>
+<p><strong>限制：</strong>40 kb 仍不足以捕捉所有 long-range loops；Enformer 後來用 Transformer 解決這點。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> scale from 919 tracks to thousands; extend context from 1 kb to 40 kb.</p>
+<p><strong>Architecture:</strong> Basset = 3-layer CNN for 164 cell-type DNase; Basenji adds dilated conv stack (1,2,4,8,16,32...) for 32–40 kb RF, multi-task head outputs 4229 human + 1924 mouse tracks (CAGE/ATAC/DNase/ChIP) at 128 bp bins.</p>
+<p><strong>Training data:</strong> ENCODE + FANTOM5 CAGE + Roadmap.</p>
+<p><strong>Key results:</strong> (1) Beats DeepSEA on enhancer prediction; (2) predicts tissue-specific eQTL effect direction; (3) Basenji2 (2020) integrates RNA-seq.</p>
+<p><strong>Limitations:</strong> 40 kb still misses long-range loops; Enformer addressed this with Transformer.</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag adv"></span>SpliceAI (Jaganathan et al., Cell 2019) — 剪接位點與致病變異</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>剪接變異是孟德爾疾病第二大致病類型（僅次於 missense），但傳統工具 MaxEntScan 對 cryptic splice 召回率低。剪接 acceptor/donor 是 sequence-determined 且高度依賴遠距 context（exon definition 涉及上下游 ~10 kb）。</p>
+<p><strong>架構：</strong>SpliceAI-10k = 32 層 dilated 1D ResNet，輸入 10,001 bp，每位置輸出 [neither, donor, acceptor] 三分類機率。dilation pattern 對稱地擴張 RF 至 10 kb，僅 64 channels/layer，總參數 ~1.4 M (極輕量)。</p>
+<p><strong>訓練資料：</strong>GENCODE V24 人類基因組註解，2 萬多個基因，train/val/test 按染色體分開以避免洩漏。</p>
+<p><strong>關鍵結果：</strong>(1) Top-k accuracy 0.95 (k=splice site 數)，遠勝 MaxEntScan/GeneSplicer/NNSplice；(2) 預測 ~10% 致病變異實為剪接破壞（過去被歸為 missense or silent）；(3) <strong>被 ClinGen 採用</strong>作為臨床基因檢測支援工具，預測值 ≥0.2 被視為 supporting evidence，≥0.5 為 moderate。</p>
+<p><strong>限制：</strong>10 kb 上下文仍可能漏掉超長距增強子；對 tissue-specific 剪接無法區分（後續 Pangolin 2022 加入 tissue conditioning）。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> splicing variants are the second largest cause of Mendelian disease; MaxEntScan has poor recall on cryptic splice. Splicing depends on long-range context (exon definition spans ~10 kb).</p>
+<p><strong>Architecture:</strong> SpliceAI-10k = 32-layer dilated 1D ResNet, input 10,001 bp, per-position 3-class output [neither, donor, acceptor]. Symmetric dilation expands RF to 10 kb; 64 channels/layer, ~1.4 M params (very light).</p>
+<p><strong>Training data:</strong> GENCODE V24 human annotation, ~20k genes, train/val/test split by chromosome to prevent leakage.</p>
+<p><strong>Key results:</strong> (1) Top-k accuracy 0.95, vastly beats MaxEntScan/GeneSplicer/NNSplice; (2) predicts ~10% of pathogenic variants previously called missense or silent actually disrupt splicing; (3) <strong>adopted by ClinGen</strong>; score ≥0.2 = supporting, ≥0.5 = moderate evidence.</p>
+<p><strong>Limitations:</strong> 10 kb may miss ultra-long-range enhancers; cannot do tissue-specific splicing (Pangolin 2022 adds tissue conditioning).</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag adv"></span>Enformer (Avsec et al., Nat. Methods 2021, DeepMind) — Transformer 看 100 kb</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>Basenji 用 dilated CNN 把 RF 拉到 40 kb 已是極限；要再前進需 attention 直接學「遠距互動」。enhancer-promoter loops 可達 1 Mb，至少需 100 kb 才捕捉常見 regulatory neighborhood。</p>
+<p><strong>架構：</strong>CNN 前端（7 層 conv，把 196 kb 壓成 1536 個 128bp bins）+ Transformer 後端（11 層，d_model=1536，8 heads，relative positional encoding）+ pointwise head 輸出 5,313 個 human + 1,643 個 mouse epigenome tracks。總參數 ~250 M。</p>
+<p><strong>訓練資料：</strong>ENCODE + FANTOM5 + Roadmap + GTEx（human）+ ENCODE mouse。Training pairs 約 ~38k 序列 × 200 augmentations。</p>
+<p><strong>關鍵結果：</strong>(1) 對遠距 enhancer-gene 關係預測比 Basenji2 提升 30–50% Pearson r；(2) <strong>eQTL 效應方向預測 SOTA</strong>（GTEx benchmarks）；(3) 可透過 attention map 視覺化「哪個 enhancer 影響哪個 gene」；(4) 釋出 model card 與 web tool 供 GWAS post-hoc 分析。</p>
+<p><strong>限制：</strong>(1) 100 kb 仍不能完全涵蓋所有 loops；(2) 訓練昂貴（64 TPUs 數天）；(3) 對 personal-genome variant 仍有 cross-individual generalization 問題（Sasse 2023 BioRxiv 批評）。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> Basenji's 40 kb RF is dilated-CNN limit; attention is needed for true long-range learning. Enhancer-promoter loops reach 1 Mb; ≥100 kb is required to cover typical regulatory neighborhoods.</p>
+<p><strong>Architecture:</strong> CNN front-end (7 conv layers compressing 196 kb to 1536 bins of 128 bp) + Transformer back-end (11 layers, d=1536, 8 heads, relative PE) + per-bin head outputting 5,313 human + 1,643 mouse tracks. ~250 M params total.</p>
+<p><strong>Training data:</strong> ENCODE + FANTOM5 + Roadmap + GTEx (human) + ENCODE mouse.</p>
+<p><strong>Key results:</strong> (1) Long-range enhancer-gene prediction +30–50% Pearson r vs Basenji2; (2) <strong>SOTA on eQTL effect direction</strong> (GTEx); (3) attention maps visualize which enhancer drives which gene; (4) released model card and web tool.</p>
+<p><strong>Limitations:</strong> (1) 100 kb still misses some loops; (2) expensive (64 TPUs × days); (3) cross-individual generalization is debated (Sasse 2023 BioRxiv).</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag adv"></span>DNABERT-2 (Zhou et al., ICLR 2024) — 高效基礎模型</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>DNABERT (2021) 用重疊 k-mer，有 k-mer leakage 問題；Nucleotide Transformer 2.5B 模型太大難以 fine-tune。希望「BPE + 中等模型 + 大資料」達成更好 cost-effectiveness。</p>
+<p><strong>架構：</strong>BERT-style 12 層 Transformer，d=768，BPE vocab size 4096，ALiBi positional encoding，FlashAttention 加速，117M 參數。</p>
+<p><strong>訓練資料：</strong>135 個物種的 reference genomes，去重後 32.49 B nucleotides；MLM 預訓練。</p>
+<p><strong>關鍵結果：</strong>(1) 在 28 個下游任務 (GUE benchmark) 上達 SOTA，模型比 NT-2.5B 小 21×，GPU 時數少 92×；(2) 證明 multi-species pretraining 強於僅人類；(3) BPE 比 k-mer 在序列長度與變異敏感度上都好。</p>
+<p><strong>限制：</strong>仍只用 reference genome，未利用個體變異；context 限於 ~512 tokens (~4 kb)。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> DNABERT (2021) suffered k-mer leakage; NT 2.5B is too large to fine-tune. Want "BPE + medium model + big data" for cost-effectiveness.</p>
+<p><strong>Architecture:</strong> BERT-style 12 layers, d=768, BPE vocab 4096, ALiBi PE, FlashAttention; 117 M params.</p>
+<p><strong>Training data:</strong> 135 reference genomes, 32.49 B nucleotides after dedup; MLM objective.</p>
+<p><strong>Key results:</strong> (1) SOTA on 28 tasks (GUE benchmark); 21× smaller and 92× cheaper than NT-2.5B; (2) multi-species pretraining beats human-only; (3) BPE outperforms k-mer in seq length and variant sensitivity.</p>
+<p><strong>Limitations:</strong> only reference genomes, no personal variation; context ~512 tokens (~4 kb).</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag adv"></span>Nucleotide Transformer (Dalla-Torre et al., Nat. Methods 2024) — 50M–2.5B 基礎模型家族</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>把 NLP 的 scaling law 帶到基因組。建立完整 foundation model 家族並系統評估 scaling 行為。</p>
+<p><strong>架構：</strong>BERT-style，4 個尺寸：50M、100M、500M、2.5B；k-mer (k=6) tokenization；context 1000 tokens (~6 kb)。Rotary positional encoding。</p>
+<p><strong>訓練資料：</strong>4 個版本：(a) human reference only；(b) 1000 Genomes 3,202 humans（保留個體變異）；(c) 850 multi-species；(d) human + multi-species。</p>
+<p><strong>關鍵結果：</strong>(1) 18 個下游任務 (promoter, enhancer, splice site, histone mark, chromatin accessibility) 達 SOTA；(2) 證實 scaling 有效但邊際效益遞減（500M ≈ 2.5B in many tasks）；(3) multi-species + human 預訓練最強。</p>
+<p><strong>限制：</strong>k-mer tokenization 比後來 DNABERT-2 的 BPE 效率差；context 6 kb 對 enhancer-promoter 仍不夠。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> bring NLP scaling laws to genomics; build a full foundation model family and study scaling.</p>
+<p><strong>Architecture:</strong> BERT-style, 4 sizes (50M/100M/500M/2.5B); 6-mer tokenization; context 1000 tokens (~6 kb); Rotary PE.</p>
+<p><strong>Training data:</strong> 4 variants: (a) human ref; (b) 1000 Genomes 3,202 humans; (c) 850 species; (d) human + multi-species.</p>
+<p><strong>Key results:</strong> (1) SOTA on 18 tasks; (2) scaling helps but diminishes (500M ≈ 2.5B on many tasks); (3) multi-species + human is best.</p>
+<p><strong>Limitations:</strong> k-mer less efficient than BPE; 6 kb context too short.</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag adv"></span>HyenaDNA (Nguyen et al., NeurIPS 2023) — 1 Mbp 長距離 SSM</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>Transformer attention 為 O(L²)，1 M bp context 不可行。用 Hyena (long convolution) 替代 attention，達 O(L log L)。</p>
+<p><strong>架構：</strong>Hyena operator = data-controlled long convolution + element-wise gating，每層感受野 = L (整段序列)。Char-level (no tokenization)，up to 1 Mbp context，模型 6.6M–1.6B 參數。</p>
+<p><strong>訓練資料：</strong>Human reference genome；MLM (next-token prediction)。</p>
+<p><strong>關鍵結果：</strong>(1) 在 long-range benchmarks (chromatin profile, species classification @ 1Mbp) 達 SOTA；(2) 訓練 throughput 比 Transformer 同尺寸快 160×；(3) demo: zero-shot in-context learning for ultra-long genomic ranges。</p>
+<p><strong>限制：</strong>(1) 對短序列任務不如 Transformer；(2) long convolution 解釋性不如 attention map；(3) RC-equivariance 仍需訓練資料增強。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> Transformer attention is O(L²), infeasible at 1 Mbp. Hyena (long conv) replaces attention with O(L log L).</p>
+<p><strong>Architecture:</strong> Hyena operator = data-controlled long conv + element-wise gating, RF = L per layer. Char-level (no tokenization), up to 1 Mbp context, 6.6M–1.6B params.</p>
+<p><strong>Training data:</strong> human reference, next-token prediction.</p>
+<p><strong>Key results:</strong> (1) SOTA on long-range benchmarks (chromatin profile, species ID @ 1 Mbp); (2) 160× higher training throughput vs Transformer; (3) zero-shot in-context learning over ultra-long ranges.</p>
+<p><strong>Limitations:</strong> (1) short tasks worse than Transformer; (2) less interpretable; (3) still needs RC augmentation.</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag adv"></span>Caduceus (Schiff et al., ICML 2024) — RC-equivariant SSM</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>HyenaDNA 沒有內建 reverse-complement equivariance；要靠資料增強。Caduceus 用「BiMamba」雙向 SSM + RC-equivariance layer，把 DNA 雙鏈對稱直接寫進架構。</p>
+<p><strong>架構：</strong>Mamba blocks 雙向版本 (BiMamba) + RC-equivariant 投影層（強制 f(x) = f(rev_comp(x)) 或 anti-equivariance）。Char-level，~1.9 M – 7.7 M 參數（極輕）。</p>
+<p><strong>訓練資料：</strong>human reference + 1000 Genomes 雙鏈擴增。</p>
+<p><strong>關鍵結果：</strong>(1) Genomic Benchmarks 達 SOTA，參數少 100×；(2) 對 variant effect prediction 顯著超越非 RC-equivariant 模型；(3) 證實架構偏置 (inductive bias) 對 small-data 任務尤其有用。</p>
+<p><strong>限制：</strong>RC-equivariance 強制限制可能對某些非對稱任務 (e.g. strand-specific RNA-seq) 不利。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> HyenaDNA has no built-in RC equivariance; relies on augmentation. Caduceus uses bi-directional Mamba (BiMamba) + RC-equivariant layers to encode strand symmetry in the architecture.</p>
+<p><strong>Architecture:</strong> BiMamba blocks + RC-equivariant projection (enforces f(x) = f(rc(x)) or anti-equivariance). Char-level, 1.9–7.7 M params (very light).</p>
+<p><strong>Training data:</strong> human reference + 1000 Genomes augmentation.</p>
+<p><strong>Key results:</strong> (1) SOTA on Genomic Benchmarks with 100× fewer params; (2) clearly beats non-equivariant models on variant effect prediction; (3) confirms inductive bias matters for small-data tasks.</p>
+<p><strong>Limitations:</strong> RC constraint may hurt some asymmetric tasks (e.g. strand-specific RNA-seq).</p>
+</div>
+</div></div>
+
+<div class="accordion-item"><button class="accordion-btn" onclick="this.classList.toggle('open');this.nextElementSibling.classList.toggle('open');"><span class="level-tag adv"></span>Evo (Nguyen et al., Science 2024, Arc Institute) — 整段基因組生成式</button>
+<div class="accordion-body">
+<div data-lang="zh">
+<p><strong>動機：</strong>過去模型都是判別式 (predict labels)；Evo 想要生成式——能「寫」出新的功能序列，包括 CRISPR-Cas systems、phage genomes、entire bacterial genomes。</p>
+<p><strong>架構：</strong>StripedHyena (Hyena + attention 條紋交替) auto-regressive language model，char-level，7B 參數，context 131 k bp。</p>
+<p><strong>訓練資料：</strong>OpenGenome：80,000 個原核 + phage 基因組，~300 B nucleotides。</p>
+<p><strong>關鍵結果：</strong>(1) 從頭生成功能性的 CRISPR-Cas12f systems，被實驗驗證；(2) 零-shot variant effect prediction 媲美 supervised model；(3) 證明 generative DNA model 可作為「基因組設計平台」。後續 Evo 2 (2025) 增加 eukaryotic data 與 9.3T tokens 訓練。</p>
+<p><strong>限制：</strong>仍以原核為主，對 eukaryotic regulatory grammar 較弱；倫理風險（生物資安）需謹慎。</p>
+</div>
+<div data-lang="en">
+<p><strong>Motivation:</strong> prior models are discriminative; Evo is generative — can "write" new functional sequences including CRISPR-Cas, phages, whole bacterial genomes.</p>
+<p><strong>Architecture:</strong> StripedHyena (Hyena + attention stripes) autoregressive LM, char-level, 7B params, 131 k bp context.</p>
+<p><strong>Training data:</strong> OpenGenome: 80,000 prokaryotic + phage genomes, ~300 B nucleotides.</p>
+<p><strong>Key results:</strong> (1) generates functional CRISPR-Cas12f systems, wet-lab validated; (2) zero-shot VEP rivals supervised models; (3) demonstrates DNA LMs as a "genome design platform". Evo 2 (2025) adds eukaryotic data with 9.3T tokens.</p>
+<p><strong>Limitations:</strong> prokaryote-heavy; weaker on eukaryotic regulatory grammar; biosecurity caution.</p>
+</div>
+</div></div>
+</section>
+
+<!-- ===== Section: 核心專有名詞 ===== -->
+<section class="section"><div class="section-label" data-zh="名詞" data-en="GLOSSARY">核心專有名詞</div><h2 data-zh="20+ 個關鍵字典" data-en="20+ key terms">機器學習 × 基因組 名詞表</h2>
+
+<div class="term-glossary" data-lang="zh">
+<h5>基因組 DL 核心名詞 (繁中)</h5>
+<dl>
+<dt>motif</dt><dd>短而保守的序列模式 (通常 6–20 bp)，TF 結合或 RBP 識別的「字」。如 CRE/AP-1 = TGACGTCA。</dd>
+<dt>PWM (Position Weight Matrix)</dt><dd>長度 L、4×L 維的機率矩陣，描述每個位置每個 base 的觀測頻率。是 motif 最早的數學表示，CNN filter 可視為非線性 PWM。</dd>
+<dt>regulatory element</dt><dd>調控元件總稱：promoter、enhancer、silencer、insulator。控制 gene 何時何處何量轉錄。</dd>
+<dt>promoter</dt><dd>啟動子，位於基因 TSS 上游 ~200 bp，募集 RNA polymerase II 啟動轉錄。典型含 TATA-box、CpG island。</dd>
+<dt>enhancer</dt><dd>增強子，遠距 (可達 1 Mb) 透過 DNA looping 接觸 promoter 提升轉錄。tissue/cell-type 特異性極強。</dd>
+<dt>TF binding (transcription factor binding)</dt><dd>TF 蛋白與特定 motif 序列結合，是調控的基本單位。一個 TF 通常結合多個 motif，且依 chromatin state 而異。</dd>
+<dt>ChIP-seq</dt><dd>染色質免疫沉澱定序，找出某 TF/histone mark 在基因組上的結合位置。是 DeepBind/DeepSEA 訓練資料金標準。</dd>
+<dt>ATAC-seq</dt><dd>用 Tn5 轉位酶切開開放染色質，定序可得 chromatin accessibility 地圖；比 DNase-seq 樣本需求少 (~50k cells)。</dd>
+<dt>DNase-seq</dt><dd>用 DNase I 切開開放染色質，是早期 chromatin accessibility 標準方法。</dd>
+<dt>splice site (donor / acceptor)</dt><dd>剪接位點：donor (5' GT) 與 acceptor (3' AG) 標記 intron 邊界。剪接機械 (spliceosome) 辨識。</dd>
+<dt>cryptic splice variant</dt><dd>變異產生新的隱性剪接位點或破壞正常位點，導致異常 mRNA。SpliceAI 主要偵測對象。</dd>
+<dt>eQTL (expression QTL)</dt><dd>「表達量量值座標」：影響某 gene 表達量的 SNP。GTEx 提供 49 組織的 eQTL maps。Enformer 預測 eQTL 方向達 SOTA。</dd>
+<dt>variant effect prediction (VEP)</dt><dd>預測點突變/小 indel 對功能 (表達量、結合、剪接) 的影響。DL 方法包括 SpliceAI、DeepSEA、Enformer、PrimateAI、AlphaMissense。</dd>
+<dt>in silico mutagenesis (ISM)</dt><dd>系統把每個位置 mutate 成 A/C/G/T，記錄模型輸出變化，得到 saliency map (L × 4)。是 DL 模型解釋的核心工具。</dd>
+<dt>saturation mutagenesis</dt><dd>實驗版 ISM：MPRA / DMS 等方法測量每個變異對 reporter 表達/蛋白質功能的影響，作為 DL 驗證金標準。</dd>
+<dt>dilated convolution</dt><dd>擴張卷積：在 kernel 元素之間插入 0，感受野隨 dilation 指數放大。SpliceAI / Basenji 核心技術。</dd>
+<dt>RC-equivariance (reverse-complement equivariance)</dt><dd>反向互補等變性：模型對 DNA 雙鏈對稱，f(rev_comp(x)) = f(x) 或 flip(f(x))。Bartoszewicz 2020, Caduceus 2024。</dd>
+<dt>BPE (Byte-Pair Encoding)</dt><dd>NLP tokenization：迭代合併最常見字元對，學出可變長 token。DNABERT-2 / NT 採用。</dd>
+<dt>k-mer</dt><dd>長度 k 的 DNA 子序列。k=6 共 4096 種，DNABERT 與經典 k-mer SVM 採用。</dd>
+<dt>foundation model</dt><dd>大規模自監督預訓練模型，可 fine-tune 到多種下游任務。基因組例子：DNABERT-2、NT、HyenaDNA、Caduceus、Evo。</dd>
+</dl>
+</div>
+
+<div class="term-glossary" data-lang="en">
+<h5>Genomic DL Glossary (English)</h5>
+<dl>
+<dt>motif</dt><dd>Short conserved sequence pattern (6–20 bp) — the "word" TF/RBP recognizes. E.g. CRE/AP-1 = TGACGTCA.</dd>
+<dt>PWM</dt><dd>Position Weight Matrix — 4×L probability matrix; CNN filters are non-linear PWMs.</dd>
+<dt>regulatory element</dt><dd>Promoters, enhancers, silencers, insulators — control when/where/how much a gene transcribes.</dd>
+<dt>promoter</dt><dd>~200 bp upstream of TSS; recruits Pol II. Typically contains TATA-box, CpG island.</dd>
+<dt>enhancer</dt><dd>Long-range (up to 1 Mb) regulatory element looping to promoter; highly tissue-specific.</dd>
+<dt>TF binding</dt><dd>Transcription factor binding to a specific motif; combinatorial and chromatin-dependent.</dd>
+<dt>ChIP-seq</dt><dd>Chromatin immunoprecipitation + sequencing; gold standard for TF/histone localization.</dd>
+<dt>ATAC-seq</dt><dd>Tn5 transposase + sequencing; chromatin accessibility map with low input (~50k cells).</dd>
+<dt>DNase-seq</dt><dd>Earlier chromatin accessibility assay using DNase I.</dd>
+<dt>splice site</dt><dd>Donor (5' GT) and acceptor (3' AG) marking intron boundaries; recognised by spliceosome.</dd>
+<dt>cryptic splice variant</dt><dd>Variant creating or disrupting splice site, causing aberrant mRNA; main SpliceAI target.</dd>
+<dt>eQTL</dt><dd>Expression QTL: SNP affecting gene expression; GTEx provides 49-tissue maps.</dd>
+<dt>variant effect prediction (VEP)</dt><dd>Predict the functional impact of variants. DL: SpliceAI, DeepSEA, Enformer, PrimateAI, AlphaMissense.</dd>
+<dt>in silico mutagenesis (ISM)</dt><dd>Systematically mutate each position to A/C/G/T and record model output changes — produces L×4 saliency map.</dd>
+<dt>saturation mutagenesis</dt><dd>Wet-lab ISM: MPRA / DMS measuring per-variant effect on reporter/protein function.</dd>
+<dt>dilated convolution</dt><dd>Insert zeros between kernel taps; RF grows exponentially with dilation. Core to SpliceAI / Basenji.</dd>
+<dt>RC-equivariance</dt><dd>Architectural symmetry to reverse complement: f(rc(x)) = f(x) (or flipped). Bartoszewicz 2020, Caduceus 2024.</dd>
+<dt>BPE</dt><dd>Byte-Pair Encoding tokenizer iteratively merging frequent character pairs; used by DNABERT-2 / NT.</dd>
+<dt>k-mer</dt><dd>Length-k DNA substring; k=6 yields 4096 tokens (DNABERT, classic SVM).</dd>
+<dt>foundation model</dt><dd>Large self-supervised pretrained model fine-tunable to many tasks. Genomic examples: DNABERT-2, NT, HyenaDNA, Caduceus, Evo.</dd>
+</dl>
+</div>
+</section>
+
+<!-- ===== Section: 變異效應預測 ===== -->
+<section class="section"><div class="section-label" data-zh="VEP" data-en="VEP">變異效應預測</div><h2 data-zh="In silico mutagenesis 與臨床決策" data-en="ISM and clinical decisions">Variant Effect Prediction (VEP)</h2>
+
+<div data-lang="zh"><p><strong>VEP 核心問題：</strong>給定一個變異 (ref → alt)，它會不會破壞正常功能、會不會致病？傳統工具 (PolyPhen, SIFT, CADD) 基於進化保守性、蛋白質結構等手工特徵；DL 工具直接從 DNA 序列學出功能注釋。</p>
+
+<p><strong>In silico mutagenesis (ISM) 流程：</strong></p>
+<ol style="margin-left:24px;line-height:1.85">
+<li>取一段參考序列 (例如 SpliceAI 用 10 kbp，Enformer 用 196 kbp)。</li>
+<li>對每個位置 p，把 base mutate 成 A/C/G/T 四種，記錄模型輸出 y(p, b)。</li>
+<li>計算 △-score：例如 SpliceAI 的 △-score = max(|y_alt - y_ref|)，跨四種輸出 (acceptor gain/loss, donor gain/loss)。</li>
+<li>視覺化為 L × 4 saliency heatmap，亮色處表示「重要 base」（modifying its identity changes output most）。</li>
+</ol>
+
+<p><strong>臨床採用案例：</strong></p>
+<ul style="margin-left:24px;line-height:1.85">
+<li><strong>SpliceAI</strong> — ClinGen 採用，△ ≥ 0.2 為 supporting evidence，≥ 0.5 為 moderate；臨床基因檢測公司 (Invitae, GeneDx, Color) 多納入 pipeline。</li>
+<li><strong>PrimateAI</strong> (Sundaram et al., Nat. Genet. 2018) — 用 233 物種 primate 變異訓練，預測 missense 致病性；ClinGen 接受作為 evidence。</li>
+<li><strong>AlphaMissense</strong> (Cheng et al., Science 2023) — DeepMind 結合 AlphaFold 與 protein LM，預測 71 M 個人類 missense 變異致病性。</li>
+<li><strong>Enformer (eQTL)</strong> — 用 ISM 預測 SNP 對組織特異性表達的影響，可解讀 GWAS hits。</li>
+</ul>
+
+<p><strong>計算注意事項：</strong></p>
+<ul style="margin-left:24px;line-height:1.85">
+<li>ISM 對每個變異要跑 N 次模型，N = 序列長度 × 3。10 kbp 序列 = 30k forward pass，需 GPU 加速。</li>
+<li>SpliceAI 提供預先計算的 precomputed scores (37 GB) 涵蓋 GRCh38 全基因組 SNV + 1 bp indels。</li>
+<li>對 reference 與 alt 的 prediction 都要做，取 max difference。</li>
+</ul>
+</div>
+
+<div data-lang="en"><p><strong>VEP core question:</strong> given a variant (ref → alt), will it disrupt function or cause disease? Classical tools (PolyPhen, SIFT, CADD) use evolutionary conservation and protein structure; DL tools learn directly from DNA sequence.</p>
+
+<p><strong>ISM workflow:</strong></p>
+<ol style="margin-left:24px;line-height:1.85">
+<li>Take a reference window (SpliceAI 10 kbp, Enformer 196 kbp).</li>
+<li>Mutate each position to A/C/G/T and record y(p, b).</li>
+<li>Compute △-score (e.g. SpliceAI: max(|y_alt - y_ref|) across 4 outputs).</li>
+<li>Visualize as L × 4 saliency heatmap.</li>
+</ol>
+
+<p><strong>Clinical adoption:</strong></p>
+<ul style="margin-left:24px;line-height:1.85">
+<li><strong>SpliceAI</strong> — ClinGen-adopted; △ ≥ 0.2 supporting, ≥ 0.5 moderate. Used by Invitae / GeneDx / Color.</li>
+<li><strong>PrimateAI</strong> (Sundaram 2018) — trained on 233 primate species; ClinGen-accepted for missense.</li>
+<li><strong>AlphaMissense</strong> (Cheng 2023) — DeepMind, combines AlphaFold + protein LM; predicts 71 M human missense.</li>
+<li><strong>Enformer (eQTL)</strong> — ISM predicts SNP effect on tissue-specific expression; interprets GWAS hits.</li>
+</ul>
+
+<p><strong>Compute notes:</strong> ISM needs N forward passes per locus (N = L × 3). SpliceAI provides precomputed scores (37 GB) for all GRCh38 SNVs + 1 bp indels.</p>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>校準與信賴區間：</strong>DL VEP 分數常未校準（模型輸出 0.95 不等於 95% 致病機率）。臨床使用必須先做 calibration (Platt scaling / isotonic regression)；同時報告 confidence interval（透過 dropout, ensemble）。Boyle 2024 ClinGen Working Group 對 DL VEP 提出 9 條 best practices。</div><div data-lang="en"><strong>Calibration &amp; CI:</strong> DL VEP scores are usually uncalibrated (output 0.95 ≠ 95% pathogenic probability). Clinical use requires calibration (Platt / isotonic) and confidence intervals (dropout / ensembles). The ClinGen DL VEP Working Group (Boyle 2024) provides 9 best practices.</div></div>
+</section>
+
+<!-- ===== Section: DNA foundation models comparison ===== -->
+<section class="section"><div class="section-label" data-zh="基礎模型比較" data-en="FOUNDATION">DNA Foundation Models 比較</div><h2 data-zh="五個 SOTA 基礎模型橫向比較" data-en="Side-by-side: 5 SOTA foundation models">家族橫向比較</h2>
+
+<table class="comp-table">
+<thead><tr><th>Model</th><th>Tokenization</th><th>Max context</th><th>Parameters</th><th>Training data</th><th>Key strength</th></tr></thead>
+<tbody>
+<tr><td><strong>DNABERT</strong> (2021)</td><td>k-mer (k=3–6) overlap</td><td>~512 tokens (~3 kb)</td><td>110 M</td><td>Human reference</td><td>First DNA BERT; clear baseline</td></tr>
+<tr><td><strong>DNABERT-2</strong> (2024)</td><td>BPE (vocab 4096) + ALiBi</td><td>~512 tokens (~4 kb)</td><td>117 M</td><td>135 species, 32.5 B nt</td><td>SOTA / size — 21× smaller than NT-2.5B, 92× cheaper</td></tr>
+<tr><td><strong>Nucleotide Transformer</strong> (2024)</td><td>6-mer non-overlapping + Rotary PE</td><td>1000 tokens (~6 kb)</td><td>50 M – 2.5 B</td><td>3,202 humans + 850 species</td><td>Scaling study; multi-species pretraining</td></tr>
+<tr><td><strong>HyenaDNA</strong> (2023)</td><td>Char-level (no tokenization)</td><td><strong>1,000,000 bp</strong></td><td>6.6 M – 1.6 B</td><td>Human reference</td><td>1 Mbp context, 160× throughput vs Transformer</td></tr>
+<tr><td><strong>Caduceus</strong> (2024)</td><td>Char-level + BiMamba</td><td>131 k bp</td><td>1.9 – 7.7 M (!)</td><td>Human + 1000 Genomes</td><td>RC-equivariant; 100× fewer params at SOTA</td></tr>
+<tr><td><strong>Evo</strong> (2024)</td><td>Char-level autoregressive</td><td>131 k bp</td><td>7 B</td><td>80k prokaryote+phage, 300 B nt</td><td>Generative; can design CRISPR-Cas systems</td></tr>
+</tbody>
+</table>
+
+<div class="callout tip"><span class="callout-icon">🧭</span><div data-lang="zh"><strong>怎麼選？</strong>(1) <strong>小資料 + 短序列任務</strong> → Caduceus (1–8 M params 即可)；(2) <strong>中等資料 + ≤6 kb context</strong> → DNABERT-2；(3) <strong>需 100 kb+ 上下文</strong> → HyenaDNA / Enformer；(4) <strong>跨物種 / 比較基因組學</strong> → NT (多物種預訓練)；(5) <strong>序列設計 / 生成</strong> → Evo。</div><div data-lang="en"><strong>How to choose?</strong> (1) Small-data + short seq → Caduceus (1–8 M params); (2) medium + ≤6 kb → DNABERT-2; (3) ≥100 kb context → HyenaDNA / Enformer; (4) cross-species → NT (multi-species pretraining); (5) sequence design → Evo.</div></div>
+</section>
+
+<!-- ===== Interactive 4: Variant Effect Score ===== -->
+<section class="section"><div class="section-label" data-zh="互動 4" data-en="DEMO 4">互動模擬 4：變異效應分數</div><h2 data-zh="把 ref → alt 餵入 SpliceAI-like 模型" data-en="Feed ref → alt to a SpliceAI-like model">SpliceAI-style △-score</h2>
+
+<div data-lang="zh"><p>選一個 reference 序列（含 splice donor motif <code>GTAAGT</code>），把任一位置 mutate 成其他 base，觀察模擬 splice donor 機率變化。本 demo 用簡化 PWM-style 模型（不需真正 PyTorch），但揭示真 SpliceAI 的核心邏輯：變異是否改變 splice consensus。</p></div>
+<div data-lang="en"><p>Pick a reference (containing donor motif <code>GTAAGT</code>), mutate any position to a different base, watch the simulated donor probability change. The demo uses a simplified PWM-style model but reveals SpliceAI's core logic: does the variant change splice consensus?</p></div>
+
+<div class="interactive-panel">
+<div style="font-family:var(--font-mono);font-size:.92rem;background:#f3f0e8;padding:10px;border-radius:6px;margin-bottom:12px">
+<div data-lang="zh">參考序列 (reference)：</div>
+<div data-lang="en">Reference sequence:</div>
+<div id="refSeqShow" style="margin-top:5px;letter-spacing:.18em"></div>
+</div>
+<div class="slider-group"><label data-zh="位置 (0-19)" data-en="Position (0-19)">位置 <span id="vepPos">0</span></label><input type="range" id="vepPosSlider" min="0" max="19" value="9" step="1"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+<button onclick="setAlt('A')" class="btn-small">→ A</button>
+<button onclick="setAlt('C')" class="btn-small">→ C</button>
+<button onclick="setAlt('G')" class="btn-small">→ G</button>
+<button onclick="setAlt('T')" class="btn-small">→ T</button>
+</div>
+<div id="altSeqShow" style="font-family:var(--font-mono);font-size:.92rem;background:#fef9e7;padding:10px;border-radius:6px;letter-spacing:.18em"></div>
+<div id="vepResult" style="background:var(--c-accent-light);padding:14px 18px;border-radius:8px;margin-top:12px;font-size:.95rem;color:var(--c-accent-dark);line-height:1.7"></div>
+<div class="chart-container" style="height:180px;margin-top:12px"><canvas id="vepChart"></canvas></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>真正 SpliceAI 怎麼用：</strong>(1) 從 VCF 讀入變異；(2) 取 ±5 kbp 上下文 (10,001 bp)；(3) ref 與 alt 各 forward pass 一次；(4) 計算 △-score = max(|y_alt - y_ref|) 跨 acceptor gain/loss 與 donor gain/loss 共 4 個輸出；(5) 比對 △-score 與 ACMG/AMP guideline 採用閾值 (≥0.2 supporting, ≥0.5 moderate)。</div><div data-lang="en"><strong>Real SpliceAI workflow:</strong> (1) read VCF; (2) take ±5 kbp context (10,001 bp); (3) forward pass for ref and alt; (4) △-score = max(|y_alt - y_ref|) across 4 outputs (acceptor gain/loss, donor gain/loss); (5) compare to ACMG/AMP thresholds (≥0.2 supporting, ≥0.5 moderate).</div></div>
+</section>
+
+<!-- ===== Section: 生物背景知識 ===== -->
+<section class="section"><div class="section-label" data-zh="生物背景" data-en="BIOLOGY">生物背景知識</div><h2 data-zh="DL 工程師需懂的 10 個生物詞" data-en="10 biology terms every DL engineer needs">基礎生物名詞</h2>
+
+<div class="term-glossary" data-lang="zh">
+<h5>給 DL 背景者的生物速成</h5>
+<dl>
+<dt>gene</dt><dd>基因：一段 DNA 編碼蛋白質或功能 RNA。人類 ~20,000 個 protein-coding gene + ~10,000+ non-coding RNA。</dd>
+<dt>exon</dt><dd>外顯子：最終 mRNA 保留的序列段，編碼蛋白質。</dd>
+<dt>intron</dt><dd>內含子：轉錄後被剪接掉的序列段。長度從 ~50 bp 到數百 kb。</dd>
+<dt>UTR (Untranslated Region)</dt><dd>5' UTR (TSS 到 start codon 之間) 與 3' UTR (stop codon 到 polyA) 不翻譯但有調控功能 (miRNA binding, IRES, polyA signal)。</dd>
+<dt>splice site (donor/acceptor)</dt><dd>剪接位點：donor (5'GT) 與 acceptor (3'AG) 標記 intron 邊界，被 spliceosome 辨識。</dd>
+<dt>transcription</dt><dd>轉錄：RNA polymerase 把 DNA 轉成 pre-mRNA (含 introns)。</dd>
+<dt>translation</dt><dd>轉譯：核糖體把 mature mRNA 譯成蛋白質 (每 3 bp = 1 codon = 1 amino acid)。</dd>
+<dt>RBP (RNA Binding Protein)</dt><dd>RNA 結合蛋白：結合到特定 RNA motif，調控 splicing、stability、translation、localization。例：SRSF、hnRNP、PUM、CELF 家族。</dd>
+<dt>regulatory grammar</dt><dd>調控語法：motif 在 promoter/enhancer 中的組合、排列、距離與相對方向所傳達的調控邏輯。</dd>
+<dt>TSS (Transcription Start Site)</dt><dd>轉錄起始位點：RNA polymerase II 在 promoter 上開始轉錄的點。CAGE-seq 提供 nucleotide-resolution TSS map。</dd>
+</dl>
+</div>
+
+<div class="term-glossary" data-lang="en">
+<h5>Biology primer for DL engineers</h5>
+<dl>
+<dt>gene</dt><dd>A stretch of DNA encoding a protein or functional RNA. Humans have ~20,000 protein-coding + ~10,000+ non-coding RNA genes.</dd>
+<dt>exon</dt><dd>Sequence retained in mature mRNA; codes for protein.</dd>
+<dt>intron</dt><dd>Spliced-out sequence; lengths from ~50 bp to hundreds of kb.</dd>
+<dt>UTR</dt><dd>5' (TSS → start codon) and 3' (stop → polyA) untranslated regions; regulatory (miRNA binding, IRES, polyA signal).</dd>
+<dt>splice site</dt><dd>Donor (5' GT) / acceptor (3' AG) bound by spliceosome; mark intron boundaries.</dd>
+<dt>transcription</dt><dd>Pol II copies DNA into pre-mRNA (with introns).</dd>
+<dt>translation</dt><dd>Ribosome decodes mature mRNA → protein (3 bp = 1 codon = 1 amino acid).</dd>
+<dt>RBP</dt><dd>RNA Binding Protein; binds RNA motifs; regulates splicing/stability/translation. Families: SRSF, hnRNP, PUM, CELF.</dd>
+<dt>regulatory grammar</dt><dd>The combinatorial / positional / orientational logic of motifs in regulatory elements.</dd>
+<dt>TSS</dt><dd>Transcription Start Site where Pol II begins; mapped at nucleotide resolution by CAGE-seq.</dd>
+</dl>
+</div>
+</section>
+
+<!-- ===== Section: 常見陷阱 ===== -->
+<section class="section"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">常見陷阱</div><h2 data-zh="基因組 DL 7+ 大坑" data-en="7+ pitfalls in genomic DL">7 個血淚教訓</h2>
+
+<div class="pitfall-card"><h5 data-lang="zh">忘了 reverse-complement 增強</h5><h5 data-lang="en">Forgot reverse-complement augmentation</h5>
+<p data-lang="zh">DNA 是雙股的，TF/RBP 識別常無向性。沒有 RC augmentation 或 RC-equivariant 架構，模型會學成「兩條鏈兩套規則」，泛化能力差。</p>
+<p data-lang="en">DNA is double-stranded; TF/RBP recognition is often strand-agnostic. Without RC augmentation or RC-equivariant architecture, the model learns two separate "rules" per strand and generalizes poorly.</p>
+<div class="fix" data-lang="zh">三選一：(a) batch 隨機選一股；(b) 兩股都 forward，softmax 取平均；(c) 用 Caduceus/RC-equivariant CNN。</div>
+<div class="fix" data-lang="en">Three options: (a) random strand per batch; (b) forward both, average softmax; (c) use Caduceus / RC-equivariant CNN.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-lang="zh">只訓 reference genome 卻期望泛化到個體</h5><h5 data-lang="en">Trained on reference genome, expecting cross-individual generalization</h5>
+<p data-lang="zh">Enformer 訓練在 reference 上，預測 personal genome 的 personalized expression 卻表現不穩 (Sasse et al. 2023 BioRxiv)。原因：rare variants 與 個體 trans-effects 在 reference 中缺席。</p>
+<p data-lang="en">Enformer trained on reference shows unstable personal-genome predictions (Sasse 2023 BioRxiv). Rare variants and trans-effects absent in reference.</p>
+<div class="fix" data-lang="zh">用 1000 Genomes / UK Biobank WGS 增強訓練；對 personal prediction 報告 confidence interval。</div>
+<div class="fix" data-lang="en">Augment with 1000 Genomes / UKBB WGS; report confidence intervals for personal predictions.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-lang="zh">k-mer leakage 與重複物種洩漏</h5><h5 data-lang="en">k-mer leakage and species duplication leakage</h5>
+<p data-lang="zh">(1) 重疊 k-mer 在相鄰 token 之間共享 (k-1) 個 base，MLM 預訓練變得「太簡單」（看相鄰 token 就能猜中）；(2) 多物種預訓練中近緣物種高度同源，未按 species 切 train/val 會洩漏。</p>
+<p data-lang="en">(1) Overlapping k-mers share (k-1) bases between adjacent tokens, making MLM too easy; (2) closely related species in multi-species pretraining: not splitting train/val by species causes leakage.</p>
+<div class="fix" data-lang="zh">用 BPE 或 non-overlapping k-mer；按 phylogenetic clade 切分資料。</div>
+<div class="fix" data-lang="en">Use BPE or non-overlapping k-mers; split by phylogenetic clade.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-lang="zh">忽略 N 核苷酸 (sequence gaps)</h5><h5 data-lang="en">Ignoring N nucleotides (sequence gaps)</h5>
+<p data-lang="zh">GRCh38 有約 5% 的 N (未定序區、centromere、telomere)。直接餵 [0,0,0,0] 或 [¼,¼,¼,¼] 會在 batch 中混入無資訊輸入；不過濾會稀釋訓練訊號。</p>
+<p data-lang="en">GRCh38 has ~5% Ns (unsequenced regions, centromeres, telomeres). Feeding [0,0,0,0] or [¼,¼,¼,¼] dilutes training; not filtering inserts noise.</p>
+<div class="fix" data-lang="zh">過濾 N 比例 &gt;5% 的視窗；或用 mask token 並在 loss 中忽略 N 位置。</div>
+<div class="fix" data-lang="en">Filter windows with &gt;5% N; or use a mask token and ignore N positions in loss.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-lang="zh">固定長度輸入截掉重要 context</h5><h5 data-lang="en">Fixed-length inputs cut important context</h5>
+<p data-lang="zh">用 10 kb 訓 SpliceAI，但有些 splice site 需要 30 kb 上下文 (large intron)；強制截斷會傷害稀有但臨床重要的長 intron 變異預測。</p>
+<p data-lang="en">SpliceAI trained on 10 kb but some splice sites need 30 kb (large introns); truncation hurts rare but clinically important long-intron predictions.</p>
+<div class="fix" data-lang="zh">用 long-context 模型 (Enformer / HyenaDNA) 或對 large-intron 變異特別 ensembling。</div>
+<div class="fix" data-lang="en">Use long-context models (Enformer / HyenaDNA) or ensemble specifically for long-intron variants.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-lang="zh">CRISPR off-target 預測過度自信</h5><h5 data-lang="en">Overconfident CRISPR off-target predictions</h5>
+<p data-lang="zh">DeepCRISPR / CRISPOR-DL 等模型可預測 sgRNA 切割效率與 off-target，但訓練資料 (GUIDE-seq, CIRCLE-seq) 樣本量小、噪音大；高分預測不等於真實切割。實驗驗證 (rhAmpSeq, GUIDE-seq) 是必要環節。</p>
+<p data-lang="en">DeepCRISPR / CRISPOR-DL predict sgRNA cleavage and off-targets, but training data (GUIDE-seq, CIRCLE-seq) are small and noisy; high score ≠ real cleavage. Wet-lab validation (rhAmpSeq, GUIDE-seq) is essential.</p>
+<div class="fix" data-lang="zh">永遠用多個工具 ensemble 並 wet-lab 驗證高優先 off-targets。</div>
+<div class="fix" data-lang="en">Ensemble multiple tools and validate top off-targets experimentally.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-lang="zh">把 attention map 當作 ground truth 的解釋</h5><h5 data-lang="en">Treating attention map as ground-truth explanation</h5>
+<p data-lang="zh">Enformer 提供 attention map 視覺化 enhancer-promoter 連結，但 attention ≠ causal contribution (Jain &amp; Wallace 2019, ACL "Attention is not Explanation")。同一預測可由不同 attention pattern 達成。</p>
+<p data-lang="en">Enformer's attention maps visualize enhancer-promoter links but attention ≠ causal contribution (Jain &amp; Wallace 2019, ACL "Attention is not Explanation"). Same prediction can arise from different attention patterns.</p>
+<div class="fix" data-lang="zh">結合 ISM、integrated gradients、SHAP 等方法做 multi-method attribution；用 ablation / CRISPR perturbation 驗證關鍵 enhancer。</div>
+<div class="fix" data-lang="en">Combine ISM, integrated gradients, SHAP for multi-method attribution; validate key enhancers via CRISPR perturbation.</div>
+</div>
+</section>
+
+<!-- ===== Section: 案例研究 ===== -->
+<section class="section"><div class="section-label" data-zh="案例" data-en="CASES">案例研究</div><h2 data-zh="5 個基因組 DL 真實應用" data-en="5 real-world genomic DL applications">案例 5 則</h2>
+
+<div class="case-study"><div class="case-meta"><span>SpliceAI</span><span>ClinGen</span><span>2019–now</span></div>
+<h4 data-lang="zh">案例 A：SpliceAI 在 ClinGen 採用——臨床基因檢測影響</h4>
+<h4 data-lang="en">Case A: SpliceAI adoption by ClinGen — impact on clinical testing</h4>
+<p data-lang="zh">SpliceAI 發表後 (Cell 2019)，ClinGen Sequence Variant Interpretation (SVI) Working Group 於 2023 年發布正式採用 guideline：△-score ≥ 0.2 為 PP3 (supporting)，≥ 0.5 為 PM5 (moderate) 級致病性 evidence。Walker 等 (Genet. Med. 2023) 報告：在 2,800+ 個 BRCA1/2 VUS 中，SpliceAI 重新分類了 ~5% 的變異，相當於每年數萬名遺傳檢測受測者的臨床決策被改變。實作上，所有主要臨床基因檢測實驗室 (Invitae, GeneDx, Color, Ambry, Centogene) 都把 SpliceAI 整合進 ACMG 評分 pipeline。教訓：好的 DL 模型 + 計算成本低 (precomputed 37 GB table) + 對標 ACMG framework，可在 4 年內改變臨床標準。</p>
+<p data-lang="en">After publication (Cell 2019), the ClinGen SVI Working Group issued formal adoption guidance in 2023: △ ≥ 0.2 = PP3 supporting, ≥ 0.5 = PM5 moderate pathogenic evidence. Walker et al. (Genet. Med. 2023) reported reclassification of ~5% of 2,800+ BRCA1/2 VUS — affecting tens of thousands of clinical decisions per year. All major clinical labs (Invitae, GeneDx, Color, Ambry, Centogene) integrate SpliceAI into their ACMG pipelines. Lesson: a good DL model + cheap inference (37 GB precomputed table) + ACMG framework alignment can change clinical standards in 4 years.</p>
+</div>
+
+<div class="case-study"><div class="case-meta"><span>Enformer</span><span>eQTL</span><span>GWAS interpretation</span></div>
+<h4 data-lang="zh">案例 B：Enformer 預測 eQTL——解讀 GWAS hits</h4>
+<h4 data-lang="en">Case B: Enformer predicts eQTL — decoding GWAS hits</h4>
+<p data-lang="zh">GWAS 找到的 SNP 通常與真正 causal SNP 高度連鎖 (LD)，難分辨真兇。Enformer 在 GTEx 49 組織的 eQTL 預測達 Pearson r ~0.8（fine-mapped eQTL），可從 ISM 直接讀出「哪個變異最影響表達」。Avsec 2021 case study：在 nasal IL-13 expression 與 asthma GWAS locus rs7216389 中，Enformer 預測 alt allele 降低 IL-13 表達，與後續 wet-lab 驗證一致；過去用 LD-based fine-mapping 需數十 sample 才能確認。教訓：DL VEP 可加速 GWAS post-hoc 解讀 10–100×。</p>
+<p data-lang="en">GWAS SNPs are highly linked via LD; hard to find the causal one. Enformer's eQTL prediction reaches Pearson r ~0.8 on GTEx 49-tissue fine-mapped eQTLs and can directly read out the most impactful variant via ISM. Avsec 2021 case: for nasal IL-13 / asthma GWAS locus rs7216389, Enformer predicted the alt allele lowers IL-13 expression, later wet-lab confirmed; classical LD-based fine-mapping needed dozens of samples. Lesson: DL VEP can accelerate GWAS interpretation 10–100×.</p>
+</div>
+
+<div class="case-study"><div class="case-meta"><span>DNABERT-2</span><span>NT</span><span>Benchmark</span></div>
+<h4 data-lang="zh">案例 C：DNABERT-2 vs Nucleotide Transformer benchmarking</h4>
+<h4 data-lang="en">Case C: DNABERT-2 vs Nucleotide Transformer benchmark</h4>
+<p data-lang="zh">DNABERT-2 (Zhou et al., ICLR 2024) 建立 GUE benchmark (28 個 DNA 下游任務跨 7 物種)，並對比 DNABERT、NT-500M、NT-2.5B、DNABERT-2。關鍵發現：(1) DNABERT-2 (117M 參數) 在 23/28 任務上勝過 NT-2.5B (2.5B 參數)，模型小 21×、GPU 時數少 92×；(2) BPE tokenization 是主要勝因——k-mer leakage 在 NT 中拖累 MLM；(3) multi-species pretraining 對所有模型都有幫助，但邊際效益遞減。教訓：在基因組 DL，algorithmic improvements (BPE vs k-mer) 比 scaling 更划算。</p>
+<p data-lang="en">DNABERT-2 (ICLR 2024) established the GUE benchmark (28 DNA tasks across 7 species), comparing DNABERT, NT-500M, NT-2.5B, DNABERT-2. Key findings: (1) DNABERT-2 (117M) beats NT-2.5B on 23/28 tasks at 21× smaller and 92× cheaper; (2) BPE tokenization is the main driver — k-mer leakage handicaps NT; (3) multi-species helps all models but diminishes. Lesson: algorithmic improvements (BPE vs k-mer) beat scaling in genomic DL.</p>
+</div>
+
+<div class="case-study"><div class="case-meta"><span>Caduceus</span><span>RC-equivariance</span><span>BiMamba</span></div>
+<h4 data-lang="zh">案例 D：Caduceus 雙鏈對稱——架構偏置的勝利</h4>
+<h4 data-lang="en">Case D: Caduceus strand symmetry — a win for inductive bias</h4>
+<p data-lang="zh">Schiff et al. (ICML 2024) 證明：把 reverse-complement equivariance 寫進架構（而非靠資料增強），可讓 1.9 M 參數的 Caduceus 在 Genomic Benchmarks 上勝過 100× 大的 transformer baseline。在 variant effect prediction（chromatin profile 變化）上特別明顯——因為單一變異的雙鏈效應必須一致。教訓：對「資料相對少 + 領域有強對稱」的 task (e.g. variant interpretation)，inductive bias 比 scale 更有效。HyenaDNA 的 char-level 長 context + Caduceus 的 RC-equivariance 是互補的設計方向。</p>
+<p data-lang="en">Schiff et al. (ICML 2024) showed encoding RC-equivariance in the architecture (not via augmentation) lets a 1.9 M Caduceus beat 100× larger transformer baselines on Genomic Benchmarks. Especially clear on variant effect prediction (chromatin profile shifts), since a single variant must have consistent effects on both strands. Lesson: with limited data + strong domain symmetry (e.g. variant interpretation), inductive bias beats scale. HyenaDNA's char-level long context + Caduceus's RC-equivariance are complementary design directions.</p>
+</div>
+
+<div class="case-study"><div class="case-meta"><span>Evo</span><span>CRISPR-Cas design</span><span>Generative</span></div>
+<h4 data-lang="zh">案例 E：Evo 用於設計 CRISPR-Cas systems</h4>
+<h4 data-lang="en">Case E: Evo designs CRISPR-Cas systems</h4>
+<p data-lang="zh">Nguyen et al. (Science 2024, Arc Institute) 用 Evo (7B params, StripedHyena, 131 k bp context, 80k 原核 + phage 基因組訓練) zero-shot 生成功能性的 CRISPR-Cas12f systems。流程：(1) prompt Evo 生成 ~2 kb 候選 Cas12f gene + tracrRNA + crRNA；(2) 計算 perplexity 篩選；(3) 對 top candidates 進行 in vitro 與 E. coli 表達實驗；(4) 確認部分序列具有切割活性，且與訓練資料中任一 natural Cas12f 序列同源性低 (&lt;40%)。教訓：generative DNA LMs 可作為「分子設計平台」，類似 RFdiffusion 之於蛋白質。但 (a) 仍需要 wet-lab validation；(b) biosecurity 風險需謹慎評估 (NIH 2024 dual-use research guideline)。</p>
+<p data-lang="en">Nguyen et al. (Science 2024, Arc Institute) used Evo (7B params, StripedHyena, 131 k bp context, 80k prokaryotic + phage genomes) to zero-shot generate functional CRISPR-Cas12f systems. Workflow: (1) prompt Evo for ~2 kb candidate Cas12f + tracrRNA + crRNA; (2) filter by perplexity; (3) in vitro and E. coli expression of top candidates; (4) confirm cleavage activity with &lt;40% homology to any natural Cas12f. Lesson: generative DNA LMs are emerging as a "molecular design platform" akin to RFdiffusion for proteins. But (a) wet-lab validation remains essential; (b) biosecurity risks need careful assessment (NIH 2024 dual-use research guidance).</p>
+</div>
+</section>
+
+<!-- ===== Section: 討論點 ===== -->
+<section class="section"><div class="section-label" data-zh="討論" data-en="DISCUSSION">討論點</div><h2 data-zh="6 個值得思考的問題" data-en="6 questions worth pondering">開放式討論</h2>
+
+<div class="discussion-box"><h4 data-lang="zh">基因組 DL 的 6 個關鍵辯論</h4><h4 data-lang="en">6 key debates in genomic DL</h4>
+<ol data-lang="zh">
+<li><strong>DL vs interpretable PWM trade-off：</strong>PWM 易解釋但表達能力低；DL 強大但黑盒。臨床採用 SpliceAI 後，是否應有「pleable interpretability」的中間架構（如 attention + ISM + decision tree refinement）？</li>
+<li><strong>Foundation model 會取代 task-specific 模型嗎？</strong>DNABERT-2 / NT 在通用任務勝出，但 SpliceAI 在 splicing 上仍是 SOTA。fine-tuning 是否能完全取代為單一 task 從頭設計？</li>
+<li><strong>長距 vs 局部 context：</strong>HyenaDNA 1 Mbp vs SpliceAI 10 kbp，哪個對「典型」基因表達預測更重要？是否應 hybrid（短距 attention + 長距 SSM）？</li>
+<li><strong>RC-equivariance：架構內建 vs 學出？</strong>Caduceus 強制 RC 對稱性，限制了表達能力；標準 augmentation 雖然「靠資料學」但耗訓練算力。對 strand-specific 任務 (e.g. eCLIP RNA binding) 哪種更合適？</li>
+<li><strong>Scale 對基因組真的必要嗎？</strong>NT-2.5B vs DNABERT-2 117M 結果顯示 scaling 邊際效益遞減；HyenaDNA 6.6M 在長距任務上勝過 1.6B。基因組是否本質上「小」（30 億 bp）不適用 NLP 的 scaling laws？</li>
+<li><strong>Foundation models 在 metagenomic 資料上：</strong>GenSLM、Evo 開始包括 metagenome；但 metagenome 含 unknown species + 高 horizontal gene transfer 雜訊。預訓練應該按 phylogenetic clade 加權嗎？</li>
+</ol>
+<ol data-lang="en">
+<li><strong>DL vs interpretable PWM:</strong> PWMs are interpretable but weak; DL is powerful but opaque. After clinical adoption of SpliceAI, should we build "pliable interpretability" architectures (attention + ISM + decision-tree refinement)?</li>
+<li><strong>Will foundation models replace task-specific?</strong> DNABERT-2 / NT win general benchmarks but SpliceAI still SOTA on splicing. Can fine-tuning fully replace bespoke task design?</li>
+<li><strong>Long-range vs local:</strong> HyenaDNA 1 Mbp vs SpliceAI 10 kbp — which matters more for typical gene expression prediction? Should we hybridize (short-range attention + long-range SSM)?</li>
+<li><strong>RC-equivariance — built-in vs learned?</strong> Caduceus enforces it (expressivity loss); standard augmentation costs compute. Which suits strand-specific tasks (eCLIP RNA binding)?</li>
+<li><strong>Is scale really needed for genomics?</strong> NT-2.5B vs DNABERT-2 shows diminishing returns; HyenaDNA 6.6M beats 1.6B on long-range. Is the genome (3 Gbp) fundamentally too small for NLP-style scaling laws?</li>
+<li><strong>Foundation models on metagenomic data:</strong> GenSLM, Evo include metagenome but it has unknown species + horizontal gene transfer noise. Should pretraining weight by phylogenetic clade?</li>
+</ol>
+</div>
+</section>
+
+<!-- ===== Section: Code (4 tabs) ===== -->
+<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例 (4 tabs)" data-en="Implementation examples (4 tabs)">PyTorch / TF / HF / ISM</h2>
+
+<div class="code-tabs"><div class="code-tab-btns">
+<button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch (DeepBind-like)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'pt2')">PyTorch (SpliceAI-like dilated CNN)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow (Basenji-like)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'hf1')">HuggingFace (DNABERT-2)</button>
+<button class="code-tab-btn" onclick="switchTab(this,'ism')">In silico mutagenesis (PyTorch)</button>
+</div>
+<div class="code-tab-content active" id="pt1"><pre><span class="comment"># DeepBind-like: 1-layer CNN for TF binding</span>
+<span class="kw">import</span> torch, torch.nn <span class="kw">as</span> nn
+
+<span class="kw">def</span> <span class="func">one_hot</span>(seq):
+    m = {<span class="str">'A'</span>:<span class="num">0</span>,<span class="str">'C'</span>:<span class="num">1</span>,<span class="str">'G'</span>:<span class="num">2</span>,<span class="str">'T'</span>:<span class="num">3</span>}
+    x = torch.<span class="func">zeros</span>(<span class="num">4</span>, <span class="func">len</span>(seq))
+    <span class="kw">for</span> i,b <span class="kw">in</span> <span class="func">enumerate</span>(seq):
+        <span class="kw">if</span> b <span class="kw">in</span> m: x[m[b], i] = <span class="num">1</span>
+        <span class="kw">else</span>: x[:, i] = <span class="num">0.25</span>   <span class="comment"># N -&gt; uniform</span>
+    <span class="kw">return</span> x
+
+<span class="kw">class</span> <span class="func">DeepBindLike</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, n_filters=<span class="num">32</span>, k=<span class="num">24</span>):
+        <span class="func">super</span>().__init__()
+        self.conv = nn.<span class="func">Conv1d</span>(<span class="num">4</span>, n_filters, k)
+        self.fc1  = nn.<span class="func">Linear</span>(n_filters, <span class="num">32</span>)
+        self.fc2  = nn.<span class="func">Linear</span>(<span class="num">32</span>, <span class="num">1</span>)
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):
+        h = torch.<span class="func">relu</span>(self.<span class="func">conv</span>(x))      <span class="comment"># (B, F, L-k+1)</span>
+        h = h.<span class="func">max</span>(dim=<span class="num">2</span>).values            <span class="comment"># global max-pool</span>
+        h = torch.<span class="func">relu</span>(self.<span class="func">fc1</span>(h))
+        <span class="kw">return</span> torch.<span class="func">sigmoid</span>(self.<span class="func">fc2</span>(h))
+
+<span class="comment"># RC-augmented training</span>
+<span class="kw">def</span> <span class="func">rc</span>(x):                                <span class="comment"># reverse complement</span>
+    <span class="kw">return</span> torch.<span class="func">flip</span>(x[[<span class="num">3</span>,<span class="num">2</span>,<span class="num">1</span>,<span class="num">0</span>],:], dims=[<span class="num">1</span>])
+
+<span class="kw">def</span> <span class="func">train_step</span>(model, x, y, opt):
+    pred = (model(x) + model(<span class="func">rc</span>(x))) / <span class="num">2</span>   <span class="comment"># RC-equivariant inference</span>
+    loss = nn.<span class="func">BCELoss</span>()(pred, y)
+    opt.<span class="func">zero_grad</span>(); loss.<span class="func">backward</span>(); opt.<span class="func">step</span>()
+    <span class="kw">return</span> loss.<span class="func">item</span>()</pre></div>
+
+<div class="code-tab-content" id="pt2"><pre><span class="comment"># SpliceAI-like: 32-layer dilated ResNet, 10kb context</span>
+<span class="kw">class</span> <span class="func">ResBlock</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, ch=<span class="num">64</span>, k=<span class="num">11</span>, d=<span class="num">1</span>):
+        <span class="func">super</span>().__init__()
+        self.bn1 = nn.<span class="func">BatchNorm1d</span>(ch)
+        self.c1  = nn.<span class="func">Conv1d</span>(ch, ch, k, padding=(k-<span class="num">1</span>)*d//<span class="num">2</span>, dilation=d)
+        self.bn2 = nn.<span class="func">BatchNorm1d</span>(ch)
+        self.c2  = nn.<span class="func">Conv1d</span>(ch, ch, k, padding=(k-<span class="num">1</span>)*d//<span class="num">2</span>, dilation=d)
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):
+        h = self.<span class="func">c1</span>(torch.<span class="func">relu</span>(self.<span class="func">bn1</span>(x)))
+        h = self.<span class="func">c2</span>(torch.<span class="func">relu</span>(self.<span class="func">bn2</span>(h)))
+        <span class="kw">return</span> x + h                                <span class="comment"># residual</span>
+
+<span class="kw">class</span> <span class="func">SpliceAILike</span>(nn.Module):
+    <span class="kw">def</span> __init__(self, ch=<span class="num">64</span>):
+        <span class="func">super</span>().__init__()
+        self.stem = nn.<span class="func">Conv1d</span>(<span class="num">4</span>, ch, <span class="num">1</span>)
+        dilations = [<span class="num">1</span>]*<span class="num">4</span> + [<span class="num">4</span>]*<span class="num">4</span> + [<span class="num">10</span>]*<span class="num">4</span> + [<span class="num">25</span>]*<span class="num">4</span>      <span class="comment"># SpliceAI-10k symmetric</span>
+        self.blocks = nn.<span class="func">ModuleList</span>([<span class="func">ResBlock</span>(ch=ch, d=d) <span class="kw">for</span> d <span class="kw">in</span> dilations])
+        self.head = nn.<span class="func">Conv1d</span>(ch, <span class="num">3</span>, <span class="num">1</span>)             <span class="comment"># [neither, donor, acceptor]</span>
+    <span class="kw">def</span> <span class="func">forward</span>(self, x):                           <span class="comment"># x: (B, 4, 10001)</span>
+        h = self.<span class="func">stem</span>(x)
+        <span class="kw">for</span> b <span class="kw">in</span> self.blocks: h = b(h)
+        <span class="kw">return</span> self.<span class="func">head</span>(h).<span class="func">softmax</span>(dim=<span class="num">1</span>)    <span class="comment"># (B, 3, 10001)</span></pre></div>
+
+<div class="code-tab-content" id="tf1"><pre><span class="comment"># Basenji-style: CNN -&gt; dilated CNN -&gt; multi-task head (5313 tracks)</span>
+<span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers
+
+inputs = tf.keras.<span class="func">Input</span>((<span class="num">131072</span>, <span class="num">4</span>))           <span class="comment"># 128 kb DNA</span>
+x = layers.<span class="func">Conv1D</span>(<span class="num">256</span>, <span class="num">15</span>, padding=<span class="str">'same'</span>)(inputs)
+x = layers.<span class="func">MaxPool1D</span>(<span class="num">8</span>)(x)                  <span class="comment"># 128 bp resolution</span>
+<span class="kw">for</span> d <span class="kw">in</span> [<span class="num">1</span>,<span class="num">2</span>,<span class="num">4</span>,<span class="num">8</span>,<span class="num">16</span>,<span class="num">32</span>]:                    <span class="comment"># dilated stack</span>
+    h = layers.<span class="func">Conv1D</span>(<span class="num">256</span>, <span class="num">3</span>, dilation_rate=d, padding=<span class="str">'same'</span>, activation=<span class="str">'gelu'</span>)(x)
+    h = layers.<span class="func">Dropout</span>(<span class="num">0.2</span>)(h)
+    x = layers.<span class="func">Add</span>()([x, h])
+outputs = layers.<span class="func">Conv1D</span>(<span class="num">5313</span>, <span class="num">1</span>, activation=<span class="str">'softplus'</span>)(x)
+model = tf.keras.<span class="func">Model</span>(inputs, outputs)
+model.<span class="func">compile</span>(optimizer=<span class="str">'adam'</span>, loss=<span class="str">'poisson'</span>)   <span class="comment"># Poisson loss for count data</span></pre></div>
+
+<div class="code-tab-content" id="hf1"><pre><span class="kw">from</span> transformers <span class="kw">import</span> AutoTokenizer, AutoModel
+<span class="kw">import</span> torch
+
+<span class="comment"># Load DNABERT-2 (117M, BPE tokenization, ALiBi PE)</span>
+tok = AutoTokenizer.<span class="func">from_pretrained</span>(<span class="str">"zhihan1996/DNABERT-2-117M"</span>, trust_remote_code=<span class="kw">True</span>)
+m   = AutoModel.<span class="func">from_pretrained</span>(<span class="str">"zhihan1996/DNABERT-2-117M"</span>, trust_remote_code=<span class="kw">True</span>)
+m.<span class="func">eval</span>()
+
+seq = <span class="str">"ATCGGATTACAATGCCATTGAGCGTAAGCTGACGTCATCGAA"</span> * <span class="num">10</span>   <span class="comment"># ~420 bp</span>
+inp = tok(seq, return_tensors=<span class="str">"pt"</span>)
+<span class="kw">with</span> torch.<span class="func">no_grad</span>():
+    out = m(**inp)
+emb = out.last_hidden_state                <span class="comment"># (1, n_tokens, 768)</span>
+cls = emb[:, <span class="num">0</span>, :]                          <span class="comment"># [CLS]-style pooled rep</span>
+
+<span class="comment"># Fine-tune for classification (e.g. promoter detection)</span>
+<span class="kw">from</span> transformers <span class="kw">import</span> AutoModelForSequenceClassification
+clf = AutoModelForSequenceClassification.<span class="func">from_pretrained</span>(
+        <span class="str">"zhihan1996/DNABERT-2-117M"</span>, num_labels=<span class="num">2</span>, trust_remote_code=<span class="kw">True</span>)</pre></div>
+
+<div class="code-tab-content" id="ism"><pre><span class="comment"># In silico mutagenesis with a trained SpliceAI-like model</span>
+<span class="kw">import</span> torch, numpy <span class="kw">as</span> np
+
+<span class="kw">def</span> <span class="func">ism_saliency</span>(model, seq_one_hot, target_idx=<span class="num">1</span>):
+    <span class="str">"""</span>
+<span class="str">    seq_one_hot: (4, L) tensor</span>
+<span class="str">    target_idx : output channel (0=neither, 1=donor, 2=acceptor)</span>
+<span class="str">    Returns saliency: (4, L) — &#916;-score for each (base, position)</span>
+<span class="str">    """</span>
+    model.<span class="func">eval</span>()
+    <span class="kw">with</span> torch.<span class="func">no_grad</span>():
+        ref = model(seq_one_hot.<span class="func">unsqueeze</span>(<span class="num">0</span>))[<span class="num">0</span>, target_idx]   <span class="comment"># (L,)</span>
+        L = seq_one_hot.shape[<span class="num">1</span>]
+        saliency = torch.<span class="func">zeros</span>(<span class="num">4</span>, L)
+        <span class="kw">for</span> b <span class="kw">in</span> <span class="func">range</span>(<span class="num">4</span>):
+            <span class="kw">for</span> p <span class="kw">in</span> <span class="func">range</span>(L):
+                mut = seq_one_hot.<span class="func">clone</span>()
+                mut[:, p] = <span class="num">0</span>
+                mut[b, p] = <span class="num">1</span>
+                alt = model(mut.<span class="func">unsqueeze</span>(<span class="num">0</span>))[<span class="num">0</span>, target_idx]
+                saliency[b, p] = (alt[p] - ref[p]).<span class="func">abs</span>()
+    <span class="kw">return</span> saliency
+
+<span class="comment"># Vectorized version (much faster, batches all 4L mutations)</span>
+<span class="kw">def</span> <span class="func">ism_batched</span>(model, seq_one_hot, target_idx=<span class="num">1</span>):
+    L = seq_one_hot.shape[<span class="num">1</span>]
+    mutants = []
+    <span class="kw">for</span> b <span class="kw">in</span> <span class="func">range</span>(<span class="num">4</span>):
+        <span class="kw">for</span> p <span class="kw">in</span> <span class="func">range</span>(L):
+            m = seq_one_hot.<span class="func">clone</span>(); m[:, p] = <span class="num">0</span>; m[b, p] = <span class="num">1</span>
+            mutants.<span class="func">append</span>(m)
+    batch = torch.<span class="func">stack</span>(mutants)              <span class="comment"># (4L, 4, L)</span>
+    <span class="kw">with</span> torch.<span class="func">no_grad</span>():
+        preds = model(batch)[:, target_idx, :]   <span class="comment"># (4L, L)</span>
+    ref = model(seq_one_hot.<span class="func">unsqueeze</span>(<span class="num">0</span>))[<span class="num">0</span>, target_idx]
+    deltas = (preds - ref.<span class="func">unsqueeze</span>(<span class="num">0</span>)).<span class="func">abs</span>()  <span class="comment"># (4L, L)</span>
+    <span class="comment"># Extract delta at the mutated position for each mutant</span>
+    saliency = torch.<span class="func">zeros</span>(<span class="num">4</span>, L)
+    <span class="kw">for</span> b <span class="kw">in</span> <span class="func">range</span>(<span class="num">4</span>):
+        <span class="kw">for</span> p <span class="kw">in</span> <span class="func">range</span>(L):
+            saliency[b, p] = deltas[b*L + p, p]
+    <span class="kw">return</span> saliency</pre></div></div>
+</section>
+
+<!-- ===== Section: FAQ ===== -->
+<section class="section"><div class="section-label" data-zh="FAQ" data-en="FAQ">常見問題 FAQ</div><h2 data-zh="10+ 個關鍵問題深答" data-en="10+ deep answers">FAQ</h2>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">One-hot vs k-mer vs BPE 怎麼選？</span><span data-lang="en">One-hot vs k-mer vs BPE — which to use?</span></button>
+<div class="faq-a"><div data-lang="zh">三條經驗法則：(1) <strong>序列短 (&lt;10 kb) + CNN/SSM</strong> → one-hot，base-level 解析、變異效應直觀；(2) <strong>序列長 (10 kb–100 kb) + Transformer</strong> → BPE，5–9× 壓縮可進 attention 視窗；(3) <strong>需 1 Mbp 上下文</strong> → HyenaDNA/Caduceus 的 char-level + long convolution。避免 overlapping k-mer——k-mer leakage 讓 MLM 變太簡單。</div><div data-lang="en">Three rules of thumb: (1) <strong>short (&lt;10 kb) + CNN/SSM</strong> → one-hot for base-level resolution and direct VEP; (2) <strong>long (10–100 kb) + Transformer</strong> → BPE for 5–9× compression to fit attention; (3) <strong>1 Mbp context</strong> → char-level + long conv (HyenaDNA/Caduceus). Avoid overlapping k-mers — k-mer leakage makes MLM too easy.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Reverse-complement augmentation 怎麼做？三種做法差異？</span><span data-lang="en">How is reverse-complement augmentation done? Three approaches?</span></button>
+<div class="faq-a"><div data-lang="zh">(a) <strong>Random flip per batch</strong>：訓練時 50% 機率餵 rev_comp(seq)；最簡單。(b) <strong>Both-strand inference average</strong>：兩股都 forward，輸出取平均；推論成本 ×2。(c) <strong>Architectural RC-equivariance</strong>：Mallet 2023 用 conv weight tying，Caduceus 用 BiMamba + RC-equivariant 投影層；訓練/推論都無額外成本，但表達能力有限。實證上 (a) 已能達 90% 的 (c) 效能，是 cost-effective 預設。</div><div data-lang="en">(a) <strong>Random flip per batch</strong> — simplest, 50% chance feed rc(seq). (b) <strong>Both-strand inference average</strong> — forward both, average; 2× inference cost. (c) <strong>Architectural RC-equivariance</strong> (Mallet 2023 conv weight tying; Caduceus BiMamba + RC projection) — no extra cost but reduced expressivity. Empirically (a) reaches ~90% of (c) at far lower cost — sensible default.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">SpliceAI 的 △-score 怎麼解讀？</span><span data-lang="en">How to interpret SpliceAI's △-score?</span></button>
+<div class="faq-a"><div data-lang="zh">SpliceAI 為每個變異輸出 4 個值：acceptor gain / acceptor loss / donor gain / donor loss，每個值 ∈ [0, 1]，△-score = max(這 4 個)。ClinGen 採用閾值：<strong>≥ 0.2 = supporting (PP3)</strong>，<strong>≥ 0.5 = moderate (PM5)</strong>，<strong>≥ 0.8 = strong</strong>。注意：(a) 分數未校準（0.5 不代表 50% 致病機率）；(b) 應結合家族遺傳、function studies；(c) precomputed table (37 GB) 涵蓋 GRCh38 全 SNV + 1 bp indels，可直接 lookup。</div><div data-lang="en">SpliceAI outputs 4 values per variant: acceptor gain / loss, donor gain / loss, each in [0,1]; △-score = max(4). ClinGen thresholds: <strong>≥ 0.2 = supporting (PP3)</strong>, <strong>≥ 0.5 = moderate (PM5)</strong>, <strong>≥ 0.8 = strong</strong>. Notes: (a) scores are uncalibrated (0.5 ≠ 50% pathogenic); (b) combine with family/functional evidence; (c) the precomputed 37 GB table covers all GRCh38 SNVs + 1 bp indels.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Enformer 怎麼預測新組織 (unseen tissue)？</span><span data-lang="en">How does Enformer predict a new (unseen) tissue?</span></button>
+<div class="faq-a"><div data-lang="zh">原始 Enformer 是 multi-task head 對固定 5,313 human + 1,643 mouse tracks。預測「新組織」有兩條路：(1) <strong>Track-to-tissue mapping</strong>：找 GTEx 中最接近的組織 track，做 surrogate prediction；準確但僅限訓練過的細胞類型；(2) <strong>Embedding-based transfer</strong>：取 Enformer penultimate layer embedding，用少量新組織 RNA-seq 訓練 linear head；fine-tuning 風險小但需 ~50+ samples。Borzoi (Linder et al., bioRxiv 2024) 是 Enformer 的續作，直接整合 524 個 RNA-seq tissues + isoform-level prediction。</div><div data-lang="en">Original Enformer has a multi-task head on fixed 5,313 human + 1,643 mouse tracks. Two paths to a new tissue: (1) <strong>Track-to-tissue mapping</strong> — surrogate using closest GTEx track; accurate but limited to trained types; (2) <strong>Embedding-based transfer</strong> — extract penultimate embeddings, train a linear head with ~50+ samples. Borzoi (Linder bioRxiv 2024) extends Enformer to 524 RNA-seq tissues + isoform-level prediction.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">DNABERT-2 vs Nucleotide Transformer 怎麼選？</span><span data-lang="en">DNABERT-2 vs Nucleotide Transformer — how to choose?</span></button>
+<div class="faq-a"><div data-lang="zh"><strong>選 DNABERT-2</strong>：(1) GPU 預算少（117M 可 fine-tune 在單張 A100）；(2) 需 BPE 高效 tokenization；(3) 序列長度 4–6 kb 已足夠。<strong>選 NT</strong>：(1) 需要多物種 zero-shot 遷移（NT 預訓練含 850 物種）；(2) 想做 scaling study (NT 有 50M/100M/500M/2.5B 四個 checkpoint)；(3) 任務在 NT 原始 benchmark 上有報告數字可比。實務上：先試 DNABERT-2 作為 baseline，若效能不夠再升 NT-500M 或 2.5B。</div><div data-lang="en"><strong>Pick DNABERT-2</strong>: (1) limited GPU budget (117M fine-tunes on 1 A100); (2) want efficient BPE; (3) 4–6 kb context suffices. <strong>Pick NT</strong>: (1) need multi-species zero-shot (NT pretrained on 850 species); (2) want a scaling study (50M/100M/500M/2.5B checkpoints); (3) the task has NT-reported baselines. Practical: start with DNABERT-2; upgrade to NT-500M / 2.5B if needed.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">HyenaDNA 怎麼處理 1 Mbp 序列？</span><span data-lang="en">How does HyenaDNA handle 1 Mbp sequences?</span></button>
+<div class="faq-a"><div data-lang="zh">關鍵是 <strong>Hyena operator</strong> = data-controlled long convolution + element-wise gating，計算成本 O(L log L)。每層的「filter」由 implicit MLP 生成（不是傳統 fixed conv kernel），允許 filter 長度 = 整段序列 L。多層 Hyena 達成類似 attention 的 token-token interaction 但成本線性。實作技巧：(1) char-level (no tokenization)；(2) FFT-based convolution；(3) rotary positional encoding；(4) gradient checkpointing 節省記憶體。1 Mbp 序列在 1× A100 (80 GB) 可訓練。</div><div data-lang="en">Key is the <strong>Hyena operator</strong> — data-controlled long conv + element-wise gating, O(L log L). Each layer's "filter" is generated by an implicit MLP (not a fixed conv kernel), allowing filter length = full sequence L. Multiple Hyena layers achieve attention-like interactions at linear cost. Tricks: (1) char-level (no tokenization); (2) FFT-based convolution; (3) rotary PE; (4) gradient checkpointing. 1 Mbp trains on a single A100 (80 GB).</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">變異效應預測信度怎麼評估？</span><span data-lang="en">How to assess confidence of variant effect predictions?</span></button>
+<div class="faq-a"><div data-lang="zh">四個層次：(1) <strong>校準</strong>：用 Platt scaling 或 isotonic regression 把模型輸出映射到 calibrated probability；(2) <strong>Confidence interval</strong>：MC Dropout (Gal 2016) 或 model ensembles (5–10 models) 得到 prediction variance；(3) <strong>External benchmark</strong>：在 ClinVar、HGMD、saturation mutagenesis data 上 hold-out 評估；(4) <strong>Wet-lab validation</strong>：對高優先變異做 minigene splicing assay 或 MPRA。ClinGen DL VEP Working Group (Boyle 2024) 列出 9 條 best practice。</div><div data-lang="en">Four levels: (1) <strong>Calibration</strong> via Platt scaling / isotonic regression; (2) <strong>CI</strong> via MC Dropout (Gal 2016) or model ensembles (5–10); (3) <strong>External benchmark</strong> on ClinVar / HGMD / saturation mutagenesis hold-outs; (4) <strong>Wet-lab validation</strong> via minigene splice assay or MPRA. ClinGen DL VEP Working Group (Boyle 2024) lists 9 best practices.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">ClinGen 採用了哪些 DL 模型？</span><span data-lang="en">Which DL models has ClinGen adopted?</span></button>
+<div class="faq-a"><div data-lang="zh">截至 2025：<strong>SpliceAI</strong> (splice，2023 正式採用)、<strong>PrimateAI</strong> (missense，2023)、<strong>AlphaMissense</strong> (missense，2024 evaluation)、<strong>SpliceVault</strong> (rare splice events，2024)。ClinGen SVI Working Group 對每個工具設定 △-score 閾值，對應 ACMG/AMP evidence codes (PP3 supporting, PM5 moderate, PS1/3 strong)。實作上：(1) 每個臨床基因 panel 公告自己的 evidence strength；(2) DL 預測必須與其他 evidence 結合，不可單獨判定致病。詳見 Pejaver et al., AJHG 2022。</div><div data-lang="en">As of 2025: <strong>SpliceAI</strong> (splice, formal 2023), <strong>PrimateAI</strong> (missense, 2023), <strong>AlphaMissense</strong> (missense, 2024 evaluation), <strong>SpliceVault</strong> (rare splice events, 2024). ClinGen SVI Working Group sets △-score thresholds mapping to ACMG/AMP evidence codes (PP3 supporting, PM5 moderate, PS1/3 strong). Practically: (1) each clinical gene panel publishes its evidence strength; (2) DL predictions must combine with other evidence — never sole pathogenic call. See Pejaver et al., AJHG 2022.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">為什麼 Transformer 比 CNN 在長距 enhancer 預測更好？</span><span data-lang="en">Why is Transformer better than CNN for long-range enhancer prediction?</span></button>
+<div class="faq-a"><div data-lang="zh">兩個原因：(1) <strong>感受野上限</strong>：dilated CNN 即使到 32 層，RF 約 40 kb (Basenji 極限)；要達 100 kb 需 Transformer 直接做 token-token attention。(2) <strong>動態 vs 固定路徑</strong>：CNN 的 receptive path 是固定 (每層 dilation 預先決定)；Transformer 的 attention map 隨輸入動態調整——對「sparse 但重要」的 long-range enhancer-promoter pairs 特別有用。代價：attention 為 O(L²)，需 1536 個 128bp bins (Enformer 設計) 才壓得進記憶體。</div><div data-lang="en">Two reasons: (1) <strong>RF ceiling</strong>: dilated CNN at 32 layers reaches ~40 kb (Basenji limit); 100 kb needs Transformer token-token attention. (2) <strong>Dynamic vs fixed paths</strong>: CNN's receptive path is fixed (dilations preset); Transformer's attention adapts to input — crucial for sparse but important long-range enhancer-promoter pairs. Cost: attention is O(L²); Enformer pools to 1536 bins of 128 bp to fit memory.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">為什麼 Caduceus 用 1.9 M 參數就能勝過 100× 大的模型？</span><span data-lang="en">Why can Caduceus beat 100× larger models with 1.9 M params?</span></button>
+<div class="faq-a"><div data-lang="zh">三個原因疊加：(1) <strong>Mamba/SSM 表達能力高</strong>：state-space 模型每個 parameter 等效於多個 attention 的 effective context；(2) <strong>RC-equivariance 直接內建</strong>：等價於用 2× 資料訓練（每個變異自動學到「兩股結果一致」）；(3) <strong>Char-level 解析度</strong>：對 variant effect prediction 任務（需 base-level 區分），比 token-based 模型減少資訊損失。但這只在「小資料 + 強對稱」任務成立——對通用 multi-task prediction (e.g. Enformer scope) 大模型仍勝。</div><div data-lang="en">Three reasons combined: (1) <strong>Mamba/SSM expressivity</strong>: each SSM parameter is equivalent to multiple effective-context attention heads; (2) <strong>built-in RC equivariance</strong>: like training on 2× data (each variant automatically gets "both strands consistent"); (3) <strong>char-level resolution</strong>: avoids token-boundary information loss critical for VEP. This only holds for small-data + strong-symmetry tasks; for general multi-task (Enformer scope) large models still win.</div></div></div>
+
+<div class="faq-item"><button class="faq-q" type="button"><span data-lang="zh">Evo 真的能設計新 CRISPR 系統嗎？倫理風險？</span><span data-lang="en">Can Evo really design new CRISPR systems? Ethical risks?</span></button>
+<div class="faq-a"><div data-lang="zh">Nguyen 2024 Science 報告 Evo zero-shot 生成的 Cas12f 候選序列確實具切割活性 (in vitro & E. coli)；但 (a) 成功率約 1–5%（多數 candidates 失效），(b) 與訓練資料 homology &lt; 40% 但仍非「完全新穎」，(c) 需嚴格 wet-lab pipeline 驗證。倫理：DNA generative model 可能被誤用於 (1) bioweapon 設計（pathogen 序列）、(2) 規避基因檢測。NIH 2024 提出 dual-use research of concern (DURC) guideline；Arc Institute 與 Anthropic 等已開始討論「model card + access control」策略。</div><div data-lang="en">Nguyen 2024 Science showed Evo-generated Cas12f candidates have cleavage activity in vitro and in E. coli; but (a) success rate ~1–5% (most candidates fail), (b) &lt;40% homology to training data but not "fully novel", (c) strict wet-lab validation pipeline required. Ethics: DNA generative models could be misused for (1) bioweapon design (pathogen sequences), (2) evasion of genetic tests. NIH 2024 DURC guidance applies; Arc Institute / Anthropic discuss "model card + access control" strategies.</div></div></div>
+</section>
+
+<!-- ===== Section: 延伸閱讀 ===== -->
+<section class="section"><div class="section-label" data-zh="延伸閱讀" data-en="FURTHER">延伸閱讀</div><h2 data-zh="精選 DOI 列表" data-en="Curated DOI list">延伸閱讀（核心論文）</h2>
+
+<div class="term-glossary"><h5 data-lang="zh">里程碑論文 (with DOI)</h5><h5 data-lang="en">Milestone papers (with DOI)</h5>
+<dl>
+<dt>Alipanahi et al. 2015 — DeepBind</dt><dd>Nature Biotechnology 33, 831–838. DOI: <a href="https://doi.org/10.1038/nbt.3300" target="_blank">10.1038/nbt.3300</a></dd>
+<dt>Zhou &amp; Troyanskaya 2015 — DeepSEA</dt><dd>Nature Methods 12, 931–934. DOI: <a href="https://doi.org/10.1038/nmeth.3547" target="_blank">10.1038/nmeth.3547</a></dd>
+<dt>Kelley et al. 2018 — Basenji</dt><dd>Genome Research 28, 739–750. DOI: <a href="https://doi.org/10.1101/gr.227819.117" target="_blank">10.1101/gr.227819.117</a></dd>
+<dt>Jaganathan et al. 2019 — SpliceAI</dt><dd>Cell 176, 535–548. DOI: <a href="https://doi.org/10.1016/j.cell.2018.12.015" target="_blank">10.1016/j.cell.2018.12.015</a></dd>
+<dt>Avsec et al. 2021 — Enformer</dt><dd>Nature Methods 18, 1196–1203. DOI: <a href="https://doi.org/10.1038/s41592-021-01252-x" target="_blank">10.1038/s41592-021-01252-x</a></dd>
+<dt>Ji et al. 2021 — DNABERT</dt><dd>Bioinformatics 37, 2112–2120. DOI: <a href="https://doi.org/10.1093/bioinformatics/btab083" target="_blank">10.1093/bioinformatics/btab083</a></dd>
+<dt>Zhou et al. 2024 — DNABERT-2 (ICLR)</dt><dd>arXiv:2306.15006. DOI: <a href="https://doi.org/10.48550/arXiv.2306.15006" target="_blank">10.48550/arXiv.2306.15006</a></dd>
+<dt>Dalla-Torre et al. 2024 — Nucleotide Transformer</dt><dd>Nature Methods. DOI: <a href="https://doi.org/10.1038/s41592-024-02523-z" target="_blank">10.1038/s41592-024-02523-z</a></dd>
+<dt>Nguyen et al. 2023 — HyenaDNA (NeurIPS)</dt><dd>arXiv:2306.15794. DOI: <a href="https://doi.org/10.48550/arXiv.2306.15794" target="_blank">10.48550/arXiv.2306.15794</a></dd>
+<dt>Schiff et al. 2024 — Caduceus (ICML)</dt><dd>arXiv:2403.03234. DOI: <a href="https://doi.org/10.48550/arXiv.2403.03234" target="_blank">10.48550/arXiv.2403.03234</a></dd>
+<dt>Nguyen et al. 2024 — Evo</dt><dd>Science 386, eado9336. DOI: <a href="https://doi.org/10.1126/science.ado9336" target="_blank">10.1126/science.ado9336</a></dd>
+<dt>Cheng et al. 2023 — AlphaMissense</dt><dd>Science 381, eadg7492. DOI: <a href="https://doi.org/10.1126/science.adg7492" target="_blank">10.1126/science.adg7492</a></dd>
+<dt>Sundaram et al. 2018 — PrimateAI</dt><dd>Nature Genetics 50, 1161–1170. DOI: <a href="https://doi.org/10.1038/s41588-018-0167-z" target="_blank">10.1038/s41588-018-0167-z</a></dd>
+<dt>Walker et al. 2023 — SpliceAI clinical impact</dt><dd>Genetics in Medicine 25, 100802. DOI: <a href="https://doi.org/10.1016/j.gim.2023.100802" target="_blank">10.1016/j.gim.2023.100802</a></dd>
+<dt>Pejaver et al. 2022 — Calibration of ACMG/AMP criteria</dt><dd>AJHG 109, 2163–2177. DOI: <a href="https://doi.org/10.1016/j.ajhg.2022.10.013" target="_blank">10.1016/j.ajhg.2022.10.013</a></dd>
+<dt>Jain &amp; Wallace 2019 — Attention is not Explanation</dt><dd>NAACL. DOI: <a href="https://doi.org/10.18653/v1/N19-1357" target="_blank">10.18653/v1/N19-1357</a></dd>
+</dl>
+</div>
+
+<div class="callout tip"><span class="callout-icon">📚</span><div data-lang="zh"><strong>完整 ~50 篇文獻請參見</strong> <a href="references/index.html">references/index.html</a>。</div><div data-lang="en"><strong>Full ~50-reference list at</strong> <a href="references/index.html">references/index.html</a>.</div></div>
+</section>
+
+<!-- ===== Self-check Quiz ===== -->
+<section class="quiz-section"><h3>📝 <span data-zh="自我檢測 (7 題)" data-en="Self-Check (7 Q)">自我檢測</span></h3>
+
 <div class="quiz-q" data-answer="2"><p data-lang="zh">Enformer 相較於 Basenji 的主要進步是？</p><p data-lang="en">Enformer's main improvement over Basenji?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 用更小的模型</span><span data-lang="en">A. Smaller model</span></div>
@@ -110,34 +914,319 @@ emb = m(**inp).last_hidden_state         <span class="comment"># (1, L, 768)</sp
 <div class="quiz-q" data-answer="1"><p data-lang="zh">SpliceAI 的核心架構設計是？</p><p data-lang="en">SpliceAI's core architectural choice?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. BERT-style Transformer</span><span data-lang="en">A. BERT-style Transformer</span></div>
-<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 深層 dilated CNN，提供 10 kb 上下文</span><span data-lang="en">B. Deep dilated CNN with 10 kb context</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 32 層 dilated CNN，提供 10 kb 上下文</span><span data-lang="en">B. 32-layer dilated CNN with 10 kb context</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. LSTM seq2seq</span><span data-lang="en">C. LSTM seq2seq</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. GAN</span><span data-lang="en">D. GAN</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">DNABERT-2 相較於 Nucleotide Transformer 2.5B 的最大優勢？</p><p data-lang="en">Biggest advantage of DNABERT-2 over NT-2.5B?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. context 較長</span><span data-lang="en">A. Longer context</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 模型小 21×、GPU 時數少 92× 而效能相當（BPE 取代 k-mer）</span><span data-lang="en">B. 21× smaller and 92× cheaper at similar accuracy (BPE replaces k-mer)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 訓練資料只用人類</span><span data-lang="en">C. Trained only on human</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 是生成式模型</span><span data-lang="en">D. It is generative</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">為什麼 reverse-complement augmentation 對基因組 DL 很重要？</p><p data-lang="en">Why is reverse-complement augmentation important for genomic DL?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 增加訓練資料量</span><span data-lang="en">A. Increases data volume</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 加速訓練收斂</span><span data-lang="en">B. Speeds convergence</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. DNA 是雙股的，TF/RBP 識別常無向性，f(seq) 應等於 f(rc(seq))</span><span data-lang="en">C. DNA is double-stranded; recognition is strand-agnostic — f(seq) should equal f(rc(seq))</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 減少 overfitting 的唯一方法</span><span data-lang="en">D. The only way to reduce overfitting</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">HyenaDNA 用什麼技術把 context 拉到 1 Mbp？</p><p data-lang="en">How does HyenaDNA reach 1 Mbp context?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Long convolution (Hyena operator)，O(L log L) 取代 O(L²) attention</span><span data-lang="en">A. Long convolution (Hyena operator), O(L log L) replacing O(L²) attention</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 用 sparse attention</span><span data-lang="en">B. Sparse attention</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 把序列分成多段獨立預測</span><span data-lang="en">C. Splits sequence into independent chunks</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 把 vocab 加大到 100 萬</span><span data-lang="en">D. Increases vocab to 1M</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">SpliceAI 的 △-score = 0.5 在 ClinGen guideline 中對應何種 evidence？</p><p data-lang="en">SpliceAI △-score = 0.5 maps to which ClinGen evidence level?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Stand-alone (BS1)</span><span data-lang="en">A. Stand-alone (BS1)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. Supporting (PP3)</span><span data-lang="en">B. Supporting (PP3)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Moderate (PM5)</span><span data-lang="en">C. Moderate (PM5)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Very strong (PVS1)</span><span data-lang="en">D. Very strong (PVS1)</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">In silico mutagenesis (ISM) 的核心做法是？</p><p data-lang="en">Core idea of in silico mutagenesis (ISM)?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 用 GAN 生成新變異</span><span data-lang="en">A. Use GAN to generate variants</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 對序列每個位置 mutate 成 A/C/G/T，記錄模型輸出變化，得 L×4 saliency map</span><span data-lang="en">B. Mutate each position to A/C/G/T, record model output changes, get L×4 saliency map</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 加入 dropout 後重新 forward</span><span data-lang="en">C. Re-forward with dropout added</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 對輸入做 Gaussian perturbation</span><span data-lang="en">D. Add Gaussian noise to input</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">Caduceus 為何能用 1.9 M 參數勝過 100× 大的模型？</p><p data-lang="en">Why can Caduceus beat 100× larger models with 1.9 M params?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 因為 Mamba 比 Transformer 慢但準</span><span data-lang="en">A. Mamba is slower but more accurate</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 訓練資料量大 10×</span><span data-lang="en">B. 10× more training data</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 把 RC-equivariance 內建架構，等效於用 2× 資料訓練 + Mamba 高表達能力</span><span data-lang="en">C. Built-in RC equivariance ≈ 2× training data + high Mamba expressivity</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 用 quantization 壓縮</span><span data-lang="en">D. Quantization compression</span></div>
+</div><div class="quiz-feedback" id="fb8"></div></div>
 </section>
 
 <nav class="page-nav"><a href="gan-diffusion.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.10 GAN/Diffusion" data-en="Ch.10 GAN/Diffusion">Ch.10 GAN/Diffusion</span></a><a href="protein-models.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.12 蛋白質模型" data-en="Ch.12 Protein Models">Ch.12 蛋白質模型</span></a></nav>
+
 </main>
 <footer class="site-footer">© Charlene — DL × Bioinfo Interactive Tutorial</footer>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script><script src="i18n.js"></script>
 <script>
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
+
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// Motif detection demo
-const bases=['A','C','G','T'];
-const seqLen=100, motif='TGACGTCA';   // CRE-like
-const motifPos=40;
-let seq='';for(let i=0;i<seqLen;i++)seq+=bases[Math.floor(Math.random()*4)];
-seq=seq.slice(0,motifPos)+motif+seq.slice(motifPos+motif.length);
-document.getElementById('seqShow').innerHTML=seq.split('').map((c,i)=>{const inMotif=i>=motifPos&&i<motifPos+motif.length;return '<span id="b'+i+'" style="padding:2px 4px;'+(inMotif?'background:#fdf3dd;color:#8a6300;font-weight:700;border-radius:3px;':'')+'">'+c+'</span>';}).join('');
-function scoreFilter(start){let s=0;for(let i=0;i<motif.length;i++)if(seq[start+i]===motif[i])s++;return s;}
-const labels=Array.from({length:seqLen-motif.length+1},(_,i)=>i);
-const scores=labels.map(scoreFilter);
-const motifChart=new Chart(document.getElementById('motifChart'),{type:'bar',data:{labels,datasets:[{label:'filter match score (0–8)',data:scores,backgroundColor:labels.map(p=>p===motifPos?'#1a6b5a':'rgba(200,195,185,0.6)'),borderRadius:2}]},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'sliding position'},ticks:{maxTicksLimit:10}},y:{min:0,max:9,title:{display:true,text:'match score'}}}}});
-function upPos(){const p=+document.getElementById('sliderPos').value;document.getElementById('valPos').textContent=p;document.querySelectorAll('#seqShow span').forEach((sp,i)=>{sp.style.outline=(i>=p&&i<p+motif.length)?'2px solid #c0392b':'';});const s=scoreFilter(p);const L=I18n.get();document.getElementById('motifDesc').innerHTML=(L==='zh'?'視窗位置 '+p+'：與 motif（TGACGTCA）匹配數 = ':'Window @ '+p+': matches = ')+'<strong>'+s+'/8</strong>'+(p===motifPos?(L==='zh'?' · ✓ 找到了 motif！':' · ✓ Motif found!'):'');}
-document.getElementById('sliderPos').addEventListener('input',upPos);document.addEventListener('langchange',upPos);upPos();
+// FAQ accordion
+document.querySelectorAll('.faq-q').forEach(q=>{q.addEventListener('click',()=>{q.classList.toggle('open');q.nextElementSibling.classList.toggle('open');});});
 
-window._QF={zh:{q1_y:'正確！Enformer 用 Transformer 拉長到 ~100 kb 是關鍵躍進。',q1_n:'答案是 C。Transformer 把感受野從 ~40 kb 拉到 ~100 kb。',q2_y:'正確！32 層 dilated CNN 提供 10 kb 上下文是其核心設計。',q2_n:'答案是 B。SpliceAI 是純 CNN，沒有 Transformer。'},en:{q1_y:'Correct — Transformer extends RF to ~100 kb, the key leap.',q1_n:'Answer: C. Transformer extends receptive field from ~40 kb to ~100 kb.',q2_y:'Correct — 32-layer dilated CNN with 10 kb context is the core design.',q2_n:'Answer: B. SpliceAI is pure CNN, no Transformer.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+/* ============ Interactive 1: One-hot encoder ============ */
+const PRESETS = ['TGACGTCA','AGATAAGATAA','CACGTGCAC','GTAAGTGTAAGT',null];
+function loadPreset(i){
+  if(i===4){
+    const bs='ACGT';let s='';for(let k=0;k<20;k++)s+=bs[Math.floor(Math.random()*4)];
+    document.getElementById('seqInput').value=s;
+  } else { document.getElementById('seqInput').value=PRESETS[i]; }
+  renderOneHot();
+}
+function renderOneHot(){
+  const seq = document.getElementById('seqInput').value.toUpperCase().replace(/[^ACGTN]/g,'').slice(0,40);
+  document.getElementById('seqInput').value = seq;
+  const bases = ['A','C','G','T'];
+  let html='<table class="oh-table"><tr><td class="row-label">pos</td>';
+  for(let i=0;i<seq.length;i++) html+='<td class="col-base">'+(i+1)+'</td>';
+  html+='</tr>';
+  for(let b=0;b<4;b++){
+    html+='<tr><td class="row-label">'+bases[b]+'</td>';
+    for(let i=0;i<seq.length;i++){
+      const c=seq[i];
+      const v = (c==='N')?0.25:(c===bases[b]?1:0);
+      const cls = v===1?' class="one"':'';
+      html+='<td'+cls+'>'+(v===0.25?'¼':v)+'</td>';
+    }
+    html+='</tr>';
+  }
+  html+='</table>';
+  document.getElementById('oneHotOut').innerHTML = html;
+  // reverse complement
+  const rcMap={A:'T',T:'A',C:'G',G:'C',N:'N'};
+  const rcSeq = seq.split('').reverse().map(c=>rcMap[c]||c).join('');
+  const L = (I18n && I18n.get && I18n.get())||'zh';
+  document.getElementById('rcOut').innerHTML = (L==='zh'?'反向互補：':'Reverse complement: ')+'<strong>'+rcSeq+'</strong><br><span style="color:var(--c-ink-muted);font-size:.85rem">'+(L==='zh'?'(反轉 + A↔T、C↔G 互換)':'(reverse + A↔T, C↔G swap)')+'</span>';
+}
+document.getElementById('seqInput').addEventListener('input', renderOneHot);
+document.addEventListener('langchange', renderOneHot);
+renderOneHot();
+
+/* ============ Interactive 2: CNN motif scanner (expanded) ============ */
+const bases=['A','C','G','T'];
+let seqLen=100, motif='TGACGTCA', motifLabel='CRE / AP-1', motifPos=40;
+let seq='';
+let motifChart=null;
+function regenerateSeq(){
+  seq='';for(let i=0;i<seqLen;i++) seq+=bases[Math.floor(Math.random()*4)];
+  motifPos = 30 + Math.floor(Math.random()*40);
+  seq = seq.slice(0,motifPos)+motif+seq.slice(motifPos+motif.length);
+}
+function setMotif(m,label){
+  motif=m; motifLabel=label;
+  regenerateSeq();
+  renderMotifDemo();
+}
+function renderMotifDemo(){
+  document.getElementById('currentMotifLabel').textContent = 'Current motif: '+motif+' ('+motifLabel+')';
+  document.getElementById('seqShow').innerHTML = seq.split('').map((c,i)=>{
+    const inMotif = i>=motifPos && i<motifPos+motif.length;
+    return '<span id="b'+i+'" style="padding:2px 4px;'+(inMotif?'background:#fdf3dd;color:#8a6300;font-weight:700;border-radius:3px;':'')+'">'+c+'</span>';
+  }).join('');
+  const sliderPos = document.getElementById('sliderPos');
+  sliderPos.max = seqLen-motif.length;
+  if(+sliderPos.value > +sliderPos.max) sliderPos.value=0;
+  const labels = Array.from({length:seqLen-motif.length+1},(_,i)=>i);
+  const scores = labels.map(scoreFilter);
+  if(motifChart) motifChart.destroy();
+  motifChart = new Chart(document.getElementById('motifChart'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'filter match score (0–'+motif.length+')',data:scores,backgroundColor:labels.map(p=>p===motifPos?'#1a6b5a':'rgba(200,195,185,0.6)'),borderRadius:2}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'sliding position'},ticks:{maxTicksLimit:10}},y:{min:0,max:motif.length+1,title:{display:true,text:'match score'}}}}
+  });
+  upPos();
+}
+function scoreFilter(start){let s=0;for(let i=0;i<motif.length;i++)if(seq[start+i]===motif[i])s++;return s;}
+function upPos(){
+  const p=+document.getElementById('sliderPos').value;
+  document.getElementById('valPos').textContent=p;
+  document.querySelectorAll('#seqShow span').forEach((sp,i)=>{sp.style.outline=(i>=p&&i<p+motif.length)?'2px solid #c0392b':'';});
+  const s=scoreFilter(p);
+  const L=(I18n && I18n.get && I18n.get())||'zh';
+  document.getElementById('motifDesc').innerHTML=(L==='zh'?'視窗位置 '+p+'：與 motif（'+motif+'）匹配數 = ':'Window @ '+p+': matches = ')+'<strong>'+s+'/'+motif.length+'</strong>'+(p===motifPos?(L==='zh'?' · ✓ 找到了 motif！':' · ✓ Motif found!'):'');
+}
+regenerateSeq(); renderMotifDemo();
+document.getElementById('sliderPos').addEventListener('input', upPos);
+document.addEventListener('langchange', upPos);
+
+/* ============ Interactive 3: Receptive field calculator ============ */
+let rfChart=null;
+function computeRF(){
+  const k = +document.getElementById('sliderRfK').value;
+  const N = +document.getElementById('sliderRfN').value;
+  const dMax = +document.getElementById('sliderRfD').value;
+  document.getElementById('rfK').textContent = k;
+  document.getElementById('rfN').textContent = N;
+  document.getElementById('rfD').textContent = dMax;
+  // SpliceAI-style symmetric dilation: split N into 4 groups
+  const G = Math.max(1, Math.floor(N/4));
+  const dilations = [];
+  const targets = [1, Math.round(dMax*0.16), Math.round(dMax*0.40), dMax];
+  for(let g=0;g<4;g++) for(let i=0;i<G;i++) dilations.push(targets[g]);
+  while(dilations.length<N) dilations.push(dMax);
+  let rf = 1, rfPlain = 1;
+  const rfPerLayer = [];
+  for(let l=0;l<N;l++){
+    rf += (k-1)*dilations[l];
+    rfPlain += (k-1);
+    rfPerLayer.push(rf);
+  }
+  const rfKb = (rf/1000).toFixed(2);
+  const L = (I18n && I18n.get && I18n.get())||'zh';
+  document.getElementById('rfResult').innerHTML = (L==='zh'?
+    '<strong>Dilated CNN 感受野 = '+rf.toLocaleString()+' bp ('+rfKb+' kb)</strong><br>'+
+    '對照：普通 CNN (dilation=1) 感受野 = '+rfPlain.toLocaleString()+' bp<br>'+
+    'SpliceAI-10k 預設 (k=11, N=32, d_max=25) → RF ≈ 10 kb 是經驗最佳設計。' :
+    '<strong>Dilated CNN RF = '+rf.toLocaleString()+' bp ('+rfKb+' kb)</strong><br>'+
+    'Compare: plain CNN (d=1) RF = '+rfPlain.toLocaleString()+' bp<br>'+
+    'SpliceAI-10k default (k=11, N=32, d_max=25) → RF ≈ 10 kb is empirically optimal.');
+  if(rfChart) rfChart.destroy();
+  rfChart = new Chart(document.getElementById('rfChart'),{
+    type:'line',
+    data:{labels:rfPerLayer.map((_,i)=>'L'+(i+1)),datasets:[
+      {label:'Dilated RF (bp)',data:rfPerLayer,borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',fill:true,tension:0.2,pointRadius:0},
+      {label:'Plain CNN RF (bp)',data:rfPerLayer.map((_,i)=>(k-1)*(i+1)+1),borderColor:'#c0392b',borderDash:[5,5],fill:false,tension:0,pointRadius:0}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:true,position:'bottom'}},scales:{y:{title:{display:true,text:'RF (bp)'},type:'logarithmic'},x:{title:{display:true,text:'Layer'},ticks:{maxTicksLimit:10}}}}
+  });
+}
+['sliderRfK','sliderRfN','sliderRfD'].forEach(id=>document.getElementById(id).addEventListener('input',computeRF));
+document.addEventListener('langchange', computeRF);
+computeRF();
+
+/* ============ Interactive 4: Variant Effect Score (SpliceAI-style) ============ */
+const refSeq = 'AGCTAAGTAAGTAGCACGT'.slice(0,20).padEnd(20,'A');
+let altSeq = refSeq;
+let curAltPos = 9, curAltBase = 'T';
+let vepChart=null;
+// Donor PWM (consensus GTAAGT-like), positions 0..5 of motif window
+const donorPWM = [
+  {A:.05,C:.05,G:.85,T:.05},   // pos 0: G
+  {A:.05,C:.05,G:.05,T:.85},   // pos 1: T
+  {A:.85,C:.05,G:.05,T:.05},   // pos 2: A
+  {A:.85,C:.05,G:.05,T:.05},   // pos 3: A
+  {A:.05,C:.05,G:.85,T:.05},   // pos 4: G
+  {A:.05,C:.05,G:.05,T:.85}    // pos 5: T
+];
+function donorScore(seq){
+  // Scan all 6-mer windows, return per-position max donor probability
+  const scores = new Array(seq.length).fill(0);
+  for(let i=0;i<=seq.length-6;i++){
+    let logp = 0;
+    for(let j=0;j<6;j++){
+      const p = donorPWM[j][seq[i+j]] || 0.05;
+      logp += Math.log(p+1e-6);
+    }
+    const prob = Math.exp(logp / 6) * 1.5;   // normalized "donor probability"
+    for(let j=0;j<6;j++) scores[i+j] = Math.max(scores[i+j], Math.min(1,prob));
+  }
+  return scores;
+}
+function renderRefSeq(){
+  document.getElementById('refSeqShow').innerHTML = refSeq.split('').map((c,i)=>{
+    const inMotif = i>=4 && i<=9;
+    return '<span id="r'+i+'" style="padding:1px 2px;'+(inMotif?'background:#cdebc6;color:#0d4a30;font-weight:700;border-radius:2px;':'')+'">'+c+'</span>';
+  }).join('');
+}
+function renderAltSeq(){
+  document.getElementById('altSeqShow').innerHTML = altSeq.split('').map((c,i)=>{
+    const isMut = (i===curAltPos && c!==refSeq[i]);
+    return '<span style="padding:1px 2px;'+(isMut?'background:#fee2e2;color:#c0392b;font-weight:700;border-radius:2px;outline:1px solid #c0392b;':'')+'">'+c+'</span>';
+  }).join('');
+}
+function setAlt(b){
+  curAltBase = b;
+  altSeq = refSeq.substring(0,curAltPos)+b+refSeq.substring(curAltPos+1);
+  updateVEP();
+}
+function updateVEP(){
+  curAltPos = +document.getElementById('vepPosSlider').value;
+  document.getElementById('vepPos').textContent = curAltPos;
+  altSeq = refSeq.substring(0,curAltPos)+curAltBase+refSeq.substring(curAltPos+1);
+  renderRefSeq(); renderAltSeq();
+  const refScores = donorScore(refSeq);
+  const altScores = donorScore(altSeq);
+  const deltas = refScores.map((r,i)=>Math.abs(altScores[i]-r));
+  const maxDelta = Math.max(...deltas);
+  const L = (I18n && I18n.get && I18n.get())||'zh';
+  let cls = '', tag = '';
+  if(maxDelta>=0.5){cls='color:#c0392b;font-weight:700';tag=(L==='zh'?'Moderate (PM5)':'Moderate (PM5)');}
+  else if(maxDelta>=0.2){cls='color:#8a6300;font-weight:700';tag=(L==='zh'?'Supporting (PP3)':'Supporting (PP3)');}
+  else {cls='color:var(--c-accent-dark)';tag=(L==='zh'?'無顯著效應':'No significant effect');}
+  document.getElementById('vepResult').innerHTML = (L==='zh'?
+    '參考序列 '+(refSeq[curAltPos]||'')+' → 變異 '+curAltBase+' 在位置 '+curAltPos+'<br>'+
+    '最大 △-score = <span style="'+cls+'">'+maxDelta.toFixed(3)+'</span> · ACMG: <strong style="'+cls+'">'+tag+'</strong>' :
+    'Ref '+(refSeq[curAltPos]||'')+' → Alt '+curAltBase+' at position '+curAltPos+'<br>'+
+    'Max △-score = <span style="'+cls+'">'+maxDelta.toFixed(3)+'</span> · ACMG: <strong style="'+cls+'">'+tag+'</strong>');
+  if(vepChart) vepChart.destroy();
+  vepChart = new Chart(document.getElementById('vepChart'),{
+    type:'line',
+    data:{labels:refScores.map((_,i)=>i),datasets:[
+      {label:'Ref donor prob',data:refScores,borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',fill:true,tension:0.2,pointRadius:2},
+      {label:'Alt donor prob',data:altScores,borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.10)',fill:false,tension:0.2,pointRadius:2,borderDash:[4,3]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:true,position:'bottom'}},scales:{y:{min:0,max:1,title:{display:true,text:'donor probability'}},x:{title:{display:true,text:'position'}}}}
+  });
+}
+document.getElementById('vepPosSlider').addEventListener('input', updateVEP);
+document.addEventListener('langchange', updateVEP);
+updateVEP();
+
+/* ============ Self-check Quiz ============ */
+window._QF={
+  zh:{
+    q1_y:'正確！Enformer 用 Transformer 拉長 RF 到 ~100 kb 是關鍵躍進。',q1_n:'答案是 C。Transformer 把感受野從 ~40 kb 拉到 ~100 kb，能更好捕捉 enhancer-promoter 互動。',
+    q2_y:'正確！32 層 dilated CNN 提供 10 kb 上下文是 SpliceAI 核心設計。',q2_n:'答案是 B。SpliceAI 是純 CNN（32 層 dilated）+ 10 kb context，沒有 Transformer。',
+    q3_y:'正確！BPE 取代 k-mer 是 DNABERT-2 的最大技術勝利。',q3_n:'答案是 B。DNABERT-2 用 BPE 取代 overlapping k-mer，模型小 21×、GPU 時數少 92×。',
+    q4_y:'正確！DNA 雙股對稱，RC augmentation/equivariance 顯著提升泛化。',q4_n:'答案是 C。DNA 是雙股的，TF 結合與 RBP 識別常無向性。',
+    q5_y:'正確！Hyena operator = long convolution，O(L log L) 達 1 Mbp context。',q5_n:'答案是 A。HyenaDNA 用 Hyena (long convolution) 取代 attention，計算成本 O(L log L)。',
+    q6_y:'正確！△ ≥ 0.5 = Moderate (PM5)；≥ 0.2 = Supporting (PP3)；≥ 0.8 = Strong。',q6_n:'答案是 C。ClinGen 2023 採用：≥ 0.2 PP3, ≥ 0.5 PM5, ≥ 0.8 strong。',
+    q7_y:'正確！ISM 系統 mutate 每位置觀察輸出變化，是 DL 解釋核心工具。',q7_n:'答案是 B。ISM 對序列每位置 mutate 成 A/C/G/T，記錄 △-score 得 L×4 saliency map。',
+    q8_y:'正確！RC-equivariance 內建 + Mamba 高表達能力是 Caduceus 三贏。',q8_n:'答案是 C。內建 RC-equivariance ≈ 雙倍資料，加上 Mamba SSM 高表達，故 1.9 M 即可勝大模型。'
+  },
+  en:{
+    q1_y:'Correct — Transformer extends RF to ~100 kb, the key leap.',q1_n:'Answer: C. Transformer extends RF from ~40 kb to ~100 kb for enhancer-promoter interactions.',
+    q2_y:'Correct — 32-layer dilated CNN with 10 kb context is SpliceAI core.',q2_n:'Answer: B. SpliceAI is pure CNN (32 dilated layers) + 10 kb context, no Transformer.',
+    q3_y:'Correct — BPE replacing k-mer is DNABERT-2 main win.',q3_n:'Answer: B. DNABERT-2 uses BPE; 21× smaller, 92× cheaper than NT-2.5B.',
+    q4_y:'Correct — DNA is double-stranded; RC augmentation greatly improves generalization.',q4_n:'Answer: C. DNA is dsDNA; TF/RBP recognition is strand-agnostic.',
+    q5_y:'Correct — Hyena operator = long convolution, O(L log L), enabling 1 Mbp.',q5_n:'Answer: A. HyenaDNA replaces attention with Hyena (long convolution) at O(L log L).',
+    q6_y:'Correct — △ ≥ 0.5 = Moderate (PM5); ≥ 0.2 = Supporting (PP3); ≥ 0.8 = Strong.',q6_n:'Answer: C. ClinGen 2023: ≥ 0.2 PP3, ≥ 0.5 PM5, ≥ 0.8 strong.',
+    q7_y:'Correct — ISM systematically mutates each position; central to DL interpretation.',q7_n:'Answer: B. ISM mutates each position to A/C/G/T and records the L×4 △-score saliency map.',
+    q8_y:'Correct — built-in RC equivariance + Mamba expressivity is the Caduceus win.',q8_n:'Answer: C. Built-in RC equivariance ≈ 2× data, plus Mamba SSM expressivity — 1.9 M beats 100× larger.'
+  }
+};
+const QF=window._QF||{};
+document.querySelectorAll(".quiz-q").forEach((q,qi)=>{
+  const ans=+q.dataset.answer;
+  q.querySelectorAll(".quiz-opt").forEach(o=>{
+    o.addEventListener("click",()=>{
+      if(q.classList.contains("answered"))return;
+      q.classList.add("answered");
+      const fb=document.getElementById("fb"+(qi+1));
+      const ok=+o.dataset.idx===ans;
+      o.classList.add(ok?"correct":"wrong");
+      if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");
+      const L=(I18n && I18n.get && I18n.get())||'zh';
+      fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");
+      fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");
+    });
+  });
+});
 </script></body></html>

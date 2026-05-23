@@ -1,103 +1,747 @@
-<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RNN / LSTM — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>RNN / LSTM / GRU — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
 <nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html" class=active>RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 7 / 14</div><h1 data-zh="RNN / LSTM / GRU" data-en="RNN / LSTM / GRU">RNN / LSTM / GRU</h1><p class="subtitle" data-lang="zh">序列建模的元老——隱藏狀態、門控機制與 BPTT。</p><p class="subtitle" data-lang="en">The OG of sequence modeling — hidden states, gating, and BPTT.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 7 / 14</div><h1 data-zh="RNN / LSTM / GRU" data-en="RNN / LSTM / GRU">RNN / LSTM / GRU</h1><p class="subtitle" data-lang="zh">序列建模的元老——隱藏狀態、門控機制與 BPTT，從 1986 到 2024 Mamba 復興。</p><p class="subtitle" data-lang="en">The OG of sequence modeling — hidden states, gating, and BPTT, from 1986 to the 2024 Mamba revival.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="核心" data-en="CORE">核心</div><h2 data-zh="原始 RNN" data-en="Vanilla RNN">原始 RNN</h2>
-<div data-lang="zh"><p>RNN 透過<strong>共享參數的時序展開</strong>處理任意長度序列：每個時間步輸入 xₜ 與前一隱藏狀態 hₜ₋₁，輸出 hₜ。</p></div>
-<div data-lang="en"><p>RNNs handle variable-length sequences via <strong>parameter-shared temporal unrolling</strong>: at each step, input xₜ and previous hidden hₜ₋₁ produce hₜ.</p></div>
 
-<div class="math-block"><span class="math-label">EQ 7.1 · Vanilla RNN cell</span>
-<div style="font-size:1.05rem;text-align:center;padding:6px 0;">
-h<sub>t</sub> = tanh( W<sub>x</sub> x<sub>t</sub> + W<sub>h</sub> h<sub>t−1</sub> + b ) &nbsp;&nbsp; , &nbsp;&nbsp; y<sub>t</sub> = W<sub>y</sub> h<sub>t</sub>
-</div>
-<div class="math-note" data-lang="zh">三個權重矩陣 W_x、W_h、W_y 在所有時間步共享。沿時間反向傳播稱為 BPTT (Backpropagation Through Time)。</div>
-<div class="math-note" data-lang="en">Three matrices W_x, W_h, W_y are shared across all time steps. Gradient flow through time is called BPTT (Backpropagation Through Time).</div>
+<div class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="概覽：為什麼序列建模需要 RNN" data-en="Overview: Why sequences need RNN">概覽：為什麼序列需要 RNN</a></li>
+<li><a href="#timeline" data-zh="歷史脈絡（1986→2024）" data-en="Historical timeline (1986→2024)">歷史脈絡</a></li>
+<li><a href="#vanilla" data-zh="Vanilla RNN 數學詳解" data-en="Vanilla RNN math deep-dive">Vanilla RNN 數學</a></li>
+<li><a href="#bptt" data-zh="BPTT 詳解" data-en="Backprop Through Time">BPTT 詳解</a></li>
+<li><a href="#vanish" data-zh="梯度消失分析" data-en="Vanishing gradient analysis">梯度消失分析</a></li>
+<li><a href="#lstm" data-zh="LSTM 拆解：5 個方程式" data-en="LSTM unpacked: 5 equations">LSTM 拆解</a></li>
+<li><a href="#interact1" data-zh="互動 1：細胞狀態記憶" data-en="Interactive 1: Cell-state memory">互動 1：細胞狀態</a></li>
+<li><a href="#interact2" data-zh="互動 2：三門控行為" data-en="Interactive 2: Three-gate behavior">互動 2：三門控</a></li>
+<li><a href="#interact3" data-zh="互動 3：BiRNN vs Uni" data-en="Interactive 3: BiRNN vs Uni">互動 3：BiRNN</a></li>
+<li><a href="#gru" data-zh="GRU vs LSTM" data-en="GRU vs LSTM">GRU vs LSTM</a></li>
+<li><a href="#bi" data-zh="Bidirectional RNN" data-en="Bidirectional RNN">雙向 RNN</a></li>
+<li><a href="#seq2seq" data-zh="Seq2Seq" data-en="Seq2Seq">Seq2Seq</a></li>
+<li><a href="#glossary" data-zh="專有名詞" data-en="Glossary">專有名詞</a></li>
+<li><a href="#advanced" data-zh="進階：S4 / Mamba / RWKV" data-en="Advanced: S4 / Mamba / RWKV">進階：S4/Mamba</a></li>
+<li><a href="#pitfalls" data-zh="常見陷阱" data-en="Common pitfalls">常見陷阱</a></li>
+<li><a href="#bio" data-zh="生物應用" data-en="Bio applications">生物應用</a></li>
+<li><a href="#discussion" data-zh="討論點" data-en="Discussion">討論點</a></li>
+<li><a href="#code" data-zh="程式碼" data-en="Code">程式碼</a></li>
+<li><a href="#faq" data-zh="FAQ" data-en="FAQ">FAQ</a></li>
+<li><a href="#further" data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</a></li>
+<li><a href="#quiz" data-zh="自我檢測" data-en="Self-check">自我檢測</a></li>
+</ol>
 </div>
 
-<div class="callout danger"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>長距離依賴問題：</strong> BPTT 把 W_h 連乘 T 次，造成梯度消失（‖W_h‖&lt;1）或爆炸（&gt;1）。原始 RNN 難以記住超過 10 步的資訊。</div><div data-lang="en"><strong>Long-range dependency problem:</strong> BPTT multiplies W_h T times — vanishing (‖W_h‖&lt;1) or exploding (&gt;1) gradients. Vanilla RNN rarely remembers more than ~10 steps.</div></div>
+<section class="section" id="overview"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="為什麼序列建模需要 RNN" data-en="Why sequence modeling needs RNN">為什麼序列建模需要 RNN</span></h2>
+<div data-lang="zh"><p>語言翻譯、蛋白質序列、股票價格、心電圖、基因組讀段——這些資料的共同特徵是<strong>時間或順序結構（temporal/sequential structure）</strong>：第 t 個元素的意義依賴於 t-1、t-2…甚至更早。把它們直接 flatten 餵給 MLP 會遺失「相對位置」資訊；把 t 個樣本當獨立 i.i.d.，又會抹掉相依性。RNN 的設計核心就是：<strong>每個時間步用同一組權重</strong>處理當前輸入 x_t，並維持一個<strong>隱藏狀態 h_t</strong> 把過去訊息壓縮到固定維度的向量裡。</p>
+<p>這個「在時間軸上共享參數」的設計，正好對應到統計學中的<em>平穩性假設（stationarity）</em>——資料的生成規則隨時間不變。它讓 RNN 能處理任意長度序列（變長），參數量不隨序列長度增加，這在 1990 年代資料稀缺的條件下尤其重要。</p></div>
+<div data-lang="en"><p>Language translation, protein sequences, stock prices, ECG, genomic reads — all share <strong>temporal or sequential structure</strong>: the meaning of element t depends on t-1, t-2, … or further back. Flattening them for an MLP loses positional information; treating them as i.i.d. erases dependence. RNNs share <strong>one set of weights across all time steps</strong> while carrying a <strong>hidden state h_t</strong> that compresses the past into a fixed-dimensional vector.</p>
+<p>This temporal weight-sharing matches the statistical <em>stationarity</em> assumption — the data-generating rule is time-invariant — so an RNN handles variable-length sequences without growing in parameters. That mattered enormously in the data-scarce 1990s.</p></div>
+
+<div class="analogy-box">
+<h4>🎯 RNN 像會記憶的閱讀者 / RNN as a reader with memory</h4>
+<p data-lang="zh">把 RNN 想成一個逐字閱讀的人。讀到第 5 個字時，他不會只看那一個字，而是用<strong>當前心智狀態 h₄</strong>（綜合了前 4 個字的理解）加上「眼前看到的字 x₅」，更新出新的心智狀態 h₅。MLP 像背單字——只看當下；RNN 像讀文章——每讀一個字就<em>更新</em>對整篇文章的理解。當句子是「銀行存款」時，「銀行」啟動的 h 偏向金融含義；當句子是「河岸銀行」時，h 偏向地理含義——這就是「相同字、不同語境」如何被同一組權重區分開。</p>
+<p data-lang="en">Picture an RNN as a person reading word-by-word. At word 5, they don't look at that word alone — they use their <strong>current mental state h₄</strong> (a summary of the first four words) plus the new input x₅ to update to h₅. MLP is like memorizing flashcards (only the current word); RNN is like reading prose (every word updates your understanding of the whole text). When the sentence is "bank deposit," the h triggered by "bank" leans financial; in "river bank," it leans geographic — that's how a single weight set disambiguates the same word in different contexts.</p>
+</div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">~1986</span><span class="kpi-label" data-zh="RNN 誕生" data-en="RNN birth">RNN 誕生</span></div>
+<div class="kpi-card"><span class="kpi-val">~10</span><span class="kpi-label" data-zh="vanilla RNN 有效步數" data-en="vanilla RNN useful steps">vanilla 有效步數</span></div>
+<div class="kpi-card"><span class="kpi-val">~1000+</span><span class="kpi-label" data-zh="LSTM 可記憶步數" data-en="LSTM memorable steps">LSTM 可記憶</span></div>
+<div class="kpi-card warn"><span class="kpi-val">O(T)</span><span class="kpi-label" data-zh="無法平行（序列）" data-en="No parallel over T">無法平行</span></div>
+</div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="LSTM" data-en="LSTM">LSTM</h2></div><h2 data-zh="LSTM：用門控解決長距離依賴" data-en="LSTM: Gating fixes long-range deps">LSTM</h2>
-<div data-lang="zh"><p>Hochreiter & Schmidhuber (1997) 提出 LSTM：除了 hidden state h，再加一條獨立的<strong>細胞狀態 c</strong>，透過三個門控（forget / input / output）有選擇地讀寫 c。c 沿時間是「加法更新」（非乘法），梯度可以順暢流動。</p></div>
-<div data-lang="en"><p>Hochreiter & Schmidhuber (1997) introduced LSTM: besides hidden state h, an independent <strong>cell state c</strong> is read/written via three gates (forget / input / output). c is updated additively (not multiplicatively) → gradients flow.</p></div>
+<section class="section" id="timeline"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="歷史脈絡：1986 → 2024" data-en="Historical timeline: 1986 → 2024">歷史脈絡</span></h2>
+<div data-lang="zh"><p>序列模型的演進是一部「對抗梯度消失」與「對抗序列瓶頸」的歷史。RNN 不是被 Transformer「完全取代」——2023 起 Mamba/S4 系列又把它推回主流，因為長上下文需求讓 Transformer 的 O(T²) 變得難以負擔。</p></div>
+<div data-lang="en"><p>The history of sequence models is two long battles: against vanishing gradients, and against the sequence bottleneck. RNNs were never fully replaced — since 2023 Mamba/S4 brought them back into the spotlight because long-context demand makes Transformer's O(T²) painful.</p></div>
 
-<div class="math-block"><span class="math-label">EQ 7.2 · LSTM cell</span>
-<div style="font-size:.98rem;text-align:left;padding:6px 0;line-height:1.95;font-family:var(--font-mono)">
-f<sub>t</sub> = σ(W<sub>f</sub>·[h<sub>t−1</sub>,x<sub>t</sub>] + b<sub>f</sub>) &nbsp; <em>(forget gate)</em><br>
-i<sub>t</sub> = σ(W<sub>i</sub>·[h<sub>t−1</sub>,x<sub>t</sub>] + b<sub>i</sub>) &nbsp; <em>(input gate)</em><br>
-c̃<sub>t</sub> = tanh(W<sub>c</sub>·[h<sub>t−1</sub>,x<sub>t</sub>] + b<sub>c</sub>) &nbsp;<em>(candidate)</em><br>
-c<sub>t</sub> = f<sub>t</sub> ⊙ c<sub>t−1</sub> + i<sub>t</sub> ⊙ c̃<sub>t</sub> &nbsp;<em>(cell state, 加法更新)</em><br>
-o<sub>t</sub> = σ(W<sub>o</sub>·[h<sub>t−1</sub>,x<sub>t</sub>] + b<sub>o</sub>) &nbsp;<em>(output gate)</em><br>
-h<sub>t</sub> = o<sub>t</sub> ⊙ tanh(c<sub>t</sub>)
-</div>
-<div class="math-note" data-lang="zh">關鍵：c_t 用「加法 + 元素級乘」更新，梯度不會像原始 RNN 沿 W_h 連乘衰減。</div>
-<div class="math-note" data-lang="en">Key: c_t updates via add + element-wise multiply — no repeated matmul, so gradients don't shrink the way vanilla RNN's do.</div>
+<div class="timeline">
+<div class="tl-event"><span class="tl-year">1986</span><h4>Jordan / Elman recurrent networks</h4><p data-lang="zh">Jordan（1986）與 Elman（1990）提出將輸出或隱藏狀態回饋給下一個時間步的網路結構，奠定 RNN 雛形。Elman 用此模型學會語法結構。</p><p data-lang="en">Jordan (1986) and Elman (1990) introduced feeding output/hidden state back into the next step, the prototype RNN. Elman used it to learn grammatical structure.</p></div>
+<div class="tl-event"><span class="tl-year">1991</span><h4>Hochreiter 碩士論文：梯度消失</h4><p data-lang="zh">Sepp Hochreiter 在 TUM 的碩士論文 (Diplomarbeit) 嚴格分析 RNN 的「長期依賴」問題：梯度沿時間連乘必然爆炸或消失，原始 RNN 學不會 10 步以上依賴。</p><p data-lang="en">Hochreiter's TUM master's thesis rigorously analyzed the "long-term dependency" problem: gradients multiplied over time must explode or vanish, so vanilla RNN can't learn dependencies beyond ~10 steps.</p></div>
+<div class="tl-event milestone"><span class="tl-year">1997</span><h4>LSTM — Hochreiter & Schmidhuber</h4><p data-lang="zh">Long Short-Term Memory 在 Neural Computation 發表。引入細胞狀態 c 與三個 gate（forget/input/output），讓梯度沿 c 走「加法捷徑」（constant error carousel, CEC）。這是深度學習史上最具影響力的論文之一，2015 之前被引用數遠超 backprop。</p><p data-lang="en">Long Short-Term Memory published in Neural Computation. Cell state c plus three gates (forget/input/output) let gradients flow along c via an additive shortcut — the "constant error carousel" (CEC). One of the most-cited DL papers in history; before 2015 it was cited more than backprop.</p></div>
+<div class="tl-event"><span class="tl-year">2010</span><h4>Word embeddings 興起</h4><p data-lang="zh">Mikolov 用 RNNLM 在 ASR 語言模型中超越 n-gram；2013 Word2Vec 把詞嵌入推進工業界，RNN 成為 NLP 預設骨幹。</p><p data-lang="en">Mikolov's RNNLM beat n-grams in ASR language modeling; 2013 Word2Vec pushed embeddings into industry. RNN became the default NLP backbone.</p></div>
+<div class="tl-event"><span class="tl-year">2014</span><h4>GRU — Cho et al.</h4><p data-lang="zh">Gated Recurrent Unit 把 LSTM 簡化為兩個 gate（update / reset），合併 cell state 與 hidden state，參數少 25%、訓練快，許多 NLP 任務效能近似 LSTM。</p><p data-lang="en">Gated Recurrent Unit collapses LSTM to two gates (update / reset), merges cell and hidden state — 25% fewer parameters, faster training, near-LSTM performance on many NLP tasks.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2014</span><h4>Seq2Seq — Sutskever et al.</h4><p data-lang="zh">Sequence-to-Sequence learning with Neural Networks (NeurIPS) 用 Encoder–Decoder 兩個 LSTM 做英→法翻譯，首次把 NMT 推上 SMT 同等水準。但 fixed-size context vector 是瓶頸。</p><p data-lang="en">Sequence-to-Sequence learning with Neural Networks (NeurIPS) used two LSTMs (encoder + decoder) for English→French translation, putting NMT on par with SMT. The fixed-size context vector was the bottleneck.</p></div>
+<div class="tl-event"><span class="tl-year">2015</span><h4>Attention — Bahdanau et al.</h4><p data-lang="zh">Bahdanau attention 解開 Seq2Seq 瓶頸：decoder 每步動態加權整個 encoder 序列，不必把所有資訊壓縮到一個向量。注意力機制成為後續 Transformer 的種子。</p><p data-lang="en">Bahdanau attention broke the seq2seq bottleneck: at each decoding step the model attends dynamically over the encoder sequence — no more single vector. The seed of Transformer.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2017</span><h4>Transformer — Vaswani et al.</h4><p data-lang="zh">「Attention Is All You Need」完全拋棄 recurrence，純自注意力 + position embedding，訓練可並行、scaling 平順。但這不等於 RNN 死亡——許多應用（線上 ASR、低資源串流、長上下文）仍偏好 RNN。</p><p data-lang="en">"Attention Is All You Need" dropped recurrence entirely: pure self-attention + positional embedding, trivially parallel, smooth scaling. This did not kill RNN — many online ASR, low-resource streaming, and long-context applications still prefer it.</p></div>
+<div class="tl-event"><span class="tl-year">2018</span><h4>ULMFiT / ELMo — BiLSTM 再戰一回合</h4><p data-lang="zh">ELMo 用 BiLSTM 預訓練 + 下游 fine-tune，把 NLP transfer learning 推上 SOTA；ULMFiT 提出 discriminative LR 與 slanted-triangular schedule。但 BERT 出現後迅速被取代。</p><p data-lang="en">ELMo pretrained BiLSTM + downstream fine-tune set NLP-transfer SOTA; ULMFiT introduced discriminative LR and slanted-triangular schedule. Quickly superseded by BERT.</p></div>
+<div class="tl-event"><span class="tl-year">2021</span><h4>S4 — Structured State-Space</h4><p data-lang="zh">Gu, Goel, Ré 提出 S4，將連續時間狀態空間模型（state-space model, SSM）離散化後堆疊，在 Long Range Arena 上輾壓 Transformer，並能線性 O(T) 推論。</p><p data-lang="en">Gu, Goel & Ré introduced S4: discretizing continuous-time state-space models (SSMs) and stacking them dominated Long Range Arena and gave linear O(T) inference.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2023-24</span><h4>Mamba / RWKV — RNN 復興</h4><p data-lang="zh">Gu & Dao 的 Mamba 引入「選擇性 SSM」（selective scan），把 SSM 與 Transformer 的優點融合：線性複雜度 + 內容感知門控。RWKV 把 Transformer attention 改寫成 RNN 形式，達成 GPT 級語言模型而保有 O(1) 推論記憶體。RNN 思想以新名字回到主流。</p><p data-lang="en">Gu & Dao's Mamba (2023) added "selective scan" SSM — linear complexity plus content-aware gating, combining the best of SSM and Transformer. RWKV reformulated attention as a recurrence to reach GPT-class language modeling with O(1) inference memory. RNN ideas returned to the mainstream under new names.</p></div>
 </div>
 
-<h3 data-zh="GRU：簡化的 LSTM" data-en="GRU: Simplified LSTM">GRU</h3>
-<div data-lang="zh"><p>Cho et al. (2014) 的 GRU 把 LSTM 簡化為兩個門（update / reset），效能相近但參數少 25%。許多 NLP 任務上兩者打平。</p></div>
-<div data-lang="en"><p>Cho et al. (2014) GRU collapses LSTM to two gates (update/reset); ~25% fewer parameters with comparable performance.</p></div>
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>關鍵教訓：</strong>從 1986 到 2024，「序列建模」的核心問題從未改變——如何在有限狀態裡有效壓縮歷史、且讓梯度能順暢流動。LSTM 用 gate + cell；Transformer 用 attention；Mamba 用 selective SSM。三者本質都是「<em>有選擇地</em>記住某些步、忘掉某些步」。</div><div data-lang="en"><strong>Key lesson:</strong> from 1986 to 2024 the core question of sequence modeling never changed — how to compress history into a finite state while letting gradients flow. LSTM uses gates + cell; Transformer uses attention; Mamba uses selective SSM. All three are "<em>selective</em> remembering and forgetting."</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="變體" data-en="VARIANTS">變體</div><h2 data-zh="雙向 RNN & Encoder-Decoder" data-en="Bidirectional RNN & Encoder-Decoder">雙向 & Seq2Seq</h2>
-<div class="card-grid cols-2">
-<div class="card"><div class="card-icon">🔄</div><h4>Bidirectional RNN</h4><p data-lang="zh">同時跑「正向」和「反向」兩個 RNN，把 h<sub>t</sub><sup>→</sup> 與 h<sub>t</sub><sup>←</sup> 串接。命名實體辨識、splice site 預測常用。</p><p data-lang="en">Run forward and backward RNNs in parallel; concatenate h<sub>t</sub><sup>→</sup> with h<sub>t</sub><sup>←</sup>. Used in NER and splice-site prediction.</p></div>
-<div class="card"><div class="card-icon">↔️</div><h4>Seq2Seq</h4><p data-lang="zh">Encoder 把輸入壓縮成 context vector，Decoder 生成輸出序列。早期翻譯模型基礎，2014 Sutskever et al.。</p><p data-lang="en">Encoder compresses input to a context vector; decoder generates output. Foundation of NMT (Sutskever et al. 2014).</p></div>
-</div></section>
+<section class="section" id="vanilla"><div class="section-label" data-zh="核心" data-en="CORE">核心</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Vanilla RNN 數學詳解" data-en="Vanilla RNN math deep-dive">Vanilla RNN 數學詳解</span></h2>
+<div data-lang="zh"><p>Elman RNN 的完整方程式包含三組權重：輸入到隱藏 W_x ∈ ℝ^{H×D}、隱藏到隱藏 W_h ∈ ℝ^{H×H}、隱藏到輸出 W_y ∈ ℝ^{C×H}。給定初始狀態 h₀（通常為 0），對 t = 1, 2, …, T：</p></div>
+<div data-lang="en"><p>The full Elman RNN has three weight matrices: input-to-hidden W_x ∈ ℝ^{H×D}, hidden-to-hidden W_h ∈ ℝ^{H×H}, hidden-to-output W_y ∈ ℝ^{C×H}. Given h₀ (usually zero), for t = 1, 2, …, T:</p></div>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="LSTM 細胞狀態記憶模擬" data-en="LSTM Cell State Memory Simulation">細胞狀態記憶</h2>
-<div data-lang="zh"><p>調整 forget gate 平均開啟程度 f̄ 與序列長度，觀察初始訊號 c₀ 沿時間衰減的速度。</p></div>
-<div data-lang="en"><p>Adjust average forget-gate openness f̄ and sequence length; watch how initial signal c₀ decays through time.</p></div>
+<div class="math-block"><span class="math-label">EQ 7.1 · Vanilla RNN unrolled</span>
+<div style="font-size:1.02rem;text-align:left;padding:8px 14px;line-height:2;font-family:var(--font-mono)">
+a<sub>t</sub> = W<sub>x</sub> x<sub>t</sub> + W<sub>h</sub> h<sub>t−1</sub> + b<sub>h</sub> &nbsp; <em>(pre-activation)</em><br>
+h<sub>t</sub> = tanh(a<sub>t</sub>) &nbsp; <em>(hidden state)</em><br>
+ŷ<sub>t</sub> = softmax(W<sub>y</sub> h<sub>t</sub> + b<sub>y</sub>) &nbsp; <em>(output)</em><br>
+L = Σ<sub>t</sub> ℓ(ŷ<sub>t</sub>, y<sub>t</sub>) &nbsp; <em>(per-step loss summed)</em>
+</div>
+<div class="math-note" data-lang="zh">三個矩陣 W_x、W_h、W_y 在所有時間步 1..T <strong>共享</strong>——這正是讓 RNN 能處理任意長度輸入的關鍵。一個 H=128、D=64、C=10 的 RNN 參數量為 64·128 + 128·128 + 128·10 ≈ 25 K，不論 T=10 還是 T=10000 都一樣。</div>
+<div class="math-note" data-lang="en">W_x, W_h, W_y are <strong>shared</strong> across all steps 1..T — exactly why RNN handles variable lengths. An H=128, D=64, C=10 RNN has ~25K params regardless of whether T=10 or T=10000.</div>
+</div>
+
+<div class="matrix-vis">
+Unfolded computation graph (T=5):
+
+  x1     x2     x3     x4     x5
+   |      |      |      |      |
+   v      v      v      v      v
+ [W_x] [W_x]  [W_x]  [W_x]  [W_x]
+h0 --(+)-> h1 --(+)-> h2 --(+)-> h3 --(+)-> h4 --(+)-> h5
+       | W_h    | W_h    | W_h    | W_h    | W_h
+       v        v        v        v        v
+      tanh     tanh     tanh     tanh     tanh
+       |        |        |        |        |
+     W_y v    W_y v    W_y v    W_y v    W_y v
+       y1       y2       y3       y4       y5
+
+<span class="hl-row">Same W_x, W_h, W_y at every step -> "weight sharing through time"</span></div>
+
+<div data-lang="zh"><p>三種常見輸出模式：(1) <strong>many-to-one</strong>（情感分析、序列分類）：只用最後一個 h_T 接分類器；(2) <strong>many-to-many 對齊</strong>（POS tagging、splice site 標註）：每個 h_t 都接輸出；(3) <strong>many-to-many 不對齊</strong>（翻譯）：用 Seq2Seq 架構，encoder 走完全序列再讓 decoder 一個一個輸出。</p></div>
+<div data-lang="en"><p>Three common output patterns: (1) <strong>many-to-one</strong> (sentiment, sequence classification) uses only h_T; (2) <strong>many-to-many aligned</strong> (POS tagging, splice-site labeling) outputs y_t at every step; (3) <strong>many-to-many unaligned</strong> (translation) uses Seq2Seq — encoder consumes input, decoder emits output.</p></div>
+</section>
+
+<section class="section" id="bptt"><div class="section-label" data-zh="BPTT" data-en="BPTT">BPTT</div><h2><span class="level-tag adv" data-zh="高階" data-en="ADV">高階</span><span data-zh="Backprop Through Time (BPTT)" data-en="Backprop Through Time (BPTT)">BPTT 詳解</span></h2>
+<div data-lang="zh"><p>把 RNN 沿時間「展開（unroll）」後，整個網路就變成一個 T 層深的前饋網路——只是每層權重<em>都是同一個 W_h</em>。BPTT 就是在這個展開圖上跑標準 backprop，但梯度需要「沿時間累加」：</p></div>
+<div data-lang="en"><p>Unrolling an RNN over time turns it into a T-layer feedforward net — but every layer shares <em>the same W_h</em>. BPTT just runs standard backprop on this unrolled graph, with one twist: the gradient is summed across all time steps:</p></div>
+
+<div class="math-block"><span class="math-label">EQ 7.2 · BPTT gradient for shared W_h</span>
+<div style="font-size:1.02rem;text-align:left;padding:8px 14px;line-height:2;font-family:var(--font-mono)">
+&part;L/&part;W<sub>h</sub> = &Sigma;<sub>t=1..T</sub> &Sigma;<sub>k=1..t</sub> (&part;L<sub>t</sub>/&part;h<sub>t</sub>) &middot; (&part;h<sub>t</sub>/&part;h<sub>k</sub>) &middot; (&part;h<sub>k</sub>/&part;W<sub>h</sub>)<br>
+&part;h<sub>t</sub>/&part;h<sub>k</sub> = &prod;<sub>j=k+1..t</sub> diag(tanh'(a<sub>j</sub>)) &middot; W<sub>h</sub><sup>&top;</sup>
+</div>
+<div class="math-note" data-lang="zh">內層那條 &part;h_t/&part;h_k 是「梯度沿時間連乘 t&minus;k 次」。tanh' &isin; (0,1]，加上 W_h 的譜半徑 &rho;(W_h)，整體放大率 &asymp; &rho;(W_h)^{t&minus;k}——這就是梯度消失/爆炸的根源。</div>
+<div class="math-note" data-lang="en">The inner &part;h_t/&part;h_k is "gradient multiplied through time t&minus;k steps." tanh' &isin; (0,1] times the spectral radius &rho;(W_h) gives an effective ratio &asymp; &rho;(W_h)^{t&minus;k} — the root of vanishing/exploding gradients.</div>
+</div>
+
+<h3 data-zh="Truncated BPTT" data-en="Truncated BPTT">Truncated BPTT</h3>
+<div data-lang="zh"><p>長序列（T=10000 個 token、整個基因組 reads）若做完整 BPTT，記憶體 O(T&middot;H) 會爆炸、梯度也消失到無用。<strong>Truncated BPTT (TBPTT)</strong> 把序列切成長度 k 的區塊（典型 k=35-200），只在區塊內反傳，跨區塊保留前向 hidden state（detach 掉梯度）。這在 LM、字元 RNN、線上 ASR 都是標配。</p>
+<p>注意 PyTorch 預設不會自動 detach——你必須在訓練 loop 裡呼叫 <code>h = h.detach()</code>，否則 backward graph 會一直累積。</p></div>
+<div data-lang="en"><p>For long sequences (T = 10K tokens, full-genome reads) full BPTT blows memory at O(T&middot;H) and gradients vanish to uselessness. <strong>Truncated BPTT (TBPTT)</strong> splits the sequence into chunks of length k (typical 35–200), backprops within a chunk only, and carries the forward hidden state across chunks (detached). Standard in LM, char-RNN, online ASR.</p>
+<p>PyTorch doesn't detach for you — call <code>h = h.detach()</code> in your training loop or the autograd graph keeps growing.</p></div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>TBPTT 是個偏估計器：</strong>跨 chunk 邊界的梯度被「截斷」掉，所以模型學不到「跨越 chunk 邊界的超長依賴」。經驗法則 — 想學到 N 步依賴，至少把 chunk 設為 2N。</div><div data-lang="en"><strong>TBPTT is biased:</strong> gradients across chunk boundaries are dropped, so the model cannot learn dependencies that span boundaries. Rule of thumb — to learn N-step dependencies, use a chunk of at least 2N.</div></div>
+</section>
+
+<section class="section" id="vanish"><div class="section-label" data-zh="梯度" data-en="GRADIENT">梯度</div><h2><span class="level-tag adv" data-zh="高階" data-en="ADV">高階</span><span data-zh="梯度消失與爆炸的數學分析" data-en="Vanishing &amp; exploding gradients">梯度消失分析</span></h2>
+<div data-lang="zh"><p>把 BPTT 公式裡那條「沿時間連乘」的雅可比展開，可以得到一個簡潔的上界：</p></div>
+<div data-lang="en"><p>Bounding the Jacobian-product along time:</p></div>
+
+<div class="math-block"><span class="math-label">EQ 7.3 · Gradient norm bound</span>
+<div style="font-size:1.02rem;text-align:left;padding:8px 14px;line-height:2;font-family:var(--font-mono)">
+&Vert;&part;h<sub>t</sub>/&part;h<sub>0</sub>&Vert; &le; &Vert;W<sub>h</sub>&Vert;<sup>t</sup> &middot; &prod;<sub>j=1..t</sub> &Vert;&sigma;'(a<sub>j</sub>)&Vert;
+<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&le; &Vert;W<sub>h</sub>&Vert;<sup>t</sup> &nbsp; (因 |tanh'| &le; 1)
+</div>
+<div class="math-note" data-lang="zh">若譜範數 &Vert;W_h&Vert; &lt; 1，梯度沿時間呈<strong>指數消失</strong>；若 &gt; 1，則指數爆炸。Pascanu, Mikolov &amp; Bengio (ICML 2013) 證明這個邊界對 tanh/sigmoid 是 tight 的。</div>
+<div class="math-note" data-lang="en">If &Vert;W_h&Vert; &lt; 1, gradients <strong>vanish exponentially</strong> over time; if &gt; 1, they explode. Pascanu, Mikolov &amp; Bengio (ICML 2013) proved this bound is tight for tanh/sigmoid.</div>
+</div>
+
+<div data-lang="zh"><p>實際效應：用 &sigma;=tanh、W_h 譜半徑 0.9、t=50，&Vert;&part;h_50/&part;h_0&Vert; &le; 0.9^{50} &asymp; 0.005，學習信號幾乎為零；改成 1.05、t=50 則 &asymp; 11，仍可控；但 1.1、t=100 = 13780，loss 飛走。</p></div>
+<div data-lang="en"><p>In practice: with tanh and &rho;(W_h)=0.9, t=50: bound is 0.9^{50} &asymp; 0.005 — the learning signal is essentially zero. With 1.05, t=50: &asymp; 11, still manageable. With 1.1, t=100: 13780, loss explodes.</p></div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">0.9^50</span><span class="kpi-label" data-zh="&asymp; 0.005 (消失)" data-en="&asymp; 0.005 (vanish)">&asymp; 0.005 消失</span></div>
+<div class="kpi-card"><span class="kpi-val">0.95^50</span><span class="kpi-label" data-zh="&asymp; 0.077" data-en="&asymp; 0.077">&asymp; 0.077</span></div>
+<div class="kpi-card warn"><span class="kpi-val">1.05^50</span><span class="kpi-label" data-zh="&asymp; 11" data-en="&asymp; 11">&asymp; 11</span></div>
+<div class="kpi-card warn"><span class="kpi-val">1.1^100</span><span class="kpi-label" data-zh="&asymp; 1.4e4 爆炸" data-en="&asymp; 1.4e4 explode">&asymp; 1.4e4 爆炸</span></div>
+</div>
+
+<h3 data-zh="實務對策" data-en="Practical fixes">實務對策</h3>
+<div data-lang="zh">
+<ul>
+<li><strong>梯度裁剪 (Gradient clipping)</strong>：Pascanu et al. 2013 提出，把梯度 norm 限制在 g_max（典型 0.25–5.0）內。對「爆炸」極有效，幾乎是 RNN 訓練必備。</li>
+<li><strong>正交初始化 (Orthogonal init)</strong>：把 W_h 初始化為正交矩陣，譜半徑 = 1，初期梯度既不消失也不爆炸。</li>
+<li><strong>單位元初始化 + ReLU (IRNN)</strong>：Le, Jaitly &amp; Hinton 2015 用 I 矩陣初始化 W_h、ReLU 激活，在某些任務上接近 LSTM。</li>
+<li><strong>LSTM / GRU 門控</strong>：根本解 — 用 cell state 的加法路徑繞過 W_h 連乘。</li>
+</ul>
+</div>
+<div data-lang="en">
+<ul>
+<li><strong>Gradient clipping</strong> (Pascanu et al. 2013): clip global gradient norm to g_max (typical 0.25–5.0). Almost mandatory for RNN training; near-perfectly fixes explosion.</li>
+<li><strong>Orthogonal initialization</strong>: initialize W_h orthogonal so &rho;(W_h) = 1; gradients neither vanish nor explode at the start.</li>
+<li><strong>Identity init + ReLU (IRNN)</strong>: Le, Jaitly &amp; Hinton (2015) initialize W_h = I and use ReLU; rivals LSTM on some tasks.</li>
+<li><strong>LSTM / GRU gating</strong>: the root-cause fix — additive cell-state path that bypasses repeated W_h multiplication.</li>
+</ul>
+</div>
+</section>
+
+<section class="section" id="lstm"><div class="section-label" data-zh="LSTM" data-en="LSTM">LSTM</div><h2><span class="level-tag adv" data-zh="高階" data-en="ADV">高階</span><span data-zh="LSTM 拆解：5 個方程式" data-en="LSTM unpacked: 5 equations">LSTM 拆解</span></h2>
+<div data-lang="zh"><p>Hochreiter &amp; Schmidhuber (1997) 的 LSTM 同時維護兩條狀態：<strong>cell state c</strong>（長期記憶高速公路）與 <strong>hidden state h</strong>（對外輸出）。三個 sigmoid 門 f、i、o 決定 c 的「讀寫權限」。下面逐式拆解。</p></div>
+<div data-lang="en"><p>Hochreiter &amp; Schmidhuber's (1997) LSTM maintains two states: <strong>cell state c</strong> (the long-term memory highway) and <strong>hidden state h</strong> (the externally visible output). Three sigmoid gates f, i, o gate read/write access to c.</p></div>
+
+<div class="derive-step"><div class="ds-num">1</div><div class="ds-body">
+<strong data-lang="zh">遺忘門 f — 「丟掉舊記憶的多少」</strong><strong data-lang="en">Forget gate f — "how much old memory to drop"</strong><br>
+<code>f<sub>t</sub> = &sigma;(W<sub>f</sub>[h<sub>t&minus;1</sub>, x<sub>t</sub>] + b<sub>f</sub>)</code>
+<p data-lang="zh">每個元素 ∈ (0,1)。0 = 完全遺忘、1 = 完全保留。Jozefowicz et al. 2015 發現把 b_f 初始化為 +1 比較好（預設記得 vs 忘記），<em>forget bias = 1</em> 是業界默契。</p>
+<p data-lang="en">Each entry &isin; (0,1). 0 = totally forget, 1 = totally keep. Jozefowicz et al. (2015) recommend initializing b_f = +1 (default-remember rather than default-forget); a community standard.</p>
+</div></div>
+
+<div class="derive-step"><div class="ds-num">2</div><div class="ds-body">
+<strong data-lang="zh">輸入門 i — 「新資訊寫入多少」</strong><strong data-lang="en">Input gate i — "how much new info to write"</strong><br>
+<code>i<sub>t</sub> = &sigma;(W<sub>i</sub>[h<sub>t&minus;1</sub>, x<sub>t</sub>] + b<sub>i</sub>)</code>
+<p data-lang="zh">同樣 ∈ (0,1)，控制候選 c̃ 寫入 cell 的比例。i_t 與 f_t 是分開的兩個門，使 LSTM 能同時「保留舊」+「寫新」或「忘掉一些 + 寫新」，組合彈性高於 GRU 的單一 update gate。</p>
+<p data-lang="en">Also &isin; (0,1); controls how much of the candidate c̃ to write. i_t and f_t are independent, so LSTM can simultaneously "keep old + write new" or "drop some + write new" — more flexible than GRU's single update gate.</p>
+</div></div>
+
+<div class="derive-step"><div class="ds-num">3</div><div class="ds-body">
+<strong data-lang="zh">候選記憶 c̃ — 「這一步想寫入什麼」</strong><strong data-lang="en">Candidate memory c̃ — "what we propose to write"</strong><br>
+<code>c̃<sub>t</sub> = tanh(W<sub>c</sub>[h<sub>t&minus;1</sub>, x<sub>t</sub>] + b<sub>c</sub>)</code>
+<p data-lang="zh">用 tanh 把候選值壓到 (&minus;1, 1)。這是「想加進長期記憶的新內容」的提案。注意這個 tanh 跟最後的 tanh(c_t) 不同——這裡是<em>輸入</em>方向的非線性。</p>
+<p data-lang="en">tanh squashes the candidate to (&minus;1, 1) — a proposal for what to add to long-term memory. This is the <em>input-side</em> nonlinearity, distinct from the final tanh(c_t) on the output side.</p>
+</div></div>
+
+<div class="derive-step"><div class="ds-num">4</div><div class="ds-body">
+<strong data-lang="zh">cell state 更新 c — 「加法路徑、constant error carousel」</strong><strong data-lang="en">Cell state update c — "additive path, the CEC"</strong><br>
+<code>c<sub>t</sub> = f<sub>t</sub> &odot; c<sub>t&minus;1</sub> + i<sub>t</sub> &odot; c̃<sub>t</sub></code>
+<p data-lang="zh">關鍵之關鍵：c 沿時間只做<strong>元素級乘 + 加</strong>，沒有 W_h 矩陣乘。&part;c_t/&part;c_{t&minus;1} = diag(f_t)，梯度通過此路徑只是<em>逐元素乘 f</em>。只要 f 不長期接近 0，梯度就能跨越上千步。這條捷徑被 Hochreiter 稱為 constant error carousel (CEC)。</p>
+<p data-lang="en">The key insight: c is updated by <strong>element-wise multiply + add</strong>, no matrix W_h. &part;c_t/&part;c_{t&minus;1} = diag(f_t); gradients along this path only multiply by f element-wise. So long as f doesn't long-stay near 0, gradients flow across thousands of steps. Hochreiter named this shortcut the constant error carousel (CEC).</p>
+</div></div>
+
+<div class="derive-step"><div class="ds-num">5</div><div class="ds-body">
+<strong data-lang="zh">輸出門 o &amp; 隱藏狀態 h — 「對外暴露多少」</strong><strong data-lang="en">Output gate o &amp; hidden h — "how much to expose"</strong><br>
+<code>o<sub>t</sub> = &sigma;(W<sub>o</sub>[h<sub>t&minus;1</sub>, x<sub>t</sub>] + b<sub>o</sub>)</code><br>
+<code>h<sub>t</sub> = o<sub>t</sub> &odot; tanh(c<sub>t</sub>)</code>
+<p data-lang="zh">h_t 是「對外公開」的隱藏狀態，餵給下一層或輸出層。o 決定 cell 內部資訊有多少透露出去——這讓 LSTM 可以「記住但暫時不用」，到關鍵時刻再把 o 打開放出。h_t 也被回饋到下一步參與 f、i、c̃、o 的計算。</p>
+<p data-lang="en">h_t is the externally visible hidden state, fed to the next layer or output. o decides how much of the cell to expose, so LSTM can "remember but not use yet" and release later when needed. h_t feeds back into the next step's f, i, c̃, o.</p>
+</div></div>
+
+<div class="math-block"><span class="math-label">EQ 7.4 · Full LSTM cell (compact)</span>
+<div style="font-size:1.0rem;text-align:left;padding:8px 14px;line-height:1.95;font-family:var(--font-mono)">
+[f<sub>t</sub>, i<sub>t</sub>, c̃<sub>t</sub>, o<sub>t</sub>] = [&sigma;, &sigma;, tanh, &sigma;]( W [h<sub>t&minus;1</sub>, x<sub>t</sub>] + b )<br>
+c<sub>t</sub> = f<sub>t</sub> &odot; c<sub>t&minus;1</sub> + i<sub>t</sub> &odot; c̃<sub>t</sub><br>
+h<sub>t</sub> = o<sub>t</sub> &odot; tanh(c<sub>t</sub>)
+</div>
+<div class="math-note" data-lang="zh">實作時把 4 個門合併成一個大矩陣乘（W &isin; ℝ^{4H&times;(D+H)}），用 1 次 GEMM 算完再切 4 份——比分開 4 次快得多。PyTorch 的 cuDNN LSTM 內部就是這樣。</div>
+<div class="math-note" data-lang="en">In practice the 4 gates are fused into one big GEMM (W &isin; ℝ^{4H&times;(D+H)}) then sliced — far faster than 4 separate matmuls. cuDNN's LSTM does this internally.</div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>LSTM 參數量：</strong>每個 cell 4 個門 &times; (D + H) &times; H + 4H 偏置 = 4(DH + H² + H)。比 vanilla RNN 多 4 倍，比 GRU 多 33%。</div><div data-lang="en"><strong>LSTM parameter count:</strong> 4 gates &times; (D + H) &times; H + 4H biases = 4(DH + H² + H). 4&times; vanilla RNN, 33% more than GRU.</div></div>
+</section>
+
+<section class="section" id="interact1"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動 1</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="互動 1：細胞狀態記憶與雙閘交互" data-en="Interactive 1: Cell state memory &amp; gate interaction">互動 1：細胞狀態記憶</span></h2>
+<div data-lang="zh"><p>調整 forget gate 平均開啟程度 f̄、input gate 平均開啟程度 ī、序列長度 T。觀察初始訊號 c₀ 沿時間衰減速度，並對照同條件下 vanilla RNN 的 (0.5)^t 衰減曲線。f̄+ī 的交互作用：f 控制「保留舊」，i 控制「累積新」——兩者一起決定 c 的記憶能力。</p></div>
+<div data-lang="en"><p>Adjust mean forget-gate openness f̄, mean input-gate openness ī, and sequence length T. Watch initial signal c₀ decay through time, compared to vanilla RNN's (0.5)^t. f̄+ī interact: f controls "keep old," i controls "accumulate new."</p></div>
 <div class="interactive-panel">
 <div class="slider-group"><label>forget gate f̄ <span id="valF">0.95</span></label><input type="range" id="sliderF" min="0.3" max="1.0" value="0.95" step="0.01"></div>
+<div class="slider-group"><label>input gate ī <span id="valI">0.3</span></label><input type="range" id="sliderI" min="0.0" max="1.0" value="0.3" step="0.01"></div>
 <div class="slider-group"><label>sequence length T <span id="valT">80</span></label><input type="range" id="sliderT" min="20" max="200" value="80" step="10"></div>
-<div id="lstmDesc" style="font-size:.88rem;color:var(--c-ink-light);"></div>
+<div id="lstmDesc" style="font-size:.88rem;color:var(--c-ink-light);margin:6px 0;"></div>
 <div class="chart-container" style="height:280px;"><canvas id="lstmChart"></canvas></div>
-</div></section>
+</div>
+</section>
 
-<section class="section"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2 data-zh="實作範例" data-en="Code Example">實作範例</h2>
-<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button></div>
-<div class="code-tab-content active" id="pt1"><pre><span class="comment"># 雙向 LSTM 用於序列分類（如蛋白質二級結構預測）</span>
-<span class="kw">class</span> <span class="func">BiLSTMClassifier</span>(nn.Module):
+<section class="section" id="interact2"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動 2</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="互動 2：LSTM 三門控行為" data-en="Interactive 2: Three-gate behavior">互動 2：三門控行為</span></h2>
+<div data-lang="zh"><p>分別控制 forget / input / output 三個 gate 的「開啟程度」（0–100%）。情境：c_{t&minus;1}=2.0（舊記憶），候選 c̃_t = 1.0（新候選輸入）。觀察一步後的 c_t 與 h_t。試試「全保留 vs 全寫入新 vs 全清空」三種模式。</p></div>
+<div data-lang="en"><p>Independently set forget / input / output gate "openness" (0–100%). Scenario: c_{t&minus;1}=2.0 (old memory), candidate c̃_t = 1.0 (new input). Observe c_t and h_t after one step. Try three modes: "keep all," "write all new," "clear all."</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label>forget gate f <span id="g2valF">100</span>%</label><input type="range" id="g2f" min="0" max="100" value="100" step="1"></div>
+<div class="slider-group"><label>input gate i <span id="g2valI">0</span>%</label><input type="range" id="g2i" min="0" max="100" value="0" step="1"></div>
+<div class="slider-group"><label>output gate o <span id="g2valO">100</span>%</label><input type="range" id="g2o" min="0" max="100" value="100" step="1"></div>
+<div class="kpi-row" id="gateKpi">
+<div class="kpi-card"><span class="kpi-val" id="kpiCprev">2.00</span><span class="kpi-label">c<sub>t&minus;1</sub> 舊記憶 / old</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpiCtilde">1.00</span><span class="kpi-label">c̃<sub>t</sub> 候選 / candidate</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpiCnew">2.00</span><span class="kpi-label">c<sub>t</sub> 新 cell / new</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpiHnew">0.96</span><span class="kpi-label">h<sub>t</sub> 輸出 / output</span></div>
+</div>
+<div id="gateDesc" style="font-size:.9rem;color:var(--c-ink-light);margin-top:8px;"></div>
+<div class="chart-container" style="height:260px;"><canvas id="gateChart"></canvas></div>
+</div>
+</section>
+
+<section class="section" id="interact3"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動 3</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="互動 3：BiRNN vs Unidirectional" data-en="Interactive 3: BiRNN vs Unidirectional">互動 3：BiRNN vs Uni</span></h2>
+<div data-lang="zh"><p>同一句話「The <em>bank</em> was steep and muddy.」，比較單向 LSTM 與雙向 LSTM 在每個位置對「bank」消歧的信心。單向只能看左側 context（the），尚不知是金融 vs 河岸；雙向可同時看右側 context（steep, muddy），明確指向河岸。切換滑桿觀察兩者預測機率。</p></div>
+<div data-lang="en"><p>For the sentence "The <em>bank</em> was steep and muddy," compare unidirectional vs bidirectional LSTM's confidence in disambiguating "bank." Uni sees only left context (the) — can't tell finance vs river. Bi sees right context too (steep, muddy) — clearly river bank.</p></div>
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="目前位置 t" data-en="current step t">目前位置 t <span id="biT">2</span> / 7</label><input type="range" id="biSlider" min="0" max="6" value="2" step="1"></div>
+<div id="biSentence" style="font-family:var(--font-mono);font-size:1.05rem;padding:10px;background:var(--c-bg-alt);border-radius:6px;margin:8px 0;"></div>
+<div id="biKpi" class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="biUniP">--</span><span class="kpi-label" data-zh="Uni 預測 'river bank'" data-en="Uni P(river)">Uni P(river)</span></div>
+<div class="kpi-card"><span class="kpi-val" id="biBiP">--</span><span class="kpi-label" data-zh="Bi 預測 'river bank'" data-en="Bi P(river)">Bi P(river)</span></div>
+</div>
+<div id="biDesc" style="font-size:.9rem;color:var(--c-ink-light);margin-top:6px;"></div>
+<div class="chart-container" style="height:260px;"><canvas id="biChart"></canvas></div>
+</div>
+</section>
+
+<section class="section" id="gru"><div class="section-label" data-zh="GRU" data-en="GRU">GRU</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="GRU vs LSTM 對比" data-en="GRU vs LSTM">GRU vs LSTM</span></h2>
+<div data-lang="zh"><p>Cho et al. (2014, EMNLP) 為了 NMT 提出 Gated Recurrent Unit (GRU)。GRU 把 LSTM 簡化：合併 cell 與 hidden state（沒有獨立 c），合併 forget 與 input 為「update gate z」，再加一個「reset gate r」控制要不要看舊 h。</p></div>
+<div data-lang="en"><p>Cho et al. (2014, EMNLP) proposed the Gated Recurrent Unit (GRU) for NMT. GRU merges cell and hidden state (no separate c), fuses forget + input into one "update gate z," and adds a "reset gate r" controlling whether to look at the old h.</p></div>
+
+<div class="math-block"><span class="math-label">EQ 7.5 · GRU cell</span>
+<div style="font-size:1.0rem;text-align:left;padding:8px 14px;line-height:1.95;font-family:var(--font-mono)">
+z<sub>t</sub> = &sigma;(W<sub>z</sub>[h<sub>t&minus;1</sub>, x<sub>t</sub>]) &nbsp; <em>(update gate)</em><br>
+r<sub>t</sub> = &sigma;(W<sub>r</sub>[h<sub>t&minus;1</sub>, x<sub>t</sub>]) &nbsp; <em>(reset gate)</em><br>
+h̃<sub>t</sub> = tanh(W<sub>h</sub>[r<sub>t</sub> &odot; h<sub>t&minus;1</sub>, x<sub>t</sub>]) &nbsp; <em>(candidate)</em><br>
+h<sub>t</sub> = (1 &minus; z<sub>t</sub>) &odot; h<sub>t&minus;1</sub> + z<sub>t</sub> &odot; h̃<sub>t</sub>
+</div>
+<div class="math-note" data-lang="zh">GRU 的 z 同時扮演 LSTM 的 f 與 i：z=1 完全寫入新候選、z=0 完全保留舊。這個耦合是「簡化」也是「限制」——LSTM 可以同時 f=0.9 / i=0.9 達成「保留大部分舊 + 寫入大量新」，GRU 做不到。</div>
+<div class="math-note" data-lang="en">GRU's z plays both LSTM's f and i: z=1 fully writes new, z=0 fully keeps old. This coupling is the simplification — and a limitation. LSTM can set f=0.9 and i=0.9 simultaneously ("keep most old + write lots new"); GRU cannot.</div>
+</div>
+
+<div class="compare-twoside">
+<div class="cmp-pane good">
+<h4>GRU&nbsp; — 簡單快速</h4>
+<ul data-lang="zh">
+<li>2 個 gate (z, r) + 1 個 candidate &rarr; 3 個矩陣</li>
+<li>參數 ≈ 3(D+H)H，比 LSTM 少 25%</li>
+<li>訓練快 ~20–25%，記憶體少</li>
+<li>小資料、短–中序列上效能近似或略勝 LSTM</li>
+<li>Chung et al. 2014 實證 GRU&asymp;LSTM；Jozefowicz et al. 2015 搜尋上千個變體仍打平</li>
+</ul>
+<ul data-lang="en">
+<li>2 gates (z, r) + 1 candidate &rarr; 3 matrices</li>
+<li>Params &asymp; 3(D+H)H, 25% fewer than LSTM</li>
+<li>~20–25% faster training, lower memory</li>
+<li>Comparable or slightly better on small data / short-mid sequences</li>
+<li>Chung et al. 2014 — GRU &asymp; LSTM empirically; Jozefowicz et al. 2015 searched 1000s of variants, draw</li>
+</ul>
+</div>
+<div class="cmp-pane bad">
+<h4>LSTM — 表達力更高</h4>
+<ul data-lang="zh">
+<li>3 個 gate (f, i, o) + 獨立 cell state c</li>
+<li>參數 4(D+H)H，多 33%</li>
+<li>長序列（&gt;500 步）、需要「同時保留+寫入」的任務勝出</li>
+<li>機器翻譯、語音辨識、強化學習標配</li>
+<li>output gate o 讓「記住但暫時不用」成為可能</li>
+</ul>
+<ul data-lang="en">
+<li>3 gates (f, i, o) + separate cell state c</li>
+<li>Params 4(D+H)H, 33% more</li>
+<li>Wins on long sequences (&gt;500) or tasks needing simultaneous "keep + write"</li>
+<li>Standard in NMT, ASR, RL</li>
+<li>output gate o enables "remember but don't expose yet"</li>
+</ul>
+</div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>選哪個？</strong>沒有定論。資料 &lt;10萬筆、序列 &lt;100 步 — 先試 GRU；資料大、序列長、計算夠 — 選 LSTM。差距通常 &lt; 1% 準確率，不如把時間花在 LR / regularization 上。</div><div data-lang="en"><strong>Which one?</strong> No clean answer. Data &lt;100K, sequences &lt;100 steps — start with GRU. Bigger data, longer sequences, more compute — LSTM. Differences are usually &lt;1%; spend time on LR / regularization instead.</div></div>
+</section>
+
+<section class="section" id="bi"><div class="section-label" data-zh="變體" data-en="VARIANTS">變體</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Bidirectional RNN" data-en="Bidirectional RNN">雙向 RNN</span></h2>
+<div data-lang="zh"><p>Schuster &amp; Paliwal (1997) 的 Bidirectional RNN (BiRNN) 同時跑「正向」和「反向」兩個獨立 RNN：</p>
+<ul>
+<li>正向：h_t^&rarr; = RNN^&rarr;(x_1, ..., x_t)</li>
+<li>反向：h_t^&larr; = RNN^&larr;(x_T, x_{T&minus;1}, ..., x_t)</li>
+<li>合併：h_t = [h_t^&rarr;; h_t^&larr;] 串接，或相加 / 平均</li>
+</ul>
+<p>每個時間步 h_t 同時看到「過去」（forward）與「未來」（backward）的上下文。BiLSTM、BiGRU 是 BiRNN 配 LSTM/GRU 的版本，2010s 在 NLP 與生物序列任務佔絕對主流（NER、POS、splice site、TF binding site）。</p></div>
+<div data-lang="en"><p>Schuster &amp; Paliwal (1997) introduced the Bidirectional RNN (BiRNN), running forward and backward independently:</p>
+<ul>
+<li>Forward: h_t^&rarr; = RNN^&rarr;(x_1, ..., x_t)</li>
+<li>Backward: h_t^&larr; = RNN^&larr;(x_T, x_{T&minus;1}, ..., x_t)</li>
+<li>Combine: h_t = [h_t^&rarr;; h_t^&larr;] concatenated (or sum/avg)</li>
+</ul>
+<p>Each h_t sees both past (forward) and future (backward) context. BiLSTM / BiGRU dominated 2010s NLP and biological sequence tagging (NER, POS, splice site, TF binding).</p></div>
+
+<div class="callout danger"><span class="callout-icon">⚠️</span><div data-lang="zh"><strong>禁區：自回歸生成。</strong>BiRNN 不能用於「逐字生成」——預測第 t 個字時，反向 RNN 需要知道 t+1..T 的字，但那些字還沒生成。生成型語言模型、即時 ASR 串流、機器翻譯 decoder 都只能用單向。</div><div data-lang="en"><strong>Forbidden:</strong> autoregressive generation. BiRNN cannot do "word-by-word generation" — predicting step t needs the backward RNN to know t+1..T, but those tokens haven't been generated. Generative LMs, real-time streaming ASR, and translation decoders are all uni-directional.</div></div>
+
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">🧬</div><h4>BiLSTM for splice site</h4><p data-lang="zh">SpliceAI (Jaganathan 2019)、SpliceAI-MOD 用 BiRNN/Bi-CNN 預測剪接位點；標籤位置需要看上下游 ~50 bp 的序列特徵——天然適合雙向。</p><p data-lang="en">SpliceAI (Jaganathan 2019) and SpliceAI-MOD use BiRNN / Bi-CNN to predict splice sites; the label position requires features from ~50 bp upstream and downstream — a natural fit for bidirectional context.</p></div>
+<div class="card"><div class="card-icon">📝</div><h4>NER / POS tagging</h4><p data-lang="zh">「Apple」是公司還是水果？需看後面 token（買股票 vs 吃）。Lample et al. 2016 的 BiLSTM-CRF 在 CoNLL NER 拿 90+ F1，沿用到 BERT 時代。</p><p data-lang="en">Is "Apple" a company or a fruit? Depends on what comes after (bought stock vs ate). Lample et al. (2016)'s BiLSTM-CRF reached 90+ F1 on CoNLL NER and stayed mainstream until BERT.</p></div>
+</div>
+</section>
+
+<section class="section" id="seq2seq"><div class="section-label" data-zh="變體" data-en="VARIANTS">變體</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="Seq2Seq Encoder–Decoder" data-en="Seq2Seq Encoder–Decoder">Seq2Seq</span></h2>
+<div data-lang="zh"><p>Sutskever, Vinyals &amp; Le (NeurIPS 2014) 的 Sequence-to-Sequence 用兩個 LSTM 串成 encoder–decoder：</p>
+<ol>
+<li><strong>Encoder LSTM</strong> 讀完整輸入序列 x_1..x_T，最後的隱藏狀態 h_T 當成「context vector c」——這是整個輸入的壓縮表示。</li>
+<li><strong>Decoder LSTM</strong> 以 c 為初始狀態，自回歸地一個一個吐 token，直到生成 &lt;EOS&gt;。</li>
+</ol>
+<p>論文還做了個工程 trick：<em>把 input 反向</em>輸入 encoder，讓 source 開頭離 decoder 開頭較近，緩解長距離傳遞——這是 1997 LSTM 都嫌不夠的 hack，足見「fixed context vector」問題嚴重。</p></div>
+<div data-lang="en"><p>Sutskever, Vinyals &amp; Le (NeurIPS 2014) stacked two LSTMs as encoder–decoder:</p>
+<ol>
+<li><strong>Encoder LSTM</strong> consumes x_1..x_T; the final h_T is the "context vector c" — a compressed representation of the entire input.</li>
+<li><strong>Decoder LSTM</strong> initializes with c and auto-regressively emits tokens until &lt;EOS&gt;.</li>
+</ol>
+<p>The paper added an engineering trick: <em>reverse</em> the input before feeding the encoder so the source start sits near the decoder start — a hack that even 1997 LSTM couldn't avoid, showing how brutal the "fixed-context bottleneck" was.</p></div>
+
+<div class="matrix-vis">
+Seq2Seq architecture (English -> French translation):
+
+  Input:  "I  am  hungry" -> reversed: "hungry  am  I"
+
+  +------- Encoder LSTM -------+      +------- Decoder LSTM -------+
+  |  h1 -> h2 -> h3 -> h4=c    |----> |  c -> h'1 -> h'2 -> h'3 ...|
+  +-----------------------------+      +-----------------------------+
+                ^                                ^      ^      ^
+                |                                |      |      |
+              x1..x4                            BOS   "Je"  "ai"
+                                                  -> "Je"  "ai"  "faim"
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              <span class="hl-row">Bottleneck: ALL info must squeeze through fixed-size c</span>
+              <span class="hl-row">Attention (Bahdanau 2015) lets decoder look back at all hi dynamically</span>
+</div>
+
+<div data-lang="zh"><p><strong>Bahdanau attention (ICLR 2015)</strong> 解決瓶頸：decoder 在第 j 步生成時，計算一個對 encoder 所有隱藏狀態 (h_1..h_T) 的「注意力權重 &alpha;_{j,i}」，再加權求和得到動態 context c_j = &Sigma;_i &alpha;_{j,i} h_i。資訊不再被擠進單一向量，這是 Transformer 的種子。</p></div>
+<div data-lang="en"><p><strong>Bahdanau attention (ICLR 2015)</strong> killed the bottleneck: at decode step j, compute attention weights &alpha;_{j,i} over all encoder states, then a dynamic context c_j = &Sigma;_i &alpha;_{j,i} h_i. Information is no longer crammed into one vector — the seed of Transformer.</p></div>
+</section>
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞" data-en="GLOSSARY">名詞</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見專有名詞 18+" data-en="Glossary 18+">常見專有名詞</span></h2>
+<div class="term-glossary">
+<dl>
+<dt>Recurrent (循環)</dt><dd data-lang="zh">把輸出/隱藏狀態回饋給下一步當輸入；造成「沿時間共享參數」。</dd><dd data-lang="en">Feeding output/hidden state back as next-step input; produces temporal weight sharing.</dd>
+<dt>Hidden state h</dt><dd data-lang="zh">當前時間步的「對外可見摘要」，餵給下一層或輸出層。維度通常 64–1024。</dd><dd data-lang="en">The externally visible summary at the current step, fed to the next layer or output. Typical dim 64–1024.</dd>
+<dt>Cell state c</dt><dd data-lang="zh">LSTM 獨有的「長期記憶高速公路」。沿時間只做加法+元素級乘，梯度通暢。</dd><dd data-lang="en">LSTM's "long-term memory highway." Updated additively over time so gradients flow.</dd>
+<dt>BPTT</dt><dd data-lang="zh">Backpropagation Through Time — 把展開後的 RNN 用標準 backprop 訓練，梯度沿時間累加。</dd><dd data-lang="en">Backprop Through Time — standard backprop on the unrolled RNN, gradients summed over time.</dd>
+<dt>Vanishing gradient (梯度消失)</dt><dd data-lang="zh">沿時間連乘讓梯度指數衰減到 ≈0，模型學不到長期依賴。tanh + ρ(W)&lt;1 是經典觸發條件。</dd><dd data-lang="en">Time-multiplied gradients decay exponentially toward zero, killing long-range learning. Classic with tanh + ρ(W)&lt;1.</dd>
+<dt>Exploding gradient (梯度爆炸)</dt><dd data-lang="zh">同樣機制反向走：ρ(W)&gt;1，梯度指數增大，loss 變 NaN。對策：gradient clipping。</dd><dd data-lang="en">Same mechanism in reverse: ρ(W)&gt;1, gradients grow exponentially, loss NaN. Fix: gradient clipping.</dd>
+<dt>Gradient clipping</dt><dd data-lang="zh">把整體梯度 norm 限制在 g_max；標配是 nn.utils.clip_grad_norm_。</dd><dd data-lang="en">Cap global gradient norm at g_max; standard nn.utils.clip_grad_norm_.</dd>
+<dt>Teacher forcing</dt><dd data-lang="zh">訓練 decoder 時，每步輸入用「真實 y_{t&minus;1}」而非「模型上一步預測 ŷ_{t&minus;1}」。加速收斂但造成 train/test mismatch（exposure bias）。</dd><dd data-lang="en">During decoder training, feed the ground-truth y_{t&minus;1} instead of the model's previous prediction ŷ_{t&minus;1}. Speeds convergence at the cost of train/test mismatch (exposure bias).</dd>
+<dt>Beam search</dt><dd data-lang="zh">解碼時保留 top-k 條候選序列，逐步擴展。比 greedy 好很多但仍非最優；典型 k=4–10。</dd><dd data-lang="en">Keep top-k candidate sequences at each decode step. Far better than greedy but suboptimal; typical k=4–10.</dd>
+<dt>Attention</dt><dd data-lang="zh">動態加權聚合一組 vector 的機制；Bahdanau 2015 用 softmax( score(q, k) ) 加權 values，解決 Seq2Seq 瓶頸。</dd><dd data-lang="en">A mechanism that dynamically pools a set of vectors via softmax(score(q, k)); Bahdanau 2015 used it to break the Seq2Seq bottleneck.</dd>
+<dt>Bidirectional</dt><dd data-lang="zh">兩個方向獨立跑 RNN 後合併；提供雙向上下文，但禁止用於自回歸生成。</dd><dd data-lang="en">Two RNNs running in opposite directions, combined; provides two-sided context but forbidden for autoregressive generation.</dd>
+<dt>Stacked / Deep RNN</dt><dd data-lang="zh">把多層 RNN 疊起來：下層 h_t 當上層 x_t；2–4 層常見，更多收益遞減。</dd><dd data-lang="en">Multiple RNN layers; lower layer's h_t becomes upper layer's x_t. Typically 2–4 layers, more brings diminishing returns.</dd>
+<dt>Sequence length / Time step</dt><dd data-lang="zh">T；一個 batch 內可以變長（padding）或固定。</dd><dd data-lang="en">T; can be variable within a batch (with padding) or fixed.</dd>
+<dt>Padding mask</dt><dd data-lang="zh">把不等長序列補到同一長度的 [PAD] 位置；訓練時用 mask 排除它們的 loss 與梯度。</dd><dd data-lang="en">[PAD] tokens that pad variable-length sequences to the same length; a mask excludes them from loss and gradients.</dd>
+<dt>Packed sequence</dt><dd data-lang="zh">PyTorch 的 pack_padded_sequence 把 padding 跳過，cuDNN 只算有效 token，省時省記憶體。</dd><dd data-lang="en">PyTorch's pack_padded_sequence skips padding so cuDNN only processes valid tokens — saves time and memory.</dd>
+<dt>GRU</dt><dd data-lang="zh">Gated Recurrent Unit；LSTM 的 2-gate 簡化版，少 25% 參數。</dd><dd data-lang="en">Gated Recurrent Unit; a 2-gate simplification of LSTM with 25% fewer parameters.</dd>
+<dt>LSTM</dt><dd data-lang="zh">Long Short-Term Memory；3-gate + cell state 設計，1997 Hochreiter &amp; Schmidhuber。</dd><dd data-lang="en">Long Short-Term Memory; 3 gates + cell state, Hochreiter &amp; Schmidhuber 1997.</dd>
+<dt>Gated (門控)</dt><dd data-lang="zh">用 sigmoid &isin; (0,1) 動態控制資訊流量的機制；LSTM/GRU/highway/transformer-gate 都用。</dd><dd data-lang="en">Sigmoid &isin; (0,1) dynamically controlling information flow; used in LSTM, GRU, highway nets, transformer gating.</dd>
+<dt>CEC (Constant Error Carousel)</dt><dd data-lang="zh">Hochreiter 對 LSTM cell state 加法路徑的命名；梯度可以在這條軌道上不衰減地走。</dd><dd data-lang="en">Hochreiter's name for LSTM's additive cell-state path — gradients can traverse it without decay.</dd>
+<dt>Stateful RNN</dt><dd data-lang="zh">跨 batch 保留 hidden state（不每個 batch 歸零），用於長文件、串流語音。</dd><dd data-lang="en">Carries hidden state across batches (not reset each batch); for long documents or streaming audio.</dd>
+</dl>
+</div>
+</section>
+
+<section class="section" id="advanced"><div class="section-label" data-zh="進階" data-en="ADVANCED">進階</div><h2><span class="level-tag adv" data-zh="高階" data-en="ADV">高階</span><span data-zh="進階：S4 / Mamba / RWKV — RNN 的復興" data-en="Advanced: S4 / Mamba / RWKV — the RNN revival">進階：S4 / Mamba / RWKV</span></h2>
+<div data-lang="zh"><p>2023–2024 年「序列模型」領域出現重大轉折：Transformer 的 O(T²) 在 100K+ token 上下文（整本書、整個基因組視窗）變得無法負擔。<strong>狀態空間模型（State Space Models, SSM）</strong>把連續時間動力系統 dx/dt = Ax + Bu, y = Cx 離散化後堆疊，本質上是線性 RNN：</p></div>
+<div data-lang="en"><p>2023–2024 marked a turning point in sequence modeling: Transformer's O(T²) became unaffordable for 100K+ context (a whole book, a genome window). <strong>State Space Models (SSMs)</strong> discretize the continuous-time linear system dx/dt = Ax + Bu, y = Cx and stack them — essentially linear RNNs.</p></div>
+
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">📡</div><h4>S4 — Structured State-Space (2021)</h4><p data-lang="zh">Gu, Goel, Ré (ICLR 2022)。用 HiPPO 矩陣初始化的 SSM 在 Long Range Arena 全面超越 Transformer，且推論時是 O(T) RNN 形式、訓練時是 O(T log T) FFT 形式——可以兩種形式自由切換。但缺「內容感知」（A、B、C 與輸入無關）。</p><p data-lang="en">Gu, Goel, Ré (ICLR 2022). HiPPO-initialized SSMs beat Transformer across Long Range Arena. Inference is O(T) RNN; training is O(T log T) FFT — switchable. Lacks content-aware gating (A, B, C are input-independent).</p></div>
+<div class="card"><div class="card-icon">🐍</div><h4>Mamba — Selective SSM (2023)</h4><p data-lang="zh">Gu &amp; Dao 2023。讓 A、B、C 隨輸入動態變化（selective scan），結合 SSM 線性複雜度與 Transformer 內容感知。1.4B Mamba 在語言建模上 match 2.8B Transformer，3M token 上下文可行。</p><p data-lang="en">Gu &amp; Dao 2023. Let A, B, C vary with input (selective scan), combining SSM's linear complexity with Transformer's content awareness. A 1.4B Mamba matches a 2.8B Transformer; 3M-token contexts feasible.</p></div>
+<div class="card"><div class="card-icon">🪡</div><h4>RWKV — RNN with attention math (2023)</h4><p data-lang="zh">Peng et al.。把 Transformer attention 數學重寫成 RNN 形式：訓練時可平行（attention 形式），推論時是 RNN（O(1) 記憶）。已訓練到 14B 參數，性能近 GPT-3.5。</p><p data-lang="en">Peng et al. Reformulated Transformer attention as a recurrence: parallel during training (attention form), RNN during inference (O(1) memory). Trained to 14B; near-GPT-3.5 performance.</p></div>
+<div class="card"><div class="card-icon">🧬</div><h4>生物應用 / Bio uses</h4><p data-lang="zh">Caduceus（Schiff et al. 2024）：基於 Mamba 的雙向 SSM 用於 DNA 序列建模，在 1M bp 上下文下 outperform Enformer 與 Hyena DNA。長上下文 = 基因組的天然優勢。</p><p data-lang="en">Caduceus (Schiff et al. 2024): bidirectional Mamba for DNA modeling, beating Enformer and Hyena DNA at 1M bp context. Long context is a genome's natural advantage.</p></div>
+</div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh"><strong>RNN 沒死，只是換名字回來：</strong>1997 的 LSTM、2014 的 GRU、2024 的 Mamba 都是同一個家族——「沿時間遞迴 + 門控」。Transformer 是「無遞迴的暴力 attention」，而長上下文時代讓 RNN 思想再次成為主流。</div><div data-lang="en"><strong>RNN didn't die — it came back under new names.</strong> 1997 LSTM, 2014 GRU, 2024 Mamba are one family: temporal recurrence + gating. Transformer was "brute-force attention without recurrence"; the long-context era made RNN ideas mainstream again.</div></div>
+</section>
+
+<section class="section" id="pitfalls"><div class="section-label" data-zh="陷阱" data-en="PITFALLS">陷阱</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="常見陷阱 7+" data-en="Common pitfalls 7+">常見陷阱</span></h2>
+
+<div class="pitfall-card"><h4>🚫 <span data-zh="忘了 detach hidden state 跨 batch" data-en="Forgot to detach hidden state across batches">忘了 detach hidden state 跨 batch</span></h4><p data-lang="zh">stateful RNN 訓練 loop 裡，把上一 batch 的 h 直接傳到下一 batch 而不呼叫 <code>h = h.detach()</code>，會讓 autograd graph 一直累積到全序列；幾百步後 OOM。解：每個 batch 開頭 <code>h, c = h.detach(), c.detach()</code>。</p><p data-lang="en">In a stateful RNN loop, passing last batch's h to the next without <code>h.detach()</code> grows the autograd graph over the entire sequence; OOM after a few hundred steps. Fix: <code>h, c = h.detach(), c.detach()</code> at each batch start.</p></div>
+
+<div class="pitfall-card"><h4>🚫 <span data-zh="沒做 gradient clipping → NaN loss" data-en="No gradient clipping → NaN loss">沒做 gradient clipping</span></h4><p data-lang="zh">RNN 的爆炸梯度極易讓 loss 變 NaN。幾乎任何 RNN 訓練都應加 <code>nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</code>（典型 0.25–5.0）。LSTM/GRU 也需要。</p><p data-lang="en">RNN gradients explode easily, turning loss into NaN. Almost every RNN run should include <code>nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)</code> (typical 0.25–5.0). LSTM/GRU need it too.</p></div>
+
+<div class="pitfall-card"><h4>🚫 <span data-zh="BiLSTM 用於自回歸生成 (錯！)" data-en="BiLSTM for autoregressive generation (wrong!)">BiLSTM 用於自回歸生成</span></h4><p data-lang="zh">BiLSTM 反向 RNN 需要看「未來」token，自回歸生成時這些 token 還沒生成，模型實際上偷看了 ground truth。訓練 loss 看起來很美、生成完全垃圾。生成用單向、tagging 用雙向。</p><p data-lang="en">A backward RNN needs "future" tokens; in autoregressive generation they haven't been produced — the model is effectively peeking at ground truth. Training loss looks pretty, generation is garbage. Generation = uni; tagging = bi.</p></div>
+
+<div class="pitfall-card"><h4>🚫 <span data-zh="變長序列沒打包 (pack_padded_sequence)" data-en="Variable-length without pack_padded_sequence">變長序列沒 pack</span></h4><p data-lang="zh">直接餵 [B, T_max, D] 的 padded tensor 給 LSTM 會浪費算力於 PAD token；更糟，它們會污染 hidden state（forget gate 仍在更新）。解：用 <code>pack_padded_sequence</code>，cuDNN 自動跳過 PAD。</p><p data-lang="en">Feeding a padded [B, T_max, D] tensor to LSTM wastes compute on PAD; worse, PADs corrupt the hidden state (gates still update). Fix: <code>pack_padded_sequence</code> so cuDNN skips PADs.</p></div>
+
+<div class="pitfall-card"><h4>🚫 <span data-zh="LR 太高 → loss 直接 NaN" data-en="LR too high → instant NaN">LR 太高直接 NaN</span></h4><p data-lang="zh">RNN 對 LR 比 CNN 敏感許多。Transformer-style 1e-3 的 LR 用在 LSTM 上常爆。經驗範圍：LSTM/GRU 1e-4 ~ 1e-3，加 warmup 0.5–2 epoch 更安全。</p><p data-lang="en">RNNs are far more LR-sensitive than CNNs. A Transformer-style 1e-3 often blows up LSTM. Typical range: LSTM/GRU 1e-4 ~ 1e-3, plus 0.5–2 epoch warmup.</p></div>
+
+<div class="pitfall-card"><h4>🚫 <span data-zh="dropout 加在 RNN 中錯的位置" data-en="Dropout in the wrong place">dropout 加在錯的位置</span></h4><p data-lang="zh">PyTorch 的 <code>nn.LSTM(dropout=p)</code> 只在「層之間」加 dropout，不在 recurrent 連線上——後者會破壞 cell state 連續性。要 recurrent dropout 請用 Gal &amp; Ghahramani (2016) 的 variational dropout，或 weight-drop（AWD-LSTM）。</p><p data-lang="en">PyTorch's <code>nn.LSTM(dropout=p)</code> applies dropout between layers, not on the recurrent connection — the latter would break cell-state continuity. For recurrent dropout, use Gal &amp; Ghahramani (2016) variational dropout, or weight-drop (AWD-LSTM).</p></div>
+
+<div class="pitfall-card"><h4>🚫 <span data-zh="forget bias 沒初始化為 +1" data-en="Forget bias not initialized to +1">forget bias 沒設 +1</span></h4><p data-lang="zh">PyTorch <code>nn.LSTM</code> 把 4 個門的 bias 全部設 0；初期 f≈0.5 讓 cell 半衰期僅 ~1 步，難學到長記憶。Jozefowicz et al. 2015 建議 b_f &larr; +1，許多生產代碼會手動覆蓋。</p><p data-lang="en">PyTorch's <code>nn.LSTM</code> initializes all four gate biases to 0; initial f≈0.5 gives cell half-life ~1 step, so long memory is hard to learn. Jozefowicz et al. (2015) recommend b_f &larr; +1; many production codebases override manually.</p></div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="生物應用" data-en="BIO">生物應用</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="生物應用案例" data-en="Bio applications">生物應用案例</span></h2>
+
+<div class="case-study">
+<div class="case-meta">CASE A · BiLSTM · Protein structure</div>
+<h4 data-zh="(a) BiLSTM 預測蛋白質二級結構" data-en="(a) BiLSTM for protein secondary-structure prediction">(a) BiLSTM 預測蛋白質二級結構</h4>
+<div data-lang="zh"><p><strong>任務：</strong>給定胺基酸序列 (21 categories) ，每個位置標註 8 類二級結構（&alpha;-helix / &beta;-sheet / coil / turn / 310-helix …）。標籤依賴上下文殘基的接觸——天然的雙向標註問題。</p>
+<p><strong>架構：</strong>21-dim embedding &rarr; 2-layer BiLSTM (hidden=128) &rarr; TimeDistributed Dense (8 classes)，CrossEntropy loss。輔以 PSSM (position-specific scoring matrix) 或預訓練 ESM embedding 作為輸入特徵。</p>
+<p><strong>表現：</strong>純序列輸入約 70–72% Q8 准確率；加 PSSM 可達 76–80%。被 AlphaFold2 的 Evoformer 取代前，BiLSTM 是 CASP 賽道主力之一（如 NetSurfP-2.0、Porter 5）。</p></div>
+<div data-lang="en"><p><strong>Task:</strong> Given an amino-acid sequence (21 categories), label each position with one of 8 secondary-structure classes (&alpha;-helix / &beta;-sheet / coil / turn / 310-helix …). Labels depend on contact residues — a natural bidirectional tagging problem.</p>
+<p><strong>Architecture:</strong> 21-dim embedding &rarr; 2-layer BiLSTM (hidden=128) &rarr; TimeDistributed Dense (8 classes), CrossEntropy loss. Often augmented with PSSM or pretrained ESM embeddings.</p>
+<p><strong>Performance:</strong> Sequence-only ~70–72% Q8 accuracy; with PSSM 76–80%. Before AlphaFold2's Evoformer, BiLSTM was a CASP workhorse (NetSurfP-2.0, Porter 5).</p></div>
+</div>
+
+<div class="case-study">
+<div class="case-meta">CASE B · LSTM · Time series</div>
+<h4 data-zh="(b) RNN/LSTM 用於生物時間序列" data-en="(b) RNN/LSTM for biological time series">(b) RNN/LSTM 用於生物時間序列</h4>
+<div data-lang="zh"><p><strong>場景：</strong>連續心率、ECG、單神經元放電 (spike train)、EEG，採樣率 100–10000 Hz，需要從 10s–10min 的時間序列預測心律不整、睡眠分期、癲癇發作。</p>
+<p><strong>架構：</strong>滑動視窗 (例 30s = 9000 samples) &rarr; 1D-CNN 萃取局部 features &rarr; 2-3 層 LSTM/GRU 整合時序 &rarr; 分類頭。CNN-LSTM hybrid（DeepSleepNet, Supratak 2017）在 PhysioNet sleep dataset 達 86% acc，與專家標註一致性高。</p>
+<p><strong>為什麼用 LSTM 而非純 CNN：</strong>長距離相依（前 5 分鐘的心律影響當下分類）+ 變長窗口 + 線上推論需求。CNN 受 receptive field 限制；Transformer 對串流低延遲不友善。LSTM 是這類問題的 sweet spot。</p></div>
+<div data-lang="en"><p><strong>Setting:</strong> Continuous heart-rate, ECG, single-neuron spike trains, EEG at 100–10000 Hz; 10s–10min windows used to detect arrhythmia, score sleep stage, predict seizures.</p>
+<p><strong>Architecture:</strong> Sliding window (e.g. 30s = 9000 samples) &rarr; 1D-CNN for local features &rarr; 2–3 LSTM/GRU layers for temporal integration &rarr; classification head. The CNN-LSTM hybrid DeepSleepNet (Supratak 2017) hit 86% accuracy on PhysioNet sleep, matching expert agreement.</p>
+<p><strong>Why LSTM over pure CNN:</strong> long-range dependence (heart rhythm 5 minutes ago matters now), variable windows, online inference. CNN is limited by receptive field; Transformer struggles with low-latency streaming. LSTM is the sweet spot.</p></div>
+</div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論" data-en="DISCUSSION">討論</div><h2><span class="level-tag adv" data-zh="高階" data-en="ADV">高階</span><span data-zh="討論點" data-en="Discussion points">討論點</span></h2>
+
+<div class="discussion-box">
+<h4>1. <span data-zh="Transformer 出現後，RNN 是否已過時？" data-en="Are RNNs obsolete after Transformers?">Transformer 出現後，RNN 是否已過時？</span></h4>
+<p data-lang="zh">2017–2022 學界的答案幾乎全是「是」，但 2023 Mamba/RWKV 翻案。論點：(1) 長上下文 (&gt;100K token)，Transformer O(T²) 不可承受、線性 RNN-SSM 是必然方向；(2) 邊緣推論（手機、IoT）對 O(1) 記憶的 RNN 友善；(3) 線上 ASR/視訊串流不適合 Transformer 的雙向計算。所以更準確的說：「vanilla LSTM/GRU 對<strong>離線 NLP/翻譯</strong>過時了，但<em>RNN 思想</em>正在以新形式回歸主流」。</p>
+<p data-lang="en">From 2017 to 2022 the consensus was "yes," but 2023 Mamba/RWKV flipped it. Arguments: (1) Long context (&gt;100K tokens) — Transformer O(T²) is intractable; linear RNN-SSM is the necessary direction. (2) Edge inference (phones, IoT) favours RNNs' O(1) memory. (3) Streaming ASR/video is awkward for two-sided Transformers. More accurate: "Vanilla LSTM/GRU is obsolete for <strong>offline NLP/MT</strong>, but <em>RNN ideas</em> are returning under new names."</p>
+</div>
+
+<div class="discussion-box">
+<h4>2. <span data-zh="為什麼 Mamba 復興？" data-en="Why the Mamba revival?">為什麼 Mamba 復興？</span></h4>
+<p data-lang="zh">三股動力：(a) Transformer scaling laws 撞上 100K+ context 經濟性的牆；(b) State Space 理論（Kalman 1960、HiPPO 2020）成熟，與 RNN 統一；(c) 硬體 — A100/H100 的 SRAM 容量讓 selective scan kernel 可行（Mamba 論文核心貢獻是 CUDA kernel）。RNN 復興本質上是「老想法 + 新硬體 + 新數學」三者交會。</p>
+<p data-lang="en">Three drivers: (a) Transformer scaling laws hit the economics wall at 100K+ context; (b) State Space theory (Kalman 1960, HiPPO 2020) matured and unified with RNN; (c) hardware — A100/H100 SRAM made selective-scan kernels viable (Mamba's core contribution is a CUDA kernel). The revival is "old ideas + new hardware + new math."</p>
+</div>
+
+<div class="discussion-box">
+<h4>3. <span data-zh="RNN vs Transformer 哪個更接近大腦？" data-en="Which is more brain-like: RNN or Transformer?">RNN vs Transformer 哪個更接近大腦？</span></h4>
+<p data-lang="zh">皮質連線確實有大量遞迴連結（feedback &gt; feedforward），且神經元有膜電位等狀態變數，RNN 看似更近。但 Transformer 的「全域 attention」也對應到注意力認知模型（biased competition theory）。實際上兩個模型都是極端簡化的工程抽象，把哪一邊類比成「腦」都有誇大之嫌。計算神經科學社群（Spoerer 2017、Kietzmann 2019）較偏好 recurrent CNN 作為視覺皮質模型。</p>
+<p data-lang="en">Cortical connections are largely recurrent (more feedback than feedforward), and neurons have membrane-potential state — RNN seems closer. But Transformer's global attention also maps to cognitive attention (biased-competition theory). Both are extreme engineering simplifications; analogizing either to the brain overstates. Computational neuroscientists (Spoerer 2017, Kietzmann 2019) tend to prefer recurrent CNNs as visual-cortex models.</p>
+</div>
+
+<div class="discussion-box">
+<h4>4. <span data-zh="RNN 能否匹配 Transformer 的 scaling？" data-en="Can RNN match Transformer scaling?">RNN 能否匹配 Transformer 的 scaling？</span></h4>
+<p data-lang="zh">早期實證（Tay et al. 2022）顯示 RNN scaling 不如 Transformer 平滑。Mamba 與 RWKV 改寫了這個故事——在 1B–14B 規模上 match Transformer scaling 曲線。但 &gt; 70B 的證據仍稀少；2024 IBM Granite、Codestral Mamba (Mistral) 把 Mamba 推到 7B 並開源，scaling 曲線看起來健康。</p>
+<p data-lang="en">Early evidence (Tay et al. 2022) suggested RNN scaling was rougher than Transformer's. Mamba and RWKV rewrote that — matching Transformer scaling at 1B–14B. Above 70B, evidence remains thin; 2024's IBM Granite and Codestral Mamba (Mistral) push Mamba to 7B open-source with healthy scaling curves.</p>
+</div>
+
+<div class="discussion-box">
+<h4>5. <span data-zh="固定維度 hidden state 的資訊容量極限？" data-en="Information capacity of fixed-size hidden state?">固定維度 hidden state 的資訊容量極限？</span></h4>
+<p data-lang="zh">RNN/SSM 的根本限制：所有歷史都必須壓進 H 維向量。資訊論上界約 O(H log H)；對 Transformer 而言整個 KV-cache &asymp; O(T·H) 卻是無壓縮的。所以 RNN 在「需精確記憶長序列細節」（如 needle-in-a-haystack）通常輸給 Transformer；但對「整體摘要+局部上下文」可能持平甚至勝出（編碼壓縮的歸納偏置）。這也是為何 retrieval-augmented Mamba (Jamba, AI21 2024) 成為新熱點。</p>
+<p data-lang="en">The fundamental limit: all history must squeeze into an H-dim vector. Information-theoretic bound ~O(H log H), whereas Transformer's KV-cache is uncompressed O(T·H). So RNN typically loses to Transformer on "exact long-sequence recall" (needle-in-a-haystack) but can match or win on "global summary + local context" (compressed-coding inductive bias). This is why retrieval-augmented Mamba (Jamba, AI21 2024) is the new hot spot.</p>
+</div>
+</section>
+
+<section class="section" id="code"><div class="section-label" data-zh="程式碼" data-en="CODE">程式碼</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="實作範例：PyTorch / TensorFlow / NumPy" data-en="Implementations: PyTorch / TensorFlow / NumPy">實作範例</span></h2>
+<div class="code-tabs"><div class="code-tab-btns"><button class="code-tab-btn active" onclick="switchTab(this,'pt1')">PyTorch</button><button class="code-tab-btn" onclick="switchTab(this,'tf1')">TensorFlow</button><button class="code-tab-btn" onclick="switchTab(this,'np1')">NumPy from scratch</button></div>
+<div class="code-tab-content active" id="pt1"><pre><span class="comment"># 雙向 LSTM 用於序列標註（如蛋白質二級結構預測）</span>
+<span class="kw">import</span> torch, torch.nn <span class="kw">as</span> nn
+<span class="kw">from</span> torch.nn.utils.rnn <span class="kw">import</span> pack_padded_sequence, pad_packed_sequence
+
+<span class="kw">class</span> <span class="func">BiLSTMTagger</span>(nn.Module):
     <span class="kw">def</span> __init__(self, vocab=<span class="num">21</span>, emb=<span class="num">64</span>, hidden=<span class="num">128</span>, n_classes=<span class="num">8</span>):
         <span class="func">super</span>().__init__()
-        self.embed = nn.<span class="func">Embedding</span>(vocab, emb)
+        self.embed = nn.<span class="func">Embedding</span>(vocab, emb, padding_idx=<span class="num">0</span>)
         self.lstm  = nn.<span class="func">LSTM</span>(emb, hidden, num_layers=<span class="num">2</span>,
                              batch_first=<span class="kw">True</span>, bidirectional=<span class="kw">True</span>,
                              dropout=<span class="num">0.3</span>)
         self.fc    = nn.<span class="func">Linear</span>(<span class="num">2</span>*hidden, n_classes)
-    <span class="kw">def</span> <span class="func">forward</span>(self, x):                          <span class="comment"># x:(B,L)</span>
-        e = self.<span class="func">embed</span>(x)                            <span class="comment"># (B,L,emb)</span>
-        h, _ = self.<span class="func">lstm</span>(e)                          <span class="comment"># (B,L,2*hidden)</span>
-        <span class="kw">return</span> self.<span class="func">fc</span>(h)                           <span class="comment"># per-residue logits</span></pre></div>
-<div class="code-tab-content" id="tf1"><pre>model = tf.keras.<span class="func">Sequential</span>([
-    layers.<span class="func">Embedding</span>(<span class="num">21</span>, <span class="num">64</span>),
-    layers.<span class="func">Bidirectional</span>(layers.<span class="func">LSTM</span>(<span class="num">128</span>, return_sequences=<span class="kw">True</span>, dropout=<span class="num">0.3</span>)),
+        <span class="comment"># 重要：forget bias 初始化為 +1（Jozefowicz 2015）</span>
+        <span class="kw">for</span> name, p <span class="kw">in</span> self.lstm.<span class="func">named_parameters</span>():
+            <span class="kw">if</span> <span class="str">"bias"</span> <span class="kw">in</span> name:
+                n = p.size(<span class="num">0</span>)
+                p.data[n//<span class="num">4</span>:n//<span class="num">2</span>].<span class="func">fill_</span>(<span class="num">1.0</span>)   <span class="comment"># forget bias</span>
+
+    <span class="kw">def</span> <span class="func">forward</span>(self, x, lengths):                    <span class="comment"># x:(B, L)</span>
+        e = self.<span class="func">embed</span>(x)                              <span class="comment"># (B, L, emb)</span>
+        packed = <span class="func">pack_padded_sequence</span>(e, lengths.<span class="func">cpu</span>(),
+                                       batch_first=<span class="kw">True</span>,
+                                       enforce_sorted=<span class="kw">False</span>)
+        out, _ = self.<span class="func">lstm</span>(packed)
+        out, _ = <span class="func">pad_packed_sequence</span>(out, batch_first=<span class="kw">True</span>)
+        <span class="kw">return</span> self.<span class="func">fc</span>(out)                            <span class="comment"># per-residue logits</span>
+
+<span class="comment"># 訓練 loop 核心：gradient clipping 必加</span>
+opt = torch.optim.<span class="func">Adam</span>(model.<span class="func">parameters</span>(), lr=<span class="num">5e-4</span>)
+<span class="kw">for</span> x, y, lens <span class="kw">in</span> loader:
+    logits = <span class="func">model</span>(x, lens)
+    loss = <span class="func">F</span>.<span class="func">cross_entropy</span>(logits.<span class="func">view</span>(-1, <span class="num">8</span>), y.<span class="func">view</span>(-1),
+                           ignore_index=<span class="num">-100</span>)             <span class="comment"># PAD 排除</span>
+    opt.<span class="func">zero_grad</span>(); loss.<span class="func">backward</span>()
+    nn.utils.<span class="func">clip_grad_norm_</span>(model.<span class="func">parameters</span>(), <span class="num">1.0</span>)  <span class="comment"># 必加</span>
+    opt.<span class="func">step</span>()</pre></div>
+
+<div class="code-tab-content" id="tf1"><pre><span class="comment"># TF Keras BiLSTM — 等價結構</span>
+<span class="kw">import</span> tensorflow <span class="kw">as</span> tf
+<span class="kw">from</span> tensorflow.keras <span class="kw">import</span> layers
+
+model = tf.keras.<span class="func">Sequential</span>([
+    layers.<span class="func">Input</span>(shape=(<span class="kw">None</span>,), dtype=<span class="str">"int32"</span>),
+    layers.<span class="func">Embedding</span>(<span class="num">21</span>, <span class="num">64</span>, mask_zero=<span class="kw">True</span>),               <span class="comment"># mask_zero → 自動 mask PAD</span>
+    layers.<span class="func">Bidirectional</span>(layers.<span class="func">LSTM</span>(<span class="num">128</span>, return_sequences=<span class="kw">True</span>,
+                                     dropout=<span class="num">0.3</span>,
+                                     unit_forget_bias=<span class="kw">True</span>)),  <span class="comment"># default True</span>
     layers.<span class="func">Bidirectional</span>(layers.<span class="func">LSTM</span>(<span class="num">128</span>, return_sequences=<span class="kw">True</span>)),
     layers.<span class="func">TimeDistributed</span>(layers.<span class="func">Dense</span>(<span class="num">8</span>)),
-])</pre></div></div>
+])
+model.<span class="func">compile</span>(
+    optimizer=tf.keras.optimizers.<span class="func">Adam</span>(<span class="num">5e-4</span>, clipnorm=<span class="num">1.0</span>),    <span class="comment"># clipnorm 必加</span>
+    loss=tf.keras.losses.<span class="func">SparseCategoricalCrossentropy</span>(from_logits=<span class="kw">True</span>),
+    metrics=[<span class="str">"accuracy"</span>],
+)
+model.<span class="func">fit</span>(x_train, y_train, epochs=<span class="num">30</span>, batch_size=<span class="num">32</span>,
+          validation_data=(x_val, y_val))</pre></div>
+
+<div class="code-tab-content" id="np1"><pre><span class="comment"># NumPy LSTM forward pass — 數學透明版</span>
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+
+<span class="kw">def</span> <span class="func">sigmoid</span>(z): <span class="kw">return</span> <span class="num">1.0</span> / (<span class="num">1.0</span> + np.<span class="func">exp</span>(-z))
+
+<span class="kw">def</span> <span class="func">lstm_step</span>(x, h_prev, c_prev, W, b):
+    <span class="str">"""
+    x      : (D,)      input at this time step
+    h_prev : (H,)      previous hidden state
+    c_prev : (H,)      previous cell state
+    W      : (4H, D+H) fused weight matrix [W_f; W_i; W_c; W_o]
+    b      : (4H,)     fused bias        [b_f; b_i; b_c; b_o]
+    returns h_t, c_t
+    """</span>
+    H = h_prev.shape[<span class="num">0</span>]
+    z = W @ np.<span class="func">concatenate</span>([x, h_prev]) + b   <span class="comment"># (4H,)</span>
+    f = <span class="func">sigmoid</span>(z[      :  H])              <span class="comment"># forget gate</span>
+    i = <span class="func">sigmoid</span>(z[  H  :<span class="num">2</span>*H])              <span class="comment"># input gate</span>
+    c_tilde = np.<span class="func">tanh</span>(z[<span class="num">2</span>*H:<span class="num">3</span>*H])             <span class="comment"># candidate</span>
+    o = <span class="func">sigmoid</span>(z[<span class="num">3</span>*H:    ])                 <span class="comment"># output gate</span>
+
+    c_t = f * c_prev + i * c_tilde            <span class="comment"># additive update (CEC)</span>
+    h_t = o * np.<span class="func">tanh</span>(c_t)
+    <span class="kw">return</span> h_t, c_t
+
+<span class="comment"># Roll forward over T steps</span>
+T, D, H = <span class="num">20</span>, <span class="num">8</span>, <span class="num">16</span>
+W = np.random.<span class="func">randn</span>(<span class="num">4</span>*H, D+H) * <span class="num">0.1</span>
+b = np.<span class="func">zeros</span>(<span class="num">4</span>*H); b[:H] = <span class="num">1.0</span>                <span class="comment"># forget bias = 1</span>
+h = np.<span class="func">zeros</span>(H); c = np.<span class="func">zeros</span>(H)
+X = np.random.<span class="func">randn</span>(T, D)
+<span class="kw">for</span> t <span class="kw">in</span> <span class="func">range</span>(T):
+    h, c = <span class="func">lstm_step</span>(X[t], h, c, W, b)
+    <span class="func">print</span>(f<span class="str">"t={t}  ||h||={np.linalg.norm(h):.3f}  ||c||={np.linalg.norm(c):.3f}"</span>)</pre></div>
+</div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="2"><p data-lang="zh">LSTM 之所以解決梯度消失問題，關鍵設計是？</p><p data-lang="en">The key design that lets LSTM avoid vanishing gradients?</p>
+<section class="section" id="faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見問題 10+" data-en="FAQ 10+">常見問題</span></h2>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q1. pack_padded_sequence 怎麼用？什麼時候需要？" data-en="Q1. How to use pack_padded_sequence and when?">Q1. pack_padded_sequence 怎麼用？</div>
+<div class="faq-a"><p data-lang="zh">需求：一個 batch 內序列長度不同，用 PAD 補齊後送 LSTM。如果直接送 padded tensor，cuDNN 會在 PAD 上做無用計算，且 PAD 會污染 hidden state。流程：(1) 把 batch 按長度排序（或 <code>enforce_sorted=False</code>）；(2) <code>packed = pack_padded_sequence(emb, lengths, batch_first=True)</code>；(3) 餵 LSTM；(4) 用 <code>pad_packed_sequence</code> 反向回 padded tensor。cuDNN 內部只計算有效 token，吞吐量可提升 1.5–3 倍。</p>
+<p data-lang="en">When sequences in a batch have different lengths, padding tensors waste compute on PAD and PADs corrupt hidden state. Procedure: (1) sort the batch by length (or use <code>enforce_sorted=False</code>); (2) <code>packed = pack_padded_sequence(emb, lengths, batch_first=True)</code>; (3) feed to LSTM; (4) recover with <code>pad_packed_sequence</code>. cuDNN processes only valid tokens; 1.5–3× speedup.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q2. stateful RNN 何時需要？" data-en="Q2. When do I need a stateful RNN?">Q2. stateful RNN 何時需要？</div>
+<div class="faq-a"><p data-lang="zh">兩個典型場景：(a) 訓練語言模型時序列極長（整本書 1M tokens），切成 chunk 後跨 chunk 應保留 hidden state（TBPTT 配 stateful）；(b) 串流推論（即時 ASR、線上心律監測），每個 batch 是一個小窗口，hidden state 必須延續。實作關鍵：每個 epoch 開頭重置 h，每個 batch 開頭 <code>h.detach()</code> 阻斷 graph。</p>
+<p data-lang="en">Two scenarios: (a) language modeling over very long sequences (1M-token books); chunks share hidden state (TBPTT + stateful). (b) Streaming inference (real-time ASR, online ECG); each batch is a small window and the hidden state must persist. Implementation: reset h at epoch start, <code>h.detach()</code> at batch start to cut the graph.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q3. hidden state 怎麼初始化？" data-en="Q3. How to initialize the hidden state?">Q3. hidden state 怎麼初始化？</div>
+<div class="faq-a"><p data-lang="zh">最常見：零向量（<code>torch.zeros(num_layers, B, H)</code>）。也可以學一個參數 h₀，當作模型的一部分（讓模型自己學「開頭狀態」），對短序列任務略有幫助。某些 Seq2Seq 架構把 encoder 的最後 h 當 decoder 的 h₀。</p>
+<p data-lang="en">Most common: zeros (<code>torch.zeros(num_layers, B, H)</code>). You can also learn h₀ as a parameter (let the model learn its "starting state"); marginally helpful for short sequences. Seq2Seq often uses the encoder's final h as the decoder's h₀.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q4. teacher forcing 的利弊？" data-en="Q4. Teacher forcing — pros and cons?">Q4. teacher forcing 的利弊？</div>
+<div class="faq-a"><p data-lang="zh"><strong>利：</strong>訓練收斂快很多，因為每步輸入都是「正確的」上下文，loss 訊號乾淨。<strong>弊：</strong>exposure bias — 推論時模型看自己的預測，而訓練時看 ground truth，分佈不同。對策：scheduled sampling（Bengio 2015）逐步用模型預測取代 ground truth；或直接用 RL/MIXER（Ranzato 2016）。BERT 與 GPT 的「teacher forcing 永遠開啟」其實沒有大問題，因為 LM 任務一字一字錯不至於崩潰。</p>
+<p data-lang="en"><strong>Pros:</strong> faster convergence — every step's input is correct, the loss is clean. <strong>Cons:</strong> exposure bias — at inference the model sees its own predictions, a different distribution from training. Fixes: scheduled sampling (Bengio 2015) gradually replaces ground truth with predictions; or RL / MIXER (Ranzato 2016). BERT/GPT keep teacher forcing always-on without big issues — LM task is robust to one-token errors.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q5. BiLSTM 訓練比 LSTM 慢多少？" data-en="Q5. How much slower is BiLSTM than LSTM?">Q5. BiLSTM 訓練慢多少？</div>
+<div class="faq-a"><p data-lang="zh">理論上 2&times;（兩個 RNN 各跑一次），實際 cuDNN 上約 1.6–1.8&times;（兩個方向可平行）。記憶體也是 2&times;（h^&rarr; 與 h^&larr; 都要存）。但訓練步數通常少，最終 wall-clock 大約多 60–80%。</p>
+<p data-lang="en">Theoretically 2&times; (two RNNs); in practice on cuDNN ~1.6–1.8&times; (two directions parallel). Memory also 2&times; (store both h^&rarr; and h^&larr;). Often needs fewer training steps, so total wall-clock is ~60–80% slower.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q6. Seq2Seq 怎麼處理變長 input / output？" data-en="Q6. How does Seq2Seq handle variable lengths?">Q6. Seq2Seq 怎麼處理變長序列？</div>
+<div class="faq-a"><p data-lang="zh">輸入：padding + pack_padded_sequence，encoder 就能正確處理變長。輸出：使用 &lt;EOS&gt; token 標記結束，decoder 在生成到 &lt;EOS&gt; 時停止；訓練時把 &lt;EOS&gt; 加在 target 結尾。beam search 解碼時，候選序列在生成 &lt;EOS&gt; 後就「鎖定長度」，繼續擴展剩下未完成的候選。</p>
+<p data-lang="en">Input: padding + pack_padded_sequence — the encoder handles variable lengths correctly. Output: use an &lt;EOS&gt; token; decoder stops on &lt;EOS&gt;; in training, append &lt;EOS&gt; to the target. In beam search, candidates that emit &lt;EOS&gt; are "frozen" while remaining beams keep expanding.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q7. LSTM 一定要 2 層以上嗎？" data-en="Q7. Do I need 2+ LSTM layers?">Q7. LSTM 一定要 2 層以上嗎？</div>
+<div class="faq-a"><p data-lang="zh">不一定。小資料、簡單任務（情感分類、短序列）單層常常最好。深度 RNN 的收益在中等規模任務（NER、語音）；超過 4 層幾乎不再增益且更難訓練（梯度仍然會在「層之間」消失）。AWD-LSTM (Merity 2018) 用 3 層 LSTM 在 Penn Treebank 語言模型上 SOTA。</p>
+<p data-lang="en">Not always. For small data / simple tasks (sentiment, short sequences) a single layer is often best. Multi-layer helps mid-scale (NER, speech); beyond 4 layers gains taper and training gets unstable (gradients also vanish across layers). AWD-LSTM (Merity 2018) hit Penn Treebank LM SOTA with 3 layers.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q8. RNN 還值得學嗎，直接學 Transformer？" data-en="Q8. Worth learning RNN, or skip to Transformer?">Q8. RNN 還值得學嗎？</div>
+<div class="faq-a"><p data-lang="zh">仍值得，三個理由：(1) Mamba/RWKV/Jamba 等 2024+ 模型都是 RNN 思想的延伸，沒有 RNN 基礎就讀不懂；(2) 線上推論、邊緣裝置、串流場景 RNN 仍勝出；(3) 概念上「狀態 + 遞迴」是計算神經科學、生物網路、控制理論的共通語言。但別把 LSTM 當作首選工具——大多數 NLP 任務先試 Transformer (BERT/GPT)。</p>
+<p data-lang="en">Yes — three reasons: (1) Mamba/RWKV/Jamba (2024+) are extensions of RNN ideas, unintelligible without RNN basics; (2) RNN still wins for online inference, edge devices, streaming; (3) "state + recurrence" is shared vocabulary with computational neuroscience, biological networks, control theory. But don't reach for LSTM first — for most NLP tasks start with Transformer (BERT/GPT).</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q9. 梯度裁剪該設多大？" data-en="Q9. What value for gradient clip norm?">Q9. 梯度裁剪該設多大？</div>
+<div class="faq-a"><p data-lang="zh">經驗值 0.25–5.0。語言模型多用 0.25–1.0；分類/標註任務多用 1.0–5.0。觀察 wandb 或 tensorboard 的 grad_norm 曲線：如果 norm 經常在 100+，clip 到 1.0 過嚴；如果偶爾飆到 1e4，clip 到 0.5 才安全。記住：clip 是「上限」，正常梯度應該遠小於它。</p>
+<p data-lang="en">Typically 0.25–5.0. LMs often 0.25–1.0; classification / tagging 1.0–5.0. Watch the grad_norm curve in wandb/TB: if norm sits near 100+, clipping at 1.0 is too aggressive; if it spikes to 1e4 occasionally, 0.5 is safer. Remember: clip is a ceiling — normal grads should be well below.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q10. LSTM 為何在 RL 仍然主流？" data-en="Q10. Why is LSTM still dominant in RL?">Q10. LSTM 為何在 RL 仍然主流？</div>
+<div class="faq-a"><p data-lang="zh">兩個原因：(1) RL agent 通常需要在環境裡「逐步決策」+「逐步收集 reward」，本質上是線上 RNN；(2) RL 樣本效率低，需要持續更新 hidden state 而不重跑整個 episode（Transformer 每步要餵全 history 太貴）。DeepMind 的 AlphaStar、OpenAI Five、IMPALA 都用 LSTM 而非 Transformer。直到 2023+ Decision Transformer 才開始流行，但 LSTM 在 online RL 依然強勢。</p>
+<p data-lang="en">Two reasons: (1) RL agents take step-by-step actions and collect step-by-step rewards — intrinsically online RNN. (2) RL is sample-inefficient, requiring incremental hidden-state updates rather than re-running full history (expensive for Transformer). AlphaStar, OpenAI Five, IMPALA all used LSTM. Decision Transformer rose post-2023, but LSTM still dominates online RL.</p></div></div>
+
+<div class="faq-item"><div class="faq-q" data-zh="Q11. 為什麼長序列訓練 loss 會「平頂」？" data-en="Q11. Why does loss plateau on long sequences?">Q11. 長序列 loss 平頂？</div>
+<div class="faq-a"><p data-lang="zh">最常見原因：梯度消失。模型早期把短距離 pattern 學完後，長距離信號太小，loss 卡住。對策：(1) 換 LSTM/GRU；(2) 加入 attention（Bahdanau）；(3) 改成 Transformer / Mamba；(4) 任務允許的話切短序列（用 chunk + stateful）。也可能是 LR 過低；先做 LR sweep 排除。</p>
+<p data-lang="en">Most common cause: vanishing gradients. After learning short-range patterns, long-range signal is too weak and loss plateaus. Fixes: (1) switch to LSTM/GRU; (2) add attention (Bahdanau); (3) move to Transformer / Mamba; (4) shorten sequences via chunks + stateful, if the task allows. Also possibly LR too low — sweep first.</p></div></div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸" data-en="FURTHER">延伸</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="延伸閱讀" data-en="Further reading">延伸閱讀</span></h2>
+<div data-lang="zh">
+<ul>
+<li><strong>Hochreiter &amp; Schmidhuber (1997)</strong>. Long Short-Term Memory. <em>Neural Computation</em> 9(8). — LSTM 原論文，必讀。</li>
+<li><strong>Cho et al. (2014)</strong>. Learning Phrase Representations using RNN Encoder-Decoder for SMT. <em>EMNLP</em>. — GRU + Seq2Seq 雛形。</li>
+<li><strong>Sutskever, Vinyals &amp; Le (2014)</strong>. Sequence to Sequence Learning with Neural Networks. <em>NeurIPS</em>.</li>
+<li><strong>Bahdanau, Cho &amp; Bengio (2015)</strong>. Neural Machine Translation by Jointly Learning to Align and Translate. <em>ICLR</em>. — attention 開山。</li>
+<li><strong>Pascanu, Mikolov &amp; Bengio (2013)</strong>. On the difficulty of training recurrent neural networks. <em>ICML</em>. — 梯度消失/爆炸的數學分析。</li>
+<li><strong>Jozefowicz, Zaremba &amp; Sutskever (2015)</strong>. An Empirical Exploration of Recurrent Network Architectures. <em>ICML</em>. — 搜尋 10000 個 RNN 變體，結論：差不多。</li>
+<li><strong>Gal &amp; Ghahramani (2016)</strong>. A Theoretically Grounded Application of Dropout in RNNs. <em>NeurIPS</em>. — variational/recurrent dropout。</li>
+<li><strong>Merity, Keskar &amp; Socher (2018)</strong>. Regularizing and Optimizing LSTM Language Models. <em>ICLR</em>. — AWD-LSTM。</li>
+<li><strong>Gu, Goel &amp; Ré (2022)</strong>. Efficiently Modeling Long Sequences with Structured State Spaces (S4). <em>ICLR</em>.</li>
+<li><strong>Gu &amp; Dao (2023)</strong>. Mamba: Linear-Time Sequence Modeling with Selective State Spaces. <em>arXiv 2312.00752</em>.</li>
+<li><strong>Peng et al. (2023)</strong>. RWKV: Reinventing RNNs for the Transformer Era. <em>EMNLP Findings</em>.</li>
+<li><strong>Schiff et al. (2024)</strong>. Caduceus: Bi-Directional Equivariant Long-Range DNA Sequence Modeling. <em>ICML</em>.</li>
+<li><strong>Olah (2015)</strong>. <em>Understanding LSTM Networks</em> blog post — 最受歡迎的 LSTM 視覺講解。</li>
+<li><strong>Goodfellow, Bengio &amp; Courville</strong>. <em>Deep Learning</em>, Ch. 10 (Sequence Modeling). MIT Press 2016.</li>
+</ul>
+</div>
+<div data-lang="en">
+<ul>
+<li><strong>Hochreiter &amp; Schmidhuber (1997)</strong>. Long Short-Term Memory. <em>Neural Computation</em> 9(8). — the LSTM paper, mandatory reading.</li>
+<li><strong>Cho et al. (2014)</strong>. Learning Phrase Representations using RNN Encoder-Decoder for SMT. <em>EMNLP</em>. — GRU + proto-Seq2Seq.</li>
+<li><strong>Sutskever, Vinyals &amp; Le (2014)</strong>. Sequence to Sequence Learning with Neural Networks. <em>NeurIPS</em>.</li>
+<li><strong>Bahdanau, Cho &amp; Bengio (2015)</strong>. NMT by Jointly Learning to Align and Translate. <em>ICLR</em>. — attention origin.</li>
+<li><strong>Pascanu, Mikolov &amp; Bengio (2013)</strong>. On the difficulty of training RNNs. <em>ICML</em>. — vanishing/exploding math.</li>
+<li><strong>Jozefowicz, Zaremba &amp; Sutskever (2015)</strong>. Empirical Exploration of RNN Architectures. <em>ICML</em>. — 10,000 variants, draw.</li>
+<li><strong>Gal &amp; Ghahramani (2016)</strong>. Theoretically Grounded Dropout in RNNs. <em>NeurIPS</em>.</li>
+<li><strong>Merity, Keskar &amp; Socher (2018)</strong>. Regularizing and Optimizing LSTM LMs. <em>ICLR</em>. — AWD-LSTM.</li>
+<li><strong>Gu, Goel &amp; Ré (2022)</strong>. Efficiently Modeling Long Sequences with Structured State Spaces (S4). <em>ICLR</em>.</li>
+<li><strong>Gu &amp; Dao (2023)</strong>. Mamba. <em>arXiv 2312.00752</em>.</li>
+<li><strong>Peng et al. (2023)</strong>. RWKV: Reinventing RNNs for the Transformer Era. <em>EMNLP Findings</em>.</li>
+<li><strong>Schiff et al. (2024)</strong>. Caduceus: Bidirectional Equivariant Long-Range DNA Modeling. <em>ICML</em>.</li>
+<li><strong>Olah (2015)</strong>. <em>Understanding LSTM Networks</em> blog — the most-cited visual explainer.</li>
+<li><strong>Goodfellow, Bengio &amp; Courville</strong>. <em>Deep Learning</em>, Ch. 10. MIT Press 2016.</li>
+</ul>
+</div>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">1. LSTM 之所以解決梯度消失問題，關鍵設計是？</p><p data-lang="en">1. The key design that lets LSTM avoid vanishing gradients?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 使用 ReLU 激活</span><span data-lang="en">A. Use ReLU activation</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 增加隱藏單元數</span><span data-lang="en">B. More hidden units</span></div>
-<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 細胞狀態 c 採用加法更新，梯度可以順暢流動</span><span data-lang="en">C. Additive cell-state c updates allow gradients to flow</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 細胞狀態 c 採用加法更新，constant error carousel</span><span data-lang="en">C. Additive cell-state c updates — the constant error carousel</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 共享權重</span><span data-lang="en">D. Shared weights</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="1"><p data-lang="zh">下列何者「不是」雙向 RNN 適用的場景？</p><p data-lang="en">Bidirectional RNN is NOT suitable for?</p>
+<div class="quiz-q" data-answer="1"><p data-lang="zh">2. 下列何者「不是」雙向 RNN 適用的場景？</p><p data-lang="en">2. Bidirectional RNN is NOT suitable for?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 命名實體辨識</span><span data-lang="en">A. Named entity recognition</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 即時語言模型（逐字生成）</span><span data-lang="en">B. Real-time autoregressive language modeling</span></div>
-<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 蛋白質二級結構預測</span><span data-lang="en">C. Protein secondary structure prediction</span></div>
-<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. splice site 預測</span><span data-lang="en">D. Splice site prediction</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 蛋白質二級結構預測</span><span data-lang="en">C. Protein secondary-structure prediction</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. splice site 預測</span><span data-lang="en">D. Splice-site prediction</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">3. 一個 H=128、D=64 的 LSTM 層的參數量（忽略偏置）大約是？</p><p data-lang="en">3. Parameter count of an H=128, D=64 LSTM layer (ignoring biases)?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. ~25 K（與 vanilla RNN 相同）</span><span data-lang="en">A. ~25 K (same as vanilla RNN)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. ~50 K（兩倍）</span><span data-lang="en">B. ~50 K (2&times;)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. ~98 K（四倍，4&middot;(D+H)&middot;H）</span><span data-lang="en">C. ~98 K (4&times;, 4&middot;(D+H)&middot;H)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. ~200 K（八倍）</span><span data-lang="en">D. ~200 K (8&times;)</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">4. 訓練 RNN 時 loss 變 NaN，最可能的單一原因是？</p><p data-lang="en">4. Single most likely cause of RNN loss going NaN?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. batch size 太小</span><span data-lang="en">A. Batch size too small</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 梯度爆炸；忘了 gradient clipping</span><span data-lang="en">B. Exploding gradients; missing gradient clipping</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 隱藏狀態太大</span><span data-lang="en">C. Hidden state too large</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 沒用 dropout</span><span data-lang="en">D. No dropout</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">5. Bahdanau attention（2015）主要解決了 Seq2Seq 的哪個問題？</p><p data-lang="en">5. Bahdanau attention (2015) primarily solved which Seq2Seq problem?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 訓練時間過長</span><span data-lang="en">A. Training too slow</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 過擬合</span><span data-lang="en">B. Overfitting</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. fixed-size context vector 的瓶頸；對長句翻譯尤其嚴重</span><span data-lang="en">C. Fixed-size context-vector bottleneck, severe for long inputs</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 詞嵌入維度太低</span><span data-lang="en">D. Word-embedding dim too small</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">6. 2023 Mamba 與 Transformer 在序列長度 T 的計算複雜度比較是？</p><p data-lang="en">6. Computational complexity of Mamba (2023) vs Transformer in T?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Mamba O(T) vs Transformer O(T²)</span><span data-lang="en">A. Mamba O(T) vs Transformer O(T²)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. Mamba O(T²) vs Transformer O(T)</span><span data-lang="en">B. Mamba O(T²) vs Transformer O(T)</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 兩者皆 O(T log T)</span><span data-lang="en">C. Both O(T log T)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Mamba O(T³)</span><span data-lang="en">D. Mamba O(T³)</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">7. 下列關於 GRU vs LSTM 的描述，何者「錯誤」？</p><p data-lang="en">7. Which statement about GRU vs LSTM is WRONG?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. GRU 只有 2 個 gate（update, reset）</span><span data-lang="en">A. GRU has 2 gates (update, reset)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. GRU 沒有獨立的 cell state</span><span data-lang="en">B. GRU has no separate cell state</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. GRU 參數比 LSTM 少約 25%</span><span data-lang="en">C. GRU has ~25% fewer parameters than LSTM</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. GRU 在所有序列任務上都優於 LSTM</span><span data-lang="en">D. GRU always outperforms LSTM on every sequence task</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
 </section>
 
 <nav class="page-nav"><a href="cnn.html"><span class="nav-dir" data-zh="← 上一章" data-en="← Previous">← 上一章</span><span class="nav-title" data-zh="Ch.6 CNN" data-en="Ch.6 CNN">Ch.6 CNN</span></a><a href="transformer.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.8 Transformer" data-en="Ch.8 Transformer">Ch.8 Transformer</span></a></nav>
@@ -108,11 +752,158 @@ h<sub>t</sub> = o<sub>t</sub> ⊙ tanh(c<sub>t</sub>)
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 function switchTab(b,id){const p=b.closest(".code-tabs");p.querySelectorAll(".code-tab-btn").forEach(x=>x.classList.remove("active"));p.querySelectorAll(".code-tab-content").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(id).classList.add("active");}
 
-// LSTM decay chart
-const lstmChart=new Chart(document.getElementById('lstmChart'),{type:'line',data:{labels:[],datasets:[{label:'LSTM cell c_t',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',tension:0.2,fill:false,pointRadius:0},{label:'Vanilla RNN h_t',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.2,fill:false,pointRadius:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'time step'}},y:{type:'logarithmic',title:{display:true,text:'|signal|'},min:1e-10,max:2}}}});
-function upLSTM(){const f=+document.getElementById('sliderF').value,T=+document.getElementById('sliderT').value;document.getElementById('valF').textContent=f.toFixed(2);document.getElementById('valT').textContent=T;const t=Array.from({length:T},(_,i)=>i+1);const lstmDecay=t.map(k=>Math.pow(f,k));const rnnDecay=t.map(k=>Math.pow(0.5,k));lstmChart.data.labels=t;lstmChart.data.datasets[0].data=lstmDecay;lstmChart.data.datasets[1].data=rnnDecay;lstmChart.update('none');const lang=I18n.get();const status=lstmDecay[T-1]>0.01?(lang==='zh'?'✓ LSTM 仍記得初始訊號':'✓ LSTM still remembers initial signal'):(lang==='zh'?'⚠️ 即使 LSTM 也已遺忘':'⚠️ Even LSTM has forgotten');document.getElementById('lstmDesc').innerHTML=(lang==='zh'?'第 '+T+' 步：LSTM='+lstmDecay[T-1].toExponential(2)+'，Vanilla RNN='+rnnDecay[T-1].toExponential(2)+' · ':'Step '+T+': LSTM='+lstmDecay[T-1].toExponential(2)+', Vanilla RNN='+rnnDecay[T-1].toExponential(2)+' · ')+status;}
-['sliderF','sliderT'].forEach(id=>document.getElementById(id).addEventListener('input',upLSTM));document.addEventListener('langchange',upLSTM);upLSTM();
+// FAQ accordion
+document.querySelectorAll('.faq-q').forEach(q=>{q.addEventListener('click',()=>{const item=q.parentElement;item.classList.toggle('open');});});
 
-window._QF={zh:{q1_y:'正確！c_t = f⊙c_{t−1} + i⊙c̃ 是加法路徑，梯度可直通。',q1_n:'答案是 C。加法更新讓梯度沿 c_t 路徑暢通無阻。',q2_y:'正確！自回歸生成只能看過去，不能看未來。',q2_n:'答案是 B。即時生成不能用雙向（無未來資訊）。'},en:{q1_y:'Correct — c_t = f⊙c_{t−1} + i⊙c̃ is an additive path, gradients flow.',q1_n:'Answer: C. Additive updates keep gradients unhindered along c_t.',q2_y:'Correct — autoregressive generation can’t see the future.',q2_n:'Answer: B. Real-time generation has no future context.'}};
-const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
+// =============== Interactive 1: LSTM cell-state decay with forget+input gates ===============
+const lstmChart=new Chart(document.getElementById('lstmChart'),{type:'line',data:{labels:[],datasets:[
+  {label:'LSTM cell c_t (decay only)',data:[],borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.15)',tension:0.2,fill:false,pointRadius:0},
+  {label:'LSTM cell c_t (f+i, with new input)',data:[],borderColor:'#0f766e',backgroundColor:'rgba(15,118,110,0.15)',tension:0.2,fill:false,pointRadius:0,borderDash:[6,4]},
+  {label:'Vanilla RNN h_t (rho=0.5)',data:[],borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.2,fill:false,pointRadius:0}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'time step'}},y:{type:'logarithmic',title:{display:true,text:'|signal|'},min:1e-10,max:5}}}});
+function upLSTM(){
+  const f=+document.getElementById('sliderF').value,i=+document.getElementById('sliderI').value,T=+document.getElementById('sliderT').value;
+  document.getElementById('valF').textContent=f.toFixed(2);
+  document.getElementById('valI').textContent=i.toFixed(2);
+  document.getElementById('valT').textContent=T;
+  const t=Array.from({length:T},(_,k)=>k+1);
+  // c_t = f * c_{t-1}  (decay-only)
+  const decayOnly=t.map(k=>Math.pow(f,k));
+  // c_t = f * c_{t-1} + i * 0.1 (with continuous tiny input)
+  let c=1; const withInp=[];
+  for(let k=0;k<T;k++){c = f*c + i*0.1; withInp.push(Math.abs(c));}
+  const rnnDecay=t.map(k=>Math.pow(0.5,k));
+  lstmChart.data.labels=t;
+  lstmChart.data.datasets[0].data=decayOnly;
+  lstmChart.data.datasets[1].data=withInp;
+  lstmChart.data.datasets[2].data=rnnDecay;
+  lstmChart.update('none');
+  const lang=(typeof I18n!=='undefined'?I18n.get():'zh');
+  const halfLife = (f<1)?(Math.log(0.5)/Math.log(f)).toFixed(1):'∞';
+  const steady = (f<1)?((i*0.1)/(1-f)).toFixed(3):'∞';
+  const txt = (lang==='zh')
+    ? `半衰期 ≈ ${halfLife} 步 · 穩態 c≈${steady} (若 i 持續輸入 0.1) · 第 ${T} 步 c=${withInp[T-1].toExponential(2)}`
+    : `Half-life ≈ ${halfLife} steps · steady c≈${steady} (if i feeds 0.1) · step ${T} c=${withInp[T-1].toExponential(2)}`;
+  document.getElementById('lstmDesc').textContent=txt;
+}
+['sliderF','sliderI','sliderT'].forEach(id=>document.getElementById(id).addEventListener('input',upLSTM));
+document.addEventListener('langchange',upLSTM);
+upLSTM();
+
+// =============== Interactive 2: Three-gate behavior ===============
+const gateChart=new Chart(document.getElementById('gateChart'),{type:'bar',data:{labels:['c_{t-1} old','i*c~ written','f*c_{t-1} kept','c_t new','h_t = o*tanh(c_t)'],datasets:[{label:'value',data:[2.0,0,2.0,2.0,0.96],backgroundColor:['#94a3b8','#0f766e','#a3a3a3','#1a6b5a','#d97706']}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},scales:{y:{title:{display:true,text:'value'},suggestedMin:-2,suggestedMax:3}},plugins:{legend:{display:false}}}});
+function upGate(){
+  const fPct=+document.getElementById('g2f').value, iPct=+document.getElementById('g2i').value, oPct=+document.getElementById('g2o').value;
+  const f=fPct/100, i=iPct/100, o=oPct/100;
+  document.getElementById('g2valF').textContent=fPct;
+  document.getElementById('g2valI').textContent=iPct;
+  document.getElementById('g2valO').textContent=oPct;
+  const cPrev=2.0, cTilde=1.0;
+  const kept = f*cPrev;
+  const written = i*cTilde;
+  const cNew = kept + written;
+  const hNew = o*Math.tanh(cNew);
+  document.getElementById('kpiCnew').textContent=cNew.toFixed(2);
+  document.getElementById('kpiHnew').textContent=hNew.toFixed(2);
+  gateChart.data.datasets[0].data=[cPrev, written, kept, cNew, hNew];
+  gateChart.update('none');
+  const lang=(typeof I18n!=='undefined'?I18n.get():'zh');
+  let mode='';
+  if(f>0.8 && i<0.2) mode = (lang==='zh'?'模式：保留舊記憶（讀取）':'Mode: keep old (read)');
+  else if(f<0.2 && i>0.8) mode = (lang==='zh'?'模式：完全寫入新':'Mode: overwrite');
+  else if(f<0.2 && i<0.2) mode = (lang==='zh'?'模式：清空 cell':'Mode: clear cell');
+  else if(f>0.5 && i>0.5) mode = (lang==='zh'?'模式：保留舊+寫入新（LSTM 特有，GRU 做不到）':'Mode: keep + write (LSTM-only, GRU cannot)');
+  else mode = (lang==='zh'?'模式：部分更新':'Mode: partial update');
+  const expose = (o>0.8)?(lang==='zh'?'· o 開大 → h 暴露所有 cell':'· o open → h exposes cell'):(o<0.2?(lang==='zh'?'· o 接近關閉 → h≈0（記住但不用）':'· o near zero → h≈0 (remember but mute)'):'');
+  document.getElementById('gateDesc').textContent = mode + ' ' + expose;
+}
+['g2f','g2i','g2o'].forEach(id=>document.getElementById(id).addEventListener('input',upGate));
+document.addEventListener('langchange',upGate);
+upGate();
+
+// =============== Interactive 3: BiRNN vs Unidirectional disambiguation ===============
+// Sentence: "The bank was steep and muddy ."  (indices 0..6)
+// Position 1 is "bank" — ambiguous (river vs finance)
+// Uni: P(river|context up to t)    Bi: P(river|full context)
+const tokens=['The','bank','was','steep','and','muddy','.'];
+const uniP=[0.50,0.50,0.52,0.65,0.66,0.70,0.71];   // gradually shifts after seeing "steep","muddy"
+const biP =[0.92,0.94,0.94,0.95,0.95,0.95,0.95];   // already knows future, almost certain river-bank
+const biChart=new Chart(document.getElementById('biChart'),{type:'line',data:{labels:tokens,datasets:[
+  {label:'Uni-LSTM P(river)',data:uniP,borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.12)',tension:0.25,pointRadius:5,fill:false},
+  {label:'Bi-LSTM P(river)',data:biP,borderColor:'#0f766e',backgroundColor:'rgba(15,118,110,0.12)',tension:0.25,pointRadius:5,fill:false}
+]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{y:{title:{display:true,text:'P("river bank")'},min:0,max:1}}}});
+function upBi(){
+  const t=+document.getElementById('biSlider').value;
+  document.getElementById('biT').textContent=t;
+  document.getElementById('biUniP').textContent=uniP[t].toFixed(2);
+  document.getElementById('biBiP').textContent=biP[t].toFixed(2);
+  // Highlight sentence with current position marked
+  const html = tokens.map((tok,k)=>{
+    if(k===t) return `<mark style="background:#fde68a;padding:1px 4px;border-radius:3px;">${tok}</mark>`;
+    if(k===1) return `<strong style="color:#0f766e;">${tok}</strong>`;
+    return tok;
+  }).join(' ');
+  document.getElementById('biSentence').innerHTML=html;
+  const lang=(typeof I18n!=='undefined'?I18n.get():'zh');
+  let msg;
+  if(t<=1) msg = (lang==='zh'?'尚未讀到後文，Uni 對 "bank" 仍不確定（≈0.50）；Bi 因為已看完整句，信心已 ≈0.95':'Not yet past the future tokens — Uni is uncertain about "bank" (≈0.50); Bi already saw the whole sentence and is ≈0.95 confident');
+  else if(t<=2) msg = (lang==='zh'?'Uni 依然只看到 "The bank was"，無法判斷；Bi 信心穩定':'Uni still only sees "The bank was"; cannot tell. Bi remains confident');
+  else if(t===3) msg = (lang==='zh'?'Uni 讀到 "steep"，開始懷疑是河岸（0.65）；Bi 不變':'Uni reads "steep" and starts favouring river (0.65); Bi unchanged');
+  else if(t===5) msg = (lang==='zh'?'Uni 讀到 "muddy" 後幾乎確定河岸（0.70）；但 Uni 永遠無法回頭修正「bank」位置的 h 已過':'After "muddy" Uni nearly settles (0.70); but Uni can never go back and update the h at "bank"');
+  else msg = (lang==='zh'?'整句讀完。Uni 在 "bank" 位置的隱藏狀態仍然只用了左側 context；Bi 提供完整雙向上下文。':'Sentence complete. Uni\'s hidden state at "bank" used only left context; Bi gives full two-sided context.');
+  document.getElementById('biDesc').textContent=msg;
+}
+document.getElementById('biSlider').addEventListener('input',upBi);
+document.addEventListener('langchange',upBi);
+upBi();
+
+// =============== Quiz feedback (7 questions) ===============
+window._QF={zh:{
+  q1_y:'正確！c_t = f⊙c_{t−1} + i⊙c̃ 是加法路徑（constant error carousel），梯度可直通。',
+  q1_n:'答案是 C。加法更新讓梯度沿 cell state 路徑暢通無阻，這就是 Hochreiter 命名的 CEC。',
+  q2_y:'正確！自回歸生成只能看過去，不能看未來；反向 RNN 需要未來 token 還沒生成的。',
+  q2_n:'答案是 B。即時生成不能用雙向，否則需要尚未生成的未來 token。',
+  q3_y:'正確！LSTM 有 4 個門矩陣，參數量 4·(D+H)·H = 4·(64+128)·128 = 98304 ≈ 98 K。',
+  q3_n:'答案是 C。LSTM 的 4 個門（f, i, c̃, o）各有 (D+H)·H 參數，總計 4·(D+H)·H ≈ 98 K，是 vanilla RNN 的 4 倍。',
+  q4_y:'正確！RNN 梯度爆炸是 NaN 的頭號元兇；nn.utils.clip_grad_norm_ 幾乎是必備。',
+  q4_n:'答案是 B。RNN 沿時間連乘讓梯度容易爆炸，loss 變 NaN；gradient clipping 是標配。',
+  q5_y:'正確！Bahdanau 動態加權整個 encoder 序列，不必把所有資訊壓進單一向量。',
+  q5_n:'答案是 C。Seq2Seq 的 fixed context vector 對長句嚴重失真；attention 動態加權整個 encoder 解決。',
+  q6_y:'正確！Mamba 用選擇性 SSM 達成線性 O(T) 推論與訓練，這是它能上 100K+ 上下文的關鍵。',
+  q6_n:'答案是 A。Mamba O(T)、Transformer 因 attention 需要 O(T²)，這正是 Mamba 在長序列上的優勢。',
+  q7_y:'正確！「總是優於」是錯的。經驗顯示 GRU 與 LSTM 幾乎打平，Jozefowicz 2015 搜尋 1 萬個變體後也得到此結論。',
+  q7_n:'答案是 D。沒有「GRU 在所有任務上都贏」的結論；兩者通常打平，視任務而定。'
+},en:{
+  q1_y:'Correct — c_t = f⊙c_{t−1} + i⊙c̃ is an additive path (constant error carousel); gradients flow freely.',
+  q1_n:'Answer: C. Additive updates keep gradients unhindered along the cell state — Hochreiter\'s CEC.',
+  q2_y:'Correct — autoregressive generation can\'t see future tokens; the backward RNN would need tokens not yet generated.',
+  q2_n:'Answer: B. Real-time generation cannot use bidirectional RNN; it needs ungenerated future tokens.',
+  q3_y:'Correct — LSTM has 4 gate matrices, params = 4·(D+H)·H = 4·(64+128)·128 = 98304 ≈ 98K.',
+  q3_n:'Answer: C. The 4 gates (f, i, c̃, o) each take (D+H)·H params; total 4·(D+H)·H ≈ 98K — 4× vanilla RNN.',
+  q4_y:'Correct — exploding gradients are the #1 cause of NaN; nn.utils.clip_grad_norm_ is nearly mandatory.',
+  q4_n:'Answer: B. Repeated multiplication along time explodes gradients; gradient clipping is standard.',
+  q5_y:'Correct — Bahdanau dynamically weights the entire encoder sequence, no single-vector bottleneck.',
+  q5_n:'Answer: C. The fixed context vector loses information for long inputs; attention dynamically pools all encoder states.',
+  q6_y:'Correct — Mamba achieves linear O(T) inference and training via selective SSM, enabling 100K+ context.',
+  q6_n:'Answer: A. Mamba O(T) vs Transformer O(T²); precisely Mamba\'s long-sequence advantage.',
+  q7_y:'Correct — "always outperforms" is false. Empirically GRU ≈ LSTM; Jozefowicz 2015 searched 10,000 variants and got the same conclusion.',
+  q7_n:'Answer: D. No conclusion that GRU wins everywhere; they\'re usually tied; task-dependent.'
+}};
+const QF=window._QF||{};
+document.querySelectorAll(".quiz-q").forEach((q,qi)=>{
+  const ans=+q.dataset.answer;
+  q.querySelectorAll(".quiz-opt").forEach(o=>{
+    o.addEventListener("click",()=>{
+      if(q.classList.contains("answered"))return;
+      q.classList.add("answered");
+      const fb=document.getElementById("fb"+(qi+1));
+      const ok=+o.dataset.idx===ans;
+      o.classList.add(ok?"correct":"wrong");
+      if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");
+      const L=(typeof I18n!=='undefined'?I18n.get():'zh');
+      fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");
+      fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");
+    });
+  });
+});
 </script></body></html>

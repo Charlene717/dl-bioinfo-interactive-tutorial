@@ -1,71 +1,429 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Introduction — DL × Bioinfo Tutorial</title><link rel="stylesheet" href="styles.css"></head><body>
-<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html" class=active>Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
+<nav class="top-nav"><div class="top-nav-inner"><a href="index.html" class="top-nav-brand"><span>🧠</span> <span data-zh="DL × Bioinfo 教學" data-en="DL × Bioinfo Tutorial">DL × Bioinfo 教學</span></a><ul class="top-nav-links"><li><a href="introduction.html" class="active">Intro</a></li><li><a href="neural-networks.html">NN</a></li><li><a href="backpropagation.html">Backprop</a></li><li><a href="optimization.html">Optim.</a></li><li><a href="regularization.html">Regular.</a></li><li><a href="cnn.html">CNN</a></li><li><a href="rnn-lstm.html">RNN</a></li><li><a href="transformer.html">Transformer</a></li><li><a href="autoencoder-vae.html">VAE</a></li><li><a href="gan-diffusion.html">GAN/Diff.</a></li><li><a href="genomic-sequences.html">Genomic</a></li><li><a href="protein-models.html">Protein</a></li><li><a href="single-cell-dl.html">scDL</a></li><li><a href="drug-discovery.html">Drug</a></li>
     <li><a href="references/index.html" data-zh="📚 參考資料" data-en="📚 References">📚 參考資料</a></li>
   </ul></div></nav>
 <div class="progress-bar-container"><div class="progress-bar" id="progressBar"></div></div>
-<header class="page-hero"><div class="step-badge">CHAPTER 1 / 14</div><h1 data-zh="深度學習導論" data-en="Introduction to Deep Learning">深度學習導論</h1><p class="subtitle" data-lang="zh">從手刻特徵到端到端學習——理解 DL 為什麼能在生命科學掀起革命。</p><p class="subtitle" data-lang="en">From handcrafted features to end-to-end learning — why DL is reshaping life sciences.</p></header>
+<header class="page-hero"><div class="step-badge">CHAPTER 1 / 14</div><h1 data-zh="深度學習導論" data-en="Introduction to Deep Learning">深度學習導論</h1><p class="subtitle" data-lang="zh">從手刻特徵到端到端學習——一窺 DL 為何成為 2026 年生命科學的中樞語言。</p><p class="subtitle" data-lang="en">From handcrafted features to end-to-end learning — why DL has become the lingua franca of life sciences in 2026.</p></header>
 
 <main class="content-wrap">
-<section class="section"><div class="section-label" data-zh="核心概念" data-en="CONCEPT">核心概念</div><h2 data-zh="什麼是深度學習？" data-en="What is Deep Learning?">什麼是深度學習？</h2>
-<div data-lang="zh"><p>深度學習（Deep Learning, DL）是機器學習的一個分支，使用<strong>多層神經網路</strong>從原始資料中自動學習階層式表示（hierarchical representations）。它不需要人類手刻特徵，而是讓網路在訓練過程中自己發現有用的特徵。</p><p>關鍵字：<span class="term">表示學習<span class="term-tip">representation learning：模型自動從資料學出抽象特徵</span></span>、<span class="term">端到端<span class="term-tip">end-to-end：直接從原始輸入學到最終輸出，中間不需人工特徵工程</span></span>、<span class="term">非線性<span class="term-tip">activations 帶來非線性，使網路能擬合任意函數</span></span>。</p></div>
-<div data-lang="en"><p>Deep Learning (DL) is a subfield of machine learning that uses <strong>multi-layer neural networks</strong> to automatically learn hierarchical representations from raw data. It replaces handcrafted features with learned features discovered during training.</p><p>Keywords: <span class="term">representation learning<span class="term-tip">The model learns abstract features automatically from data</span></span>, <span class="term">end-to-end<span class="term-tip">Direct mapping from raw input to final output without manual feature engineering</span></span>, <span class="term">nonlinearity<span class="term-tip">Activation functions enable fitting arbitrary functions</span></span>.</p></div>
+
+<div class="toc-mini">
+<h5 data-zh="本章目錄" data-en="In this chapter">本章目錄</h5>
+<ol>
+<li><a href="#overview" data-zh="概覽：為什麼 DL 重要" data-en="Why DL matters">概覽：為什麼 DL 重要</a></li>
+<li><a href="#core" data-zh="DL 的六大核心概念" data-en="Six core concepts">DL 的六大核心概念</a></li>
+<li><a href="#timeline" data-zh="歷史脈絡（1943→2026）" data-en="Historical timeline">歷史脈絡（1943→2026）</a></li>
+<li><a href="#vsml" data-zh="DL vs 傳統 ML" data-en="DL vs classical ML">DL vs 傳統 ML</a></li>
+<li><a href="#interact1" data-zh="互動模擬 1：資料量 vs 表現" data-en="Interactive 1: data vs performance">互動模擬 1：資料量 vs 表現</a></li>
+<li><a href="#interact2" data-zh="互動模擬 2：DL 訓練三大成本" data-en="Interactive 2: scaling laws">互動模擬 2：DL 訓練三大成本</a></li>
+<li><a href="#glossary" data-zh="常見專有名詞 16 條" data-en="Glossary (16 terms)">常見專有名詞 16 條</a></li>
+<li><a href="#bio" data-zh="DL 在生命科學里程碑" data-en="DL milestones in life sciences">DL 在生命科學里程碑</a></li>
+<li><a href="#cases" data-zh="案例研究 3 則" data-en="3 case studies">案例研究 3 則</a></li>
+<li><a href="#myths" data-zh="5 個常見迷思" data-en="5 common myths">5 個常見迷思</a></li>
+<li><a href="#discussion" data-zh="討論點 5 題" data-en="5 discussion points">討論點 5 題</a></li>
+<li><a href="#roadmap" data-zh="4 路徑學習地圖" data-en="4 learning paths">4 路徑學習地圖</a></li>
+<li><a href="#faq" data-zh="FAQ 10 題" data-en="FAQ (10 Qs)">FAQ 10 題</a></li>
+<li><a href="#further" data-zh="延伸資源" data-en="Further resources">延伸資源</a></li>
+<li><a href="#quiz" data-zh="自我檢測" data-en="Self-check quiz">自我檢測</a></li>
+</ol>
+</div>
+
+<section class="section" id="overview"><div class="section-label" data-zh="概覽" data-en="OVERVIEW">概覽</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="為什麼學深度學習？" data-en="Why learn deep learning?">為什麼學深度學習？</span></h2>
+<div data-lang="zh"><p>2026 年的生命科學，正在被 DL 重新定義。從 2021 年 AlphaFold 2 把蛋白質結構預測準確度推進到 1Å 級、釋出 2 億條結構讓「結構生物學民主化」，到 2024 年 AlphaFold 3 用 diffusion 直接預測蛋白—核酸—小分子—離子複合物；從 ESM-3 用 98B token 的 multi-task pretraining 設計出新蛋白，到 scGPT/Geneformer/UCE 把 33M+ 細胞壓進一個 foundation model；DL 已經不只是「分析工具」，而是<strong>新的科學發現引擎</strong>。</p><p>對研究者來說，會不會 DL 已逐漸從「加分項」變成「進入賽道的門票」。NIH 2024 年新撥款已超過 18% 包含 DL 元素；Nature、Cell、Science 三大刊每月有 60+ 篇 DL × bio 論文。掌握 DL 的人，能用一個 GPU 做完過去需要十年實驗的事；不會的，只能在 Methods 章節讀別人的故事。</p><p>本章不會教你訓練模型——那是後面 13 章的事。我們先做四件事：(1) 解釋為什麼 DL 在這個十年才爆發；(2) 釐清「DL ≠ AI ≠ ML」；(3) 講清楚 scaling laws 為什麼比聰明演算法更重要；(4) 給你 4 條個人化的學習路徑。</p></div>
+<div data-lang="en"><p>Life sciences in 2026 are being rewritten by DL. From AlphaFold 2 (2021) pushing protein-structure accuracy to ~1Å and releasing 200M structures to "democratize structural biology", to AlphaFold 3 (2024) using diffusion to predict protein-nucleic-ligand-ion complexes; from ESM-3 designing novel proteins with 98B tokens of multi-task pretraining, to scGPT/Geneformer/UCE compressing 33M+ cells into one foundation model — DL is no longer just an "analysis tool". It has become a <strong>new engine of scientific discovery</strong>.</p><p>For researchers, DL fluency has shifted from "nice-to-have" to "entry ticket". &gt;18% of 2024 NIH grants reference DL; <em>Nature</em>, <em>Cell</em>, and <em>Science</em> together publish 60+ DL × bio papers every month. With DL, one GPU can finish in a week what used to take a decade of wet-lab work. Without it, you can only read others' stories in the Methods section.</p><p>This chapter won't teach you to train a model — that's the next 13 chapters. We'll do four things: (1) explain why DL exploded in this decade; (2) clarify "DL ≠ AI ≠ ML"; (3) make the case that scaling laws matter more than clever algorithms; (4) give you 4 personalized learning paths.</p></div>
+
+<div class="analogy-box" data-lang-marker="zh">
+<h4>🎯 顯微鏡的隱喻 / The microscope analogy</h4>
+<p data-lang="zh">把 DL 想成 21 世紀的「電腦顯微鏡」：17 世紀 Hooke 與 Leeuwenhoek 用玻璃透鏡，讓人類第一次「看見」細胞與微生物，開啟了三百年的細胞生物學。今天 DL 用「可學習的計算透鏡」（神經網路）讓我們第一次「看見」蛋白質如何折疊、細胞如何分化、分子如何結合——這些訊號一直存在於資料中，只是過去人類設計的算法看不到。AlphaFold 不是發明結構，是「讓我們看見已經存在的結構」。</p>
+<p data-lang="en">Think of DL as the "computational microscope" of the 21st century. In the 17th century, Hooke and Leeuwenhoek's glass lenses let humans <em>see</em> cells and microbes for the first time — opening 300 years of cell biology. Today, DL provides <em>learnable computational lenses</em> (neural nets) that let us <em>see</em> how proteins fold, cells differentiate, molecules bind — signals that were always in the data but invisible to handcrafted algorithms. AlphaFold did not invent structures; it let us <em>see</em> structures that already existed.</p>
+</div>
+
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val">200M+</span><span class="kpi-label" data-zh="AlphaFold DB 蛋白結構" data-en="AlphaFold DB structures">AlphaFold DB</span></div>
+<div class="kpi-card"><span class="kpi-val">33M</span><span class="kpi-label" data-zh="scGPT 預訓練細胞數" data-en="scGPT pretraining cells">scGPT cells</span></div>
+<div class="kpi-card"><span class="kpi-val">98B</span><span class="kpi-label" data-zh="ESM-3 訓練 tokens" data-en="ESM-3 training tokens">ESM-3 tokens</span></div>
+<div class="kpi-card"><span class="kpi-val">18%</span><span class="kpi-label" data-zh="2024 NIH 含 DL 比例" data-en="2024 NIH DL-related">NIH 含 DL</span></div>
+</div>
+</section>
+
+<section class="section" id="core"><div class="section-label" data-zh="核心概念" data-en="CORE CONCEPTS">核心概念</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="DL 的六大核心概念" data-en="Six core concepts of DL">DL 的六大核心概念</span></h2>
+<div data-lang="zh"><p>如果只能用六張卡片解釋 DL 的本質，就是這六個概念。它們在你後續每一章都會反覆出現——從 CNN 看到 hierarchy，從 Transformer 看到 scaling，從 VAE 看到表示學習。</p></div>
+<div data-lang="en"><p>If we had to compress DL into six cards, these are the six. They will surface in every chapter that follows — hierarchy in CNN, scaling in Transformers, representation learning in VAEs.</p></div>
 
 <div class="card-grid cols-3">
-<div class="card"><div class="card-icon">🧱</div><h4 data-zh="階層式表示" data-en="Hierarchy">階層式表示</h4><p data-lang="zh">底層學邊緣/序列基序，中層學部件/結構域，高層學物件/功能。</p><p data-lang="en">Low layers learn edges/motifs, mid layers learn parts/domains, high layers learn objects/functions.</p></div>
-<div class="card"><div class="card-icon">📈</div><h4 data-zh="規模驅動" data-en="Scale">規模驅動</h4><p data-lang="zh">資料量、參數量、計算量三者一起放大，效能隨之穩定提升（scaling laws）。</p><p data-lang="en">Scaling data, parameters, and compute together drives steady performance gains.</p></div>
-<div class="card"><div class="card-icon">🔄</div><h4 data-zh="可微分一切" data-en="Differentiable Everything">可微分一切</h4><p data-lang="zh">只要計算圖可微分，梯度下降就能優化任何架構。</p><p data-lang="en">Any differentiable computational graph can be optimized by gradient descent.</p></div>
-</div></section>
+<div class="card"><div class="card-icon">🧱</div><h4><span class="level-tag beg">BEG</span><span data-zh="階層式表示" data-en="Hierarchy">階層式表示</span></h4><p data-lang="zh">底層學「邊緣／序列基序」，中層學「部件／結構域」，高層學「物件／功能」。深度本身提供組合式抽象。</p><p data-lang="en">Low layers learn edges/motifs, mid layers learn parts/domains, top layers learn objects/functions. Depth itself is the source of compositional abstraction.</p></div>
+<div class="card"><div class="card-icon">📈</div><h4><span class="level-tag int">INT</span><span data-zh="規模驅動 Scaling" data-en="Scaling laws">規模驅動 Scaling</span></h4><p data-lang="zh">Kaplan 2020 與 Chinchilla 2022 發現：loss 在 data N、parameter P、compute C 上呈冪次衰減。「把模型放大」幾乎總是有效。</p><p data-lang="en">Kaplan 2020 and Chinchilla 2022 showed loss follows power-laws in data N, parameters P, and compute C. "Scaling it up" works almost every time.</p></div>
+<div class="card"><div class="card-icon">🔄</div><h4><span class="level-tag int">INT</span><span data-zh="可微分一切" data-en="Differentiable everything">可微分一切</span></h4><p data-lang="zh">只要計算圖可微分，autograd + 梯度下降就能訓練。「Software 2.0」的核心：把演算法寫成可微的計算圖。</p><p data-lang="en">If your computational graph is differentiable, autograd + SGD trains it. The core of "Software 2.0" — write algorithms as differentiable graphs.</p></div>
+<div class="card"><div class="card-icon">🧬</div><h4><span class="level-tag beg">BEG</span><span data-zh="表示學習" data-en="Representation learning">表示學習</span></h4><p data-lang="zh">不用手工特徵，模型自己從原始資料學出有用的向量表示（embedding）。同一個 embedding 可被下游多任務共用。</p><p data-lang="en">No more handcrafted features — models learn useful vector representations (embeddings) directly from raw data. The same embedding can be reused across many tasks.</p></div>
+<div class="card"><div class="card-icon">🎯</div><h4><span class="level-tag beg">BEG</span><span data-zh="端到端" data-en="End-to-end">端到端</span></h4><p data-lang="zh">從原始輸入（FASTQ、影像、SMILES）直接學到最終輸出（變異註解、診斷標籤、結合親和力），中間不需人工管線。</p><p data-lang="en">From raw input (FASTQ, images, SMILES) straight to the final output (variant call, diagnosis, binding affinity), no manual pipelines in between.</p></div>
+<div class="card"><div class="card-icon">⚖️</div><h4><span class="level-tag adv">ADV</span><span data-zh="歸納偏置" data-en="Inductive bias">歸納偏置</span></h4><p data-lang="zh">架構先驗決定模型「相信什麼樣的解」。CNN 假設平移不變、Transformer 假設配對作用、AlphaFold 假設等距與三角不等式。先驗越強，data 需求越少。</p><p data-lang="en">Architecture-level priors decide "what kinds of solutions" a model believes in. CNNs assume translation invariance, Transformers assume pairwise interactions, AlphaFold assumes SE(3)-equivariance + triangle inequality. Stronger priors = less data needed.</p></div>
+</div>
 
-<section class="section"><div class="section-label" data-zh="比較" data-en="COMPARISON">比較</div><h2 data-zh="DL 與傳統 ML 的差別" data-en="DL vs. Classical ML">DL 與傳統 ML 的差別</h2>
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">這六個概念互相牽動：歸納偏置降低資料需求 → 表示學習從少量資料學出 embedding → 階層式表示 + 可微分 + 端到端 → 規模化後爆發。AlphaFold 就是把六者全做到極致。</div><div data-lang="en">These six concepts interlock: strong inductive bias → less data needed → representation learning produces embeddings → hierarchy + differentiable + end-to-end → scaling unlocks emergence. AlphaFold maxed out all six.</div></div>
+</section>
+
+
+<section class="section" id="timeline"><div class="section-label" data-zh="歷史" data-en="HISTORY">歷史</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="歷史脈絡（1943 → 2026）" data-en="Historical Timeline (1943 → 2026)">歷史脈絡（1943 → 2026）</span></h2>
+<div data-lang="zh"><p>DL 不是 2012 年突然蹦出來的。下面 15 個里程碑橫跨 83 年，告訴你它「怎麼樣」、「為什麼」與「在誰手上」累積成今天的樣貌。標 ★ 的是改變整個領域的轉折點。</p></div>
+<div data-lang="en"><p>DL didn't appear out of nowhere in 2012. The 15 milestones below span 83 years and tell you how, why, and through whom it grew into what it is. ★ marks field-changing inflection points.</p></div>
+
+<div class="timeline">
+<div class="tl-event"><span class="tl-year">1943</span><h4 data-zh="McCulloch–Pitts 神經元" data-en="McCulloch–Pitts neuron">McCulloch–Pitts 神經元</h4><p data-lang="zh">神經生理學家 McCulloch 與邏輯學家 Pitts 共同提出「二元邏輯神經元」——輸入加總超過閾值即輸出 1。這篇論文證明：足夠多的這種單元組合，可以實作任何布林函數。神經科學與計算理論第一次握手。</p><p data-lang="en">Neuroscientist McCulloch and logician Pitts proposed a binary-threshold neuron: sum inputs, fire 1 if above a threshold. They proved enough such units can compute any Boolean function. The first handshake between neuroscience and computation.</p></div>
+<div class="tl-event"><span class="tl-year">1958</span><h4 data-zh="Rosenblatt 的感知器" data-en="Rosenblatt's Perceptron">Rosenblatt 的感知器</h4><p data-lang="zh">Cornell 心理學家 Frank Rosenblatt 把神經元變成「會學習」的機器，加上權重更新規則，並造出實體機器 Mark I，能從 400 像素學會辨識字母。當時《紐約時報》宣稱機器即將會「走、講、寫」——預言提早了 60 年。</p><p data-lang="en">Cornell psychologist Frank Rosenblatt turned the neuron into a learning machine with a weight-update rule and built the Mark I, recognizing letters from 400 pixels. The New York Times predicted machines would "walk, talk, see, write" — 60 years too early.</p></div>
+<div class="tl-event"><span class="tl-year">1969</span><h4 data-zh="Minsky–Papert XOR 批判 → 第一次 AI 寒冬" data-en="Minsky–Papert XOR critique → First AI winter">Minsky–Papert XOR 批判</h4><p data-lang="zh">MIT 的 Minsky 與 Papert 出版《Perceptrons》專書，數學證明單層感知器無法表示 XOR。雖然多層即可解，但訓練多層的方法當時還沒被發現。整個神經網路研究停擺近 15 年，第一次「AI 寒冬」開始。</p><p data-lang="en">MIT's Minsky and Papert published the book <em>Perceptrons</em> and proved that single-layer perceptrons cannot represent XOR. Multilayer nets could solve it, but training them was unknown. Neural research stalled for ~15 years; the first "AI winter" began.</p></div>
+<div class="tl-event"><span class="tl-year">1986</span><h4 data-zh="Backpropagation 復興" data-en="Backpropagation revival">反向傳播復興</h4><p data-lang="zh">Rumelhart、Hinton、Williams 在 Nature 發表「Learning representations by back-propagating errors」。雖然鏈式法則微分早於 Linnainmaa 1970、Werbos 1974，但這篇讓 ML 社群「真的相信」多層網路能訓練。XOR 被輕鬆解開。</p><p data-lang="en">Rumelhart, Hinton & Williams published "Learning representations by back-propagating errors" in Nature. Linnainmaa 1970 and Werbos 1974 had earlier chain-rule versions, but this paper convinced the ML community multi-layer nets really train. XOR was solved trivially.</p></div>
+<div class="tl-event"><span class="tl-year">1989</span><h4 data-zh="LeCun LeNet — 第一個成功的 CNN" data-en="LeCun's LeNet — first successful CNN">LeNet</h4><p data-lang="zh">AT&amp;T Bell Labs 的 Yann LeCun 把卷積網路 + backprop 應用到手寫數字辨識，1995 年商用化為美國銀行的支票判讀系統，每天處理 10–20% 美國支票。CNN 從此誕生。</p><p data-lang="en">Yann LeCun at AT&amp;T Bell Labs applied convolutional nets + backprop to handwritten digits; commercialized in 1995 to read US bank checks, processing 10–20% of US checks daily. CNNs were born.</p></div>
+<div class="tl-event"><span class="tl-year">2006</span><h4 data-zh="Deep Belief Networks" data-en="Deep Belief Networks">Deep Belief Networks</h4><p data-lang="zh">Hinton &amp; Salakhutdinov 用「貪婪逐層預訓練」（greedy layer-wise pretraining）首次成功訓練深層網路（&gt; 5 層）。雖然這個技巧後來被 ReLU + 好初始化取代，但「deep learning」一詞從此誕生，學界重新關注神經網路。</p><p data-lang="en">Hinton &amp; Salakhutdinov used greedy layer-wise pretraining to train deep (&gt;5 layer) nets for the first time. The trick was later replaced by ReLU + better init, but the term "deep learning" stuck and academia returned to neural nets.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2012 ★</span><h4 data-zh="AlexNet — ImageNet 革命" data-en="AlexNet — ImageNet revolution">AlexNet — ImageNet 革命</h4><p data-lang="zh">Krizhevsky、Sutskever、Hinton 在 ImageNet 1000 類分類比賽把錯誤率從 26% 砍到 15%，靠的是 ReLU + GPU（2 張 GTX 580）+ Dropout。第二名差 11 個百分點。DL 一夜之間成為電腦視覺主流，業界與學界開始大量投入。</p><p data-lang="en">Krizhevsky, Sutskever &amp; Hinton cut ImageNet top-5 error from 26% → 15% using ReLU + GPU (2× GTX 580) + Dropout. Runner-up was 11 points behind. DL became mainstream in computer vision overnight; industry and academia poured in.</p></div>
+<div class="tl-event"><span class="tl-year">2014</span><h4 data-zh="GAN &amp; VAE" data-en="GAN &amp; VAE">GAN &amp; VAE</h4><p data-lang="zh">Goodfellow 等提出對抗式生成網路（GAN），用兩個網路互打學會「生成」資料；Kingma &amp; Welling 提出 VAE，用機率框架做生成。DL 從「判別」延伸到「生成」，為日後 Stable Diffusion、AlphaFold 3 的 diffusion model 鋪路。</p><p data-lang="en">Goodfellow et al. proposed GANs — two networks competing to learn to "generate"; Kingma &amp; Welling proposed VAEs in a probabilistic framework. DL extended from "discriminative" to "generative", paving the way for Stable Diffusion and AlphaFold 3's diffusion model.</p></div>
+<div class="tl-event"><span class="tl-year">2015</span><h4 data-zh="ResNet — 訓練 152 層的網路" data-en="ResNet — training 152-layer nets">ResNet</h4><p data-lang="zh">微軟亞洲研究院 He et al. 用「殘差連接」（residual connection）解決深層梯度消失，把 ImageNet 錯誤率再壓到 3.6%，第一次低於人類（5.1%）。殘差連接成為日後 Transformer、AlphaFold 的標配。</p><p data-lang="en">MSRA's He et al. used residual connections to solve vanishing gradients in deep nets, dropping ImageNet error to 3.6%, below human-level (5.1%) for the first time. Residual connections became standard in Transformers and AlphaFold.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2017 ★</span><h4 data-zh="Transformer「Attention is All You Need」" data-en="Transformer — Attention is All You Need">Transformer</h4><p data-lang="zh">Google Brain 的 Vaswani 等丟棄 RNN，純用 self-attention + 大量 FFN。在機器翻譯上以更少 FLOPs 達到更好結果。這篇成為人工智慧史上引用最多的論文之一，後續所有 LLM、AlphaFold、ESM、scGPT 都建在它之上。</p><p data-lang="en">Google Brain's Vaswani et al. dropped RNNs, using only self-attention + dense FFNs. Better machine-translation results with fewer FLOPs. One of the most-cited AI papers ever; every later LLM, AlphaFold, ESM, scGPT is built on it.</p></div>
+<div class="tl-event"><span class="tl-year">2018</span><h4 data-zh="BERT · AlphaFold 1" data-en="BERT · AlphaFold 1">BERT · AlphaFold 1</h4><p data-lang="zh">Google 的 BERT 用 masked-language pretraining 統治 NLP；DeepMind 的 AlphaFold 1 在 CASP13 拿下蛋白質結構預測冠軍（但用的還是 CNN + 距離預測）。預訓練 + 微調的範式（pretrain → fine-tune）就此誕生。</p><p data-lang="en">Google's BERT used masked-language pretraining to dominate NLP; DeepMind's AlphaFold 1 won CASP13 (still CNN + distance prediction). The "pretrain → fine-tune" paradigm was born.</p></div>
+<div class="tl-event"><span class="tl-year">2020</span><h4 data-zh="GPT-3 · Scaling laws" data-en="GPT-3 · Scaling laws">GPT-3 · Scaling laws</h4><p data-lang="zh">OpenAI 的 GPT-3（175B 參數）展現「in-context learning」能力——光看 prompt 就能學新任務。同年 Kaplan et al. 發表 scaling laws：loss 與資料、模型、算力呈冪次衰減。「規模就是策略」成為產業共識。</p><p data-lang="en">OpenAI's GPT-3 (175B params) demonstrated "in-context learning" — learning new tasks from a prompt alone. The same year Kaplan et al. published scaling laws: loss decays as a power-law in data, params, compute. "Scaling is the strategy" became industry doctrine.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2021 ★</span><h4 data-zh="AlphaFold 2 · Enformer" data-en="AlphaFold 2 · Enformer">AlphaFold 2 · Enformer</h4><p data-lang="zh">AlphaFold 2 把蛋白質結構預測 GDT-TS 推到 92.4（接近實驗準確度），釋出 200M+ 結構，被 Nature 評為「年度突破」。DeepMind/Google 的 Enformer 用 196 kb 上下文預測基因表現，比過去模型遠程互動精準 50%。生命科學 DL 黃金時代開始。</p><p data-lang="en">AlphaFold 2 pushed protein-structure GDT-TS to 92.4 (near experimental accuracy), released 200M+ structures; Nature named it Breakthrough of the Year. DeepMind/Google's Enformer used a 196 kb context to predict gene expression, 50% better than prior models on long-range interactions. The golden age of bio-DL began.</p></div>
+<div class="tl-event"><span class="tl-year">2022</span><h4 data-zh="ChatGPT · Stable Diffusion · ColabFold" data-en="ChatGPT · Stable Diffusion · ColabFold">ChatGPT · Stable Diffusion · ColabFold</h4><p data-lang="zh">ChatGPT 5 天突破百萬用戶，把「LLM」變成日常詞彙；Stable Diffusion 開源 latent diffusion，影像生成民主化；Mirdita et al. 的 ColabFold 用 MMseqs2 把 AlphaFold 速度提升 40–60 倍。「人人能用 AI」第一次成真。</p><p data-lang="en">ChatGPT hit 1M users in 5 days, making "LLM" a household word; Stable Diffusion open-sourced latent diffusion, democratizing image gen; Mirdita et al.'s ColabFold sped up AlphaFold 40–60× via MMseqs2. "AI for everyone" became real.</p></div>
+<div class="tl-event"><span class="tl-year">2023</span><h4 data-zh="ESM-2 · scGPT · GPT-4" data-en="ESM-2 · scGPT · GPT-4">ESM-2 · scGPT · GPT-4</h4><p data-lang="zh">Meta 的 ESM-2（15B 參數）從 65M 蛋白序列學「進化語法」，可零樣本預測結構；多倫多大學 scGPT 用 33M 細胞做單細胞 foundation model；OpenAI GPT-4 通過律師考試。多模態、多任務 foundation models 在生物界全面落地。</p><p data-lang="en">Meta's ESM-2 (15B params) learned "evolutionary grammar" from 65M sequences, predicting structure zero-shot; U-Toronto's scGPT trained a single-cell foundation model on 33M cells; OpenAI's GPT-4 passed the bar exam. Multimodal, multi-task foundation models became standard in biology.</p></div>
+<div class="tl-event milestone"><span class="tl-year">2024 ★</span><h4 data-zh="AlphaFold 3 · ESM-3 · Geneformer · DNABERT-2" data-en="AlphaFold 3 · ESM-3 · Geneformer · DNABERT-2">AlphaFold 3 · ESM-3 · Geneformer</h4><p data-lang="zh">AlphaFold 3 用 diffusion 直接生成蛋白—DNA/RNA/小分子/離子複合物結構，準確度比 RoseTTAFold-AA 高 50%。EvolutionaryScale 的 ESM-3 是首個能「可控生成」全新功能蛋白的模型。Geneformer 在 30M 單細胞上預訓練、做疾病基因擾動預測。2024 諾貝爾化學獎頒給 Hassabis、Jumper、Baker——DL 進入諾貝爾敘事。</p><p data-lang="en">AlphaFold 3 used diffusion to directly generate protein-DNA/RNA/ligand/ion complexes, 50% better than RoseTTAFold-AA. EvolutionaryScale's ESM-3 was the first to "controllably generate" new functional proteins. Geneformer was pretrained on 30M cells for disease perturbation prediction. The 2024 Nobel Prize in Chemistry went to Hassabis, Jumper, Baker — DL entered the Nobel narrative.</p></div>
+<div class="tl-event"><span class="tl-year">2025–26</span><h4 data-zh="AI Virtual Cells · Multi-modal agents" data-en="AI Virtual Cells · Multi-modal agents">AI Virtual Cells</h4><p data-lang="zh">CZ Biohub、Stanford、Arc Institute 等啟動「AI Virtual Cell」計畫，目標：用 DL 建構「可模擬擾動的細胞數位孿生」。同時 LLM agent（Claude、GPT-5、Gemini Ultra）開始能自主規劃實驗、寫程式、讀文獻。DL 從「模型」演化成「研究助理」。</p><p data-lang="en">CZ Biohub, Stanford, Arc Institute launched "AI Virtual Cell" — DL-based digital twins simulating cell perturbations. Meanwhile LLM agents (Claude, GPT-5, Gemini Ultra) began autonomously planning experiments, coding, reading literature. DL evolved from "model" into "research assistant".</p></div>
+</div>
+</section>
+
+
+<section class="section" id="vsml"><div class="section-label" data-zh="比較" data-en="COMPARISON">比較</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="DL vs. 傳統 ML" data-en="DL vs. Classical ML">DL vs. 傳統 ML</span></h2>
+<div data-lang="zh"><p>2026 年仍是「傳統 ML 與 DL 並存」的時代。Random Forest、XGBoost、SVM 依然是表格資料的最佳選擇；DL 在序列、影像、結構、生成任務上稱王。下表是 2024–26 年最新實務的對照：</p></div>
+<div data-lang="en"><p>It's still a "classical ML + DL coexist" world in 2026. Random Forest, XGBoost, SVM remain best for tabular data; DL dominates sequences, images, structures, and generation. Below is the latest 2024–26 head-to-head:</p></div>
+
 <table class="comp-table">
 <thead><tr><th data-zh="面向" data-en="Aspect">面向</th><th data-zh="傳統 ML" data-en="Classical ML">傳統 ML</th><th>Deep Learning</th></tr></thead>
 <tbody>
-<tr><td data-zh="特徵工程" data-en="Feature Engineering">特徵工程</td><td data-zh="人工設計（k-mer、PCA、TF-IDF）" data-en="Manual (k-mer, PCA, TF-IDF)">人工設計</td><td data-zh="模型自學" data-en="Learned end-to-end">模型自學</td></tr>
-<tr><td data-zh="資料規模" data-en="Data Scale">資料規模</td><td>10²–10⁵</td><td>10⁵–10¹⁰</td></tr>
-<tr><td data-zh="算力需求" data-en="Compute">算力需求</td><td data-zh="CPU 足夠" data-en="CPU sufficient">CPU 足夠</td><td data-zh="GPU/TPU 必要" data-en="GPU/TPU required">GPU/TPU 必要</td></tr>
-<tr><td data-zh="可解釋性" data-en="Interpretability">可解釋性</td><td data-zh="高（樹模型/線性）" data-en="High (trees/linear)">高</td><td data-zh="較低，需 SHAP/attention map" data-en="Lower, needs SHAP / attention maps">較低</td></tr>
-<tr><td data-zh="泛化機制" data-en="Generalization">泛化機制</td><td data-zh="偏差-變異權衡" data-en="Bias–variance trade-off">偏差-變異</td><td data-zh="過參數化 + 隱式正則化" data-en="Over-parameterization + implicit regularization">過參數化 + 隱式正則化</td></tr>
+<tr><td data-zh="特徵工程" data-en="Feature engineering">特徵工程</td><td data-zh="人工設計（k-mer、PCA、TF-IDF、SIFT）" data-en="Manual (k-mer, PCA, TF-IDF, SIFT)">人工設計</td><td data-zh="模型自學（end-to-end）" data-en="Learned end-to-end">模型自學</td></tr>
+<tr><td data-zh="資料規模" data-en="Data scale">資料規模</td><td>10²–10⁵</td><td>10⁵–10¹⁰</td></tr>
+<tr><td data-zh="算力需求" data-en="Compute">算力需求</td><td data-zh="CPU 數小時" data-en="CPU hours">CPU 數小時</td><td data-zh="GPU/TPU 數天～數月" data-en="GPU/TPU days to months">GPU/TPU 數天～數月</td></tr>
+<tr><td data-zh="訓練時間" data-en="Training time">訓練時間</td><td data-zh="分鐘～小時" data-en="Minutes to hours">分鐘～小時</td><td data-zh="小時～數週（pretrained 可省 99%）" data-en="Hours to weeks (pretrained saves 99%)">小時～數週</td></tr>
+<tr><td data-zh="推論成本" data-en="Inference cost">推論成本</td><td data-zh="毫秒級、CPU 即可" data-en="ms-level, CPU OK">毫秒級</td><td data-zh="毫秒～秒，大模型需 GPU；蒸餾後可至 CPU" data-en="ms to s; large models need GPU; distillation enables CPU">毫秒～秒</td></tr>
+<tr><td data-zh="可解釋性" data-en="Interpretability">可解釋性</td><td data-zh="高：樹模型可看 feature importance、線性可看係數" data-en="High: tree models expose feature importance, linear models expose coefficients">高</td><td data-zh="較低：需 SHAP、attention map、Integrated Gradients、CAM" data-en="Lower: needs SHAP, attention maps, Integrated Gradients, CAM">較低</td></tr>
+<tr><td data-zh="泛化機制" data-en="Generalization">泛化機制</td><td data-zh="偏差–變異權衡、bagging/boosting" data-en="Bias–variance trade-off, bagging/boosting">偏差-變異 + 整合</td><td data-zh="過參數化 + 隱式正則化（implicit reg via SGD）" data-en="Over-parameterization + implicit regularization via SGD">過參數化 + 隱式正則化</td></tr>
+<tr><td data-zh="適用資料型態" data-en="Best data type">適用資料型態</td><td data-zh="表格（tabular）、結構化" data-en="Tabular, structured">表格、結構化</td><td data-zh="序列、影像、圖、3D 點雲、文本、生成" data-en="Sequences, images, graphs, 3D point clouds, text, generative">序列、影像、圖、生成</td></tr>
+<tr><td data-zh="轉移學習" data-en="Transfer learning">轉移學習</td><td data-zh="有限（多需重新訓練）" data-en="Limited — usually retrained">有限</td><td data-zh="極強（pretrain → fine-tune 主流範式）" data-en="Very strong (pretrain → fine-tune is dominant paradigm)">極強</td></tr>
+<tr><td data-zh="2026 仍推薦" data-en="2026 recommended">2026 仍推薦</td><td data-zh="表格資料、樣本 &lt; 10⁵、需要解釋性" data-en="Tabular data, n &lt; 10⁵, need interpretability">小資料 + 表格</td><td data-zh="序列/影像/圖、樣本 &gt; 10⁵、需要 SOTA" data-en="Sequences/images/graphs, n &gt; 10⁵, SOTA needed">大資料 + 非結構化</td></tr>
 </tbody></table>
+
+<div class="compare-twoside">
+<div class="cmp-pane good"><h5 data-zh="DL 的強項" data-en="DL strengths">DL 的強項</h5>
+<ul>
+<li data-lang="zh">處理高維、非結構化的資料（影像、序列、3D 結構、圖譜）。</li>
+<li data-lang="en">Handles high-dimensional, unstructured data (images, sequences, 3D structures, graphs).</li>
+<li data-lang="zh">能從原始資料端到端學表示，省去手工特徵。</li>
+<li data-lang="en">Learns representations end-to-end from raw data — no manual features needed.</li>
+<li data-lang="zh">隨資料規模持續變強（scaling laws）。</li>
+<li data-lang="en">Keeps improving with more data (scaling laws).</li>
+<li data-lang="zh">生成式能力：產生新蛋白、新分子、新影像。</li>
+<li data-lang="en">Generative capability: creates novel proteins, molecules, images.</li>
+<li data-lang="zh">轉移學習：一個 foundation model 服務 N 個下游任務。</li>
+<li data-lang="en">Transfer learning: one foundation model serves N downstream tasks.</li>
+</ul></div>
+<div class="cmp-pane bad"><h5 data-zh="DL 的弱點" data-en="DL weaknesses">DL 的弱點</h5>
+<ul>
+<li data-lang="zh">資料飢渴：&lt; 10⁴ 樣本常輸給 XGBoost。</li>
+<li data-lang="en">Data-hungry: with &lt; 10⁴ samples, XGBoost often wins.</li>
+<li data-lang="zh">表格資料：tree-based 仍是冠軍（Grinsztajn 2022）。</li>
+<li data-lang="en">Tabular data: tree-based methods still champion (Grinsztajn 2022).</li>
+<li data-lang="zh">難以解釋：FDA 等醫療場域信任度低。</li>
+<li data-lang="en">Hard to explain: low trust in regulated settings like FDA.</li>
+<li data-lang="zh">能源與碳足跡：訓練 GPT-3 ≈ 552 噸 CO₂。</li>
+<li data-lang="en">Energy &amp; carbon cost: training GPT-3 ≈ 552 t CO₂.</li>
+<li data-lang="zh">分布外（OOD）泛化差：在訓練集少見的物種/疾病容易出錯。</li>
+<li data-lang="en">Poor out-of-distribution generalization: errs on species/diseases under-represented in training.</li>
+</ul></div>
+</div>
+
+<div class="callout warn"><span class="callout-icon">⚠️</span><div data-lang="zh">「先用最簡單的方法試一次」（baseline first）：對絕大多數小型 bio 資料集，先跑 XGBoost 取得基準分數，再決定要不要動用 DL。Grinsztajn et al. 2022 (NeurIPS) 顯示在 45 個表格 benchmark 中，tree-based 在 38 個贏過 DL。</div><div data-lang="en">"Baseline first": for most small bio datasets, run XGBoost first to set the benchmark before reaching for DL. Grinsztajn et al. 2022 (NeurIPS) showed tree-based methods beat DL on 38 of 45 tabular benchmarks.</div></div>
 </section>
 
-<section class="section"><div class="section-label" data-zh="互動模擬" data-en="INTERACTIVE">互動模擬</div><h2 data-zh="資料量 vs. 模型表現" data-en="Data Size vs. Model Performance">資料量 vs. 模型表現</h2>
-<div data-lang="zh"><p>拖動滑桿觀察：當資料量提升，DL 的效能持續上升而傳統 ML 趨於飽和。</p></div>
-<div data-lang="en"><p>Drag the slider — DL keeps improving with data while classical ML saturates.</p></div>
+<section class="section" id="interact1"><div class="section-label" data-zh="互動模擬 1" data-en="INTERACTIVE 1">互動模擬 1</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="資料量 vs. 模型表現" data-en="Data Size vs. Model Performance">資料量 vs. 模型表現</span></h2>
+<div data-lang="zh"><p>下圖展示「resource–performance curve」：隨著訓練資料 N 從 100（10²）增長到 10⁹，傳統 ML 很快達到飽和（複雜度限制），DL 卻能持續吸收新資料變強。這是 DL 在 21 世紀勝出的根本原因——<strong>網際網路同時誕生了大量資料</strong>。</p><p>拖動滑桿觀察兩條曲線的差距變化。</p></div>
+<div data-lang="en"><p>Below is a classic resource–performance curve: as training data N grows from 10² → 10⁹, classical ML quickly saturates (limited model capacity), while DL keeps absorbing more data. This is why DL won in the 21st century — <strong>the Internet produced data at the same time</strong>.</p><p>Drag the slider and watch the gap evolve.</p></div>
+
 <div class="interactive-panel">
 <div class="slider-group"><label>log₁₀(N samples) <span id="valN">5</span></label><input type="range" id="sliderN" min="2" max="9" value="5" step="0.5"></div>
 <div id="dataDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
 <div class="chart-container" style="height:300px;"><canvas id="scaleChart"></canvas></div>
-</div></section>
-
-<section class="section"><div class="section-label" data-zh="應用" data-en="APPLICATION">應用</div><h2 data-zh="DL 在生命科學的里程碑" data-en="Milestones in Life Sciences">DL 在生命科學的里程碑</h2>
-<div class="workflow">
-<div class="workflow-step" data-step="2015"><h4>DeepBind</h4><p data-lang="zh">CNN 預測 TF/RBP 結合特異性（Nature Biotech）。</p><p data-lang="en">CNN predicts TF/RBP binding specificity (Nat. Biotech).</p></div>
-<div class="workflow-step" data-step="2018"><h4>scVI</h4><p data-lang="zh">VAE 用於單細胞 RNA-seq 去噪、整合（Nat. Methods）。</p><p data-lang="en">VAE for single-cell RNA-seq denoising and integration (Nat. Methods).</p></div>
-<div class="workflow-step" data-step="2019"><h4>SpliceAI</h4><p data-lang="zh">深層 CNN 預測 cryptic splice variants（Cell）。</p><p data-lang="en">Deep CNN predicts cryptic splice variants (Cell).</p></div>
-<div class="workflow-step" data-step="2021"><h4>AlphaFold 2 / Enformer</h4><p data-lang="zh">蛋白質結構準確預測 / 長程序列轉錄活性預測。</p><p data-lang="en">Accurate protein structure / long-range expression prediction.</p></div>
-<div class="workflow-step" data-step="2023"><h4>ESM2 · scGPT</h4><p data-lang="zh">蛋白質語言模型 / 單細胞基礎模型。</p><p data-lang="en">Protein LM / single-cell foundation models.</p></div>
-<div class="workflow-step" data-step="2024"><h4>AlphaFold 3 · ESM3</h4><p data-lang="zh">Diffusion-based 多分子複合物結構 / 多模態蛋白生成模型。</p><p data-lang="en">Diffusion-based complex structures / multimodal generative protein models.</p></div>
-</div></section>
-
-<section class="section"><div class="section-label" data-zh="學習地圖" data-en="ROADMAP">學習地圖</div><h2 data-zh="本教程怎麼讀？" data-en="How to read this tutorial">本教程怎麼讀？</h2>
-<div class="decision-tree"><h4>🌳 <span data-zh="建議路徑" data-en="Suggested Path">建議路徑</span></h4>
-<div data-lang="zh">
-<div class="dt-node"><span class="dt-q">入門:</span><div>Ch.1 → Ch.2 → Ch.3（理解 forward & backward pass）。</div></div>
-<div class="dt-node"><span class="dt-q">熟練:</span><div>Ch.4 → Ch.5（訓練實務）→ Ch.6/7/8（三大主流架構）。</div></div>
-<div class="dt-node"><span class="dt-q">生成:</span><div>Ch.9 / Ch.10（AE/VAE/GAN/Diffusion 為 Part III 鋪路）。</div></div>
-<div class="dt-node"><span class="dt-q">應用:</span><div>依興趣選 Ch.11（基因組）、Ch.12（蛋白）、Ch.13（單細胞）、Ch.14（藥物）。</div></div>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="kpML">—</span><span class="kpi-label">Classical ML</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpDL">—</span><span class="kpi-label">Deep Learning</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpGap">—</span><span class="kpi-label" data-zh="差距" data-en="Gap">差距</span></div>
 </div>
-<div data-lang="en">
-<div class="dt-node"><span class="dt-q">Start:</span><div>Ch.1 → Ch.2 → Ch.3 (understand forward & backward pass).</div></div>
-<div class="dt-node"><span class="dt-q">Train:</span><div>Ch.4 → Ch.5 (training tricks) → Ch.6/7/8 (three flagship architectures).</div></div>
-<div class="dt-node"><span class="dt-q">Generate:</span><div>Ch.9 / Ch.10 (AE/VAE/GAN/Diffusion — sets up Part III).</div></div>
-<div class="dt-node"><span class="dt-q">Apply:</span><div>Pick Ch.11 (genomics), Ch.12 (protein), Ch.13 (single-cell), Ch.14 (drugs).</div></div>
-</div></div>
-<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">建議先讀完 Part I（Ch.1–8），有了反向傳播與三大架構基礎，再深入應用會更容易。</div><div data-lang="en">Finish Part I (Ch.1–8) first — once you understand backprop and the three flagship architectures, applications are much easier to follow.</div></div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 思考題 Try it" data-en="🧪 Try it">🧪 思考題 Try it</h4>
+<p data-lang="zh">1. 在什麼資料規模附近，DL 才開始明顯超越傳統 ML？這個臨界值對於你研究的問題（例如手上只有 1,000 樣本的 cohort）意味著什麼？</p>
+<p data-lang="zh">2. 假設你只有 N=10³，但需要用到 DL（例如題目本身是影像分割）。你會怎麼做？提示：transfer learning、預訓練模型、資料增強。</p>
+<p data-lang="zh">3. 為什麼傳統 ML 會「飽和」？提示：模型 capacity vs. 資料 complexity。</p>
+<p data-lang="en">1. Around what scale does DL start to clearly beat classical ML? What does this threshold mean for your problem (e.g. a cohort of only 1,000 samples)?</p>
+<p data-lang="en">2. Suppose N=10³ but you must use DL (e.g. the task is image segmentation). What do you do? Hint: transfer learning, pretrained models, data augmentation.</p>
+<p data-lang="en">3. Why does classical ML "saturate"? Hint: model capacity vs. data complexity.</p>
+</div>
 </section>
 
-<section class="quiz-section"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
-<div class="quiz-q" data-answer="1"><p data-lang="zh">深度學習與傳統 ML 最關鍵的差別在於？</p><p data-lang="en">The most critical difference between DL and classical ML is?</p>
+<section class="section" id="interact2"><div class="section-label" data-zh="互動模擬 2" data-en="INTERACTIVE 2">互動模擬 2</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="DL 訓練的三大成本（Scaling laws）" data-en="The Three Costs of DL Training (Scaling Laws)">DL 訓練的三大成本</span></h2>
+<div data-lang="zh"><p>Kaplan et al. 2020、Hoffmann et al. 2022 (Chinchilla) 證明：給定固定計算預算 C，最佳模型的 loss 可寫成：</p></div>
+<div data-lang="en"><p>Kaplan et al. 2020 and Hoffmann et al. 2022 (Chinchilla) proved that under a fixed compute budget C, the optimal loss can be written as:</p></div>
+
+<div class="math-block"><span class="math-label">EQ 1.1 · Chinchilla scaling law</span>
+<div style="font-size:1.1rem;text-align:center;padding:8px 0;">
+L(N, D) = A / N^α + B / D^β + L_∞
+</div>
+<div class="math-note" data-lang="zh">L = test loss；N = 參數量；D = 訓練 token 數；α ≈ 0.34、β ≈ 0.28、A ≈ 406、B ≈ 411、L_∞ ≈ 1.69（GPT-style language model）。L_∞ 是「資料/語言本身的不可消除噪音」下限。Chinchilla 的關鍵發現：N 與 D 應該以相同速率擴張（D ≈ 20·N），不是只增大 N（GPT-3 就是這個錯誤）。</div>
+<div class="math-note" data-lang="en">L = test loss; N = parameters; D = training tokens; α ≈ 0.34, β ≈ 0.28, A ≈ 406, B ≈ 411, L_∞ ≈ 1.69 (GPT-style LM). L_∞ is the irreducible data noise floor. Chinchilla's key insight: scale N and D at the same rate (D ≈ 20·N), not just N (GPT-3's mistake).</div>
+</div>
+
+<div class="interactive-panel">
+<div class="slider-group"><label data-zh="log₁₀(參數 N)" data-en="log₁₀(parameters N)">log₁₀(N) <span id="valSN">9</span></label><input type="range" id="slN" min="6" max="12" value="9" step="0.2"></div>
+<div class="slider-group"><label data-zh="log₁₀(資料 D, tokens)" data-en="log₁₀(data D, tokens)">log₁₀(D) <span id="valSD">10</span></label><input type="range" id="slD" min="8" max="13" value="10" step="0.2"></div>
+<div id="lossDesc" style="font-size:.88rem;color:var(--c-ink-light);margin-bottom:8px;"></div>
+<div class="kpi-row">
+<div class="kpi-card"><span class="kpi-val" id="kpLoss">—</span><span class="kpi-label" data-zh="預測 Loss" data-en="Predicted Loss">預測 Loss</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpFLOPs">—</span><span class="kpi-label" data-zh="估計 FLOPs (C≈6ND)" data-en="Estimated FLOPs (C≈6ND)">估計 FLOPs</span></div>
+<div class="kpi-card"><span class="kpi-val" id="kpRatio">—</span><span class="kpi-label" data-zh="D/N 比 (理想≈20)" data-en="D/N ratio (ideal≈20)">D/N 比</span></div>
+</div>
+<div class="chart-container" style="height:280px;"><canvas id="scaleLawChart"></canvas></div>
+</div>
+
+<div class="try-it"><h4 data-zh="🧪 思考題 Try it" data-en="🧪 Try it">🧪 思考題 Try it</h4>
+<p data-lang="zh">1. 把 N 拉到 10¹², D 留在 10⁸——loss 會降嗎？這是 GPT-3 的錯（過度 over-parameterized）。</p>
+<p data-lang="zh">2. 找到讓 D/N ≈ 20（Chinchilla 最佳比例）的設定，記下 loss。</p>
+<p data-lang="zh">3. 估算 C = 6ND。把 C 從 10¹⁸ 拉到 10²³（GPT-4 規模），loss 改善多少？是否值得？</p>
+<p data-lang="en">1. Push N to 10¹² while keeping D at 10⁸ — does loss drop? This was GPT-3's mistake (over-parameterized).</p>
+<p data-lang="en">2. Find a setting where D/N ≈ 20 (Chinchilla optimum), note the loss.</p>
+<p data-lang="en">3. Estimate C = 6ND. Going from C=10¹⁸ to 10²³ (GPT-4 scale), how much does loss improve? Worth it?</p>
+</div>
+</section>
+
+
+<section class="section" id="glossary"><div class="section-label" data-zh="名詞表" data-en="GLOSSARY">名詞表</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="常見專有名詞（16 條）" data-en="Glossary (16 terms)">常見專有名詞（16 條）</span></h2>
+<div data-lang="zh"><p>讀 DL 論文最常卡的不是公式，是名詞。下面這 16 條是 2026 年最容易遇到的詞——先記住它們，後面 13 章會反覆用到。</p></div>
+<div data-lang="en"><p>What stops you reading a DL paper isn't math, it's vocabulary. These 16 terms are the most common in 2026 — internalize them now, the next 13 chapters reuse them constantly.</p></div>
+
+<div class="term-glossary">
+<dl>
+<dt>representation learning</dt><dd data-lang="zh">表示學習：讓模型自動從原始資料學出有用的向量表示（embedding），不需手工特徵。是 DL 的核心承諾。</dd><dd data-lang="en">The model learns useful vector representations (embeddings) directly from raw data, no handcrafted features. The core promise of DL.</dd>
+<dt>end-to-end</dt><dd data-lang="zh">端到端：從原始輸入（像素、序列、SMILES）直接學到最終輸出（標籤、結構、affinity），中間無人工管線。</dd><dd data-lang="en">End-to-end: from raw input (pixels, sequence, SMILES) straight to the final output (label, structure, affinity), no manual pipeline in between.</dd>
+<dt>inductive bias</dt><dd data-lang="zh">歸納偏置：模型架構暗含的「先驗假設」。CNN→平移不變、Transformer→pairwise、GNN→鄰居聚合、AlphaFold→SE(3)-equivariance。先驗越強，資料需求越少。</dd><dd data-lang="en">Architectural priors. CNNs→translation invariance, Transformers→pairwise interactions, GNNs→neighbor aggregation, AlphaFold→SE(3)-equivariance. Stronger priors mean less data needed.</dd>
+<dt>generalization</dt><dd data-lang="zh">泛化：模型在「沒看過的」資料上表現好的能力。訓練 loss 低≠泛化好；要看 validation/test loss。</dd><dd data-lang="en">Generalization: the model's performance on unseen data. Low training loss ≠ good generalization; check validation/test loss.</dd>
+<dt>overfitting</dt><dd data-lang="zh">過擬合：模型記住訓練集的「噪音」而不是「規律」，train loss 持續降但 val loss 開始上升。常用 dropout、early stopping、weight decay 抑制。</dd><dd data-lang="en">Overfitting: the model memorizes noise instead of patterns; train loss keeps falling while val loss starts rising. Counter with dropout, early stopping, weight decay.</dd>
+<dt>embedding</dt><dd data-lang="zh">嵌入向量：把離散/高維輸入映射到低維連續空間的向量（例如把 1 個 amino acid 變 320 維向量）。下游任務直接用這個向量。</dd><dd data-lang="en">A vector that maps a discrete/high-dim input into a low-dim continuous space (e.g. one amino acid → a 320-dim vector). Downstream tasks consume this vector.</dd>
+<dt>fine-tuning</dt><dd data-lang="zh">微調：拿預訓練好的模型，用你自己的小資料繼續訓練幾個 epoch，調整其權重以適應特定任務。是 2020s 主流範式。LoRA、QLoRA 等讓微調 70B 模型只需單卡。</dd><dd data-lang="en">Take a pretrained model and continue training on your smaller dataset for a few epochs, adapting weights to a specific task. Dominant 2020s paradigm. LoRA, QLoRA make fine-tuning 70B models possible on a single GPU.</dd>
+<dt>foundation model</dt><dd data-lang="zh">基礎模型：在大量資料上預訓練、能服務多個下游任務的大模型。例如 ESM-2、scGPT、Geneformer、AlphaFold。Stanford CRFM 2021 定義。</dd><dd data-lang="en">A large model pretrained on vast data, serving many downstream tasks. E.g. ESM-2, scGPT, Geneformer, AlphaFold. Term coined by Stanford CRFM 2021.</dd>
+<dt>transfer learning</dt><dd data-lang="zh">轉移學習：把在 A 任務學到的知識（權重）轉到 B 任務。pretrained → fine-tune 是其最常見實作。</dd><dd data-lang="en">Transfer knowledge (weights) from task A to task B. "Pretrained → fine-tune" is its most common form.</dd>
+<dt>self-supervised learning (SSL)</dt><dd data-lang="zh">自監督學習：用「資料本身」作為標籤——例如遮住一個 amino acid 預測它，或對比同一個細胞的兩個 view。免標註，是大規模 pretraining 的關鍵。</dd><dd data-lang="en">Use the data itself as labels — e.g. mask an amino acid and predict it, or contrast two views of the same cell. Label-free; the key to large-scale pretraining.</dd>
+<dt>contrastive learning</dt><dd data-lang="zh">對比學習：拉近「正樣本對」（同一個來源的兩個增強），推遠「負樣本對」（不同來源）。SimCLR、CLIP、scGPT、DINO 皆用此原理。</dd><dd data-lang="en">Pull positive pairs (two augmentations of the same source) close; push negative pairs apart. The principle behind SimCLR, CLIP, scGPT, DINO.</dd>
+<dt>scaling law</dt><dd data-lang="zh">規模法則：loss 與資料 N、參數 P、算力 C 呈冪次衰減的經驗律（Kaplan 2020, Hoffmann 2022）。指導「下一個模型該多大」。</dd><dd data-lang="en">Empirical power-law decay of loss vs. data N, parameters P, compute C (Kaplan 2020, Hoffmann 2022). Guides "how big should the next model be".</dd>
+<dt>emergent ability</dt><dd data-lang="zh">湧現能力：模型規模超過某個閾值後突然出現的新能力（例如數學推理、多步規劃）。是否真湧現仍有爭議（Schaeffer 2023 指出多源於評估方式）。</dd><dd data-lang="en">Abilities that appear suddenly once model scale crosses a threshold (e.g. arithmetic, multi-step planning). Whether they truly "emerge" is debated (Schaeffer 2023: often a metric artifact).</dd>
+<dt>in-context learning (ICL)</dt><dd data-lang="zh">情境學習：模型只看 prompt 中的範例就能學會新任務，<strong>不更新權重</strong>。GPT-3 開創。</dd><dd data-lang="en">The model learns a new task from examples in the prompt alone, <strong>no weight updates</strong>. Pioneered by GPT-3.</dd>
+<dt>prompt engineering</dt><dd data-lang="zh">提示工程：精心設計輸入 prompt 以引出模型最佳輸出。在生命科學裡常見：要求模型用 ICL 註解變異、解釋路徑等。</dd><dd data-lang="en">Crafting input prompts to elicit the best model output. In life sciences: asking ICL models to annotate variants, explain pathways, etc.</dd>
+<dt>RAG (retrieval-augmented generation)</dt><dd data-lang="zh">檢索增強生成：在生成前先檢索外部知識庫（如 UniProt、PubMed），把檢索結果塞進 prompt，讓模型基於最新證據作答。減少幻覺。</dd><dd data-lang="en">Retrieve external knowledge (e.g. UniProt, PubMed) before generation, inject results into the prompt so the model answers from up-to-date evidence. Reduces hallucinations.</dd>
+</dl>
+</div>
+</section>
+
+<section class="section" id="bio"><div class="section-label" data-zh="應用" data-en="APPLICATIONS">應用</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="DL 在生命科學的里程碑" data-en="DL Milestones in Life Sciences">DL 在生命科學的里程碑</span></h2>
+<div data-lang="zh"><p>下面 10 個里程碑串起了 2015–2025 整個十年。它們的共通點：每一個都用 DL 解決了一個「過去十年無解」的問題。</p></div>
+<div data-lang="en"><p>The 10 milestones below stitch together the 2015–2025 decade. They share one trait: each solved a problem that was "unsolvable a decade ago".</p></div>
+
+<div class="workflow">
+<div class="workflow-step" data-step="2015"><h4>DeepBind</h4><p data-lang="zh">Alipanahi et al., Nature Biotech. 首次用 CNN 從 ChIP-seq 資料學 TF/RBP 結合特異性，比 PWM 提升 ~30%。「DL 進入分子生物學」的首篇論文。</p><p data-lang="en">Alipanahi et al., Nature Biotech. First CNN to learn TF/RBP binding specificity from ChIP-seq, ~30% better than PWMs. The first paper marking DL's entry into molecular biology.</p></div>
+<div class="workflow-step" data-step="2018"><h4>scVI · DeepVariant</h4><p data-lang="zh">Lopez et al. (Nat. Methods) 用 VAE 同時處理 scRNA-seq 的 dropout、批次效應、降維；Google DeepVariant 用 CNN 從 BAM 影像呼叫變異，FDA 認證。「probabilistic DL」與「sequencing DL」同年大爆發。</p><p data-lang="en">Lopez et al. (Nat. Methods) used VAEs to jointly model scRNA-seq dropout, batch effects, dimensionality reduction. Google's DeepVariant used CNNs to call variants from BAM images, FDA-cleared. "Probabilistic DL" and "sequencing DL" took off the same year.</p></div>
+<div class="workflow-step" data-step="2019"><h4>SpliceAI</h4><p data-lang="zh">Jaganathan et al. (Cell) 用 32 層深度 CNN 從 10 kb 序列預測 cryptic splice site，在 GTEx 中找到數萬個過去未知的剪接突變。臨床致病變異註解標準工具。</p><p data-lang="en">Jaganathan et al. (Cell) used 32-layer CNNs to predict cryptic splice sites from 10 kb of sequence, identifying tens of thousands of unknown splice variants in GTEx. Now standard for clinical variant annotation.</p></div>
+<div class="workflow-step" data-step="2020"><h4>AlphaFold 1 · Diffusion 模型</h4><p data-lang="zh">AlphaFold 1 在 CASP13 拿冠軍（GDT-TS=68.5），但精度尚不足實驗替代。同年 DDPM (Ho et al.) 提出 diffusion 模型，為 2024 AlphaFold 3 鋪路。</p><p data-lang="en">AlphaFold 1 won CASP13 (GDT-TS=68.5), but not yet experiment-grade. Same year, Ho et al. proposed DDPM diffusion models, paving the way for AlphaFold 3 (2024).</p></div>
+<div class="workflow-step" data-step="2021"><h4>AlphaFold 2 · Enformer</h4><p data-lang="zh">AlphaFold 2 GDT-TS=92.4（接近實驗精度），釋出 200M+ 結構於 EBI 資料庫；Avsec et al. 的 Enformer 用 196 kb context Transformer 預測基因表現，遠程互動準確度提升 50%。被 Nature 評為 2021 年度突破。</p><p data-lang="en">AlphaFold 2 hit GDT-TS=92.4 (near-experimental), released 200M+ structures at EBI. Avsec et al.'s Enformer used a 196 kb-context Transformer to predict gene expression, +50% on long-range interactions. Named 2021 Breakthrough of the Year by Nature.</p></div>
+<div class="workflow-step" data-step="2022"><h4>ColabFold · Atlas of Variant Effects</h4><p data-lang="zh">Mirdita et al. (Nat. Methods) 的 ColabFold 用 MMseqs2 把 AlphaFold MSA 計算加速 40–60 倍，個人筆電 5 分鐘可預測結構。Atlas of Variant Effects (Frazer et al., Nature) 用 EVE 模型評估所有 60M 變異致病性。</p><p data-lang="en">Mirdita et al.'s ColabFold (Nat. Methods) sped up AlphaFold MSA 40–60× with MMseqs2 — a laptop can predict structures in 5 minutes. The Atlas of Variant Effects (Frazer et al., Nature) used EVE to score pathogenicity of all 60M variants.</p></div>
+<div class="workflow-step" data-step="2023"><h4>ESM-2 · scGPT · Geneformer</h4><p data-lang="zh">Lin et al. (Science) 的 ESM-2 在 65M UniRef 序列上 pretrain 出 15B 蛋白語言模型，可零樣本預測結構；Cui et al. (Nat. Methods) 的 scGPT 在 33M 細胞上學單細胞 foundation model；Theodoris et al. (Nature) 的 Geneformer 預測心臟疾病的基因擾動效應。</p><p data-lang="en">Lin et al. (Science): ESM-2 pretrained 15B-param protein LM on 65M UniRef sequences, zero-shot structure prediction. Cui et al. (Nat. Methods): scGPT trained a single-cell foundation model on 33M cells. Theodoris et al. (Nature): Geneformer predicted gene perturbation effects in heart disease.</p></div>
+<div class="workflow-step" data-step="2024"><h4>AlphaFold 3 · ESM-3 · DNABERT-2</h4><p data-lang="zh">Abramson et al. (Nature) 的 AlphaFold 3 用 diffusion 預測 protein-DNA/RNA/小分子/離子複合物，準確度比 RoseTTAFold-AA 高 50%。EvolutionaryScale 的 ESM-3（98B token pretrain）首次能可控生成全新功能蛋白。Zhou et al. 的 DNABERT-2 用 BPE tokenization 處理多物種基因組。</p><p data-lang="en">Abramson et al. (Nature): AlphaFold 3 used diffusion for protein-DNA/RNA/ligand/ion complexes, 50% better than RoseTTAFold-AA. EvolutionaryScale's ESM-3 (98B-token pretrain) first controllably generated functional proteins. Zhou et al.'s DNABERT-2 used BPE tokenization for multi-species genomes.</p></div>
+<div class="workflow-step" data-step="2024Q4"><h4 data-zh="2024 諾貝爾化學獎" data-en="2024 Nobel Prize in Chemistry">2024 諾貝爾化學獎</h4><p data-lang="zh">瑞典皇家科學院把 2024 Nobel Chemistry 頒給 Hassabis（AlphaFold 領隊）、Jumper（AlphaFold 主架構師）與 Baker（蛋白質設計 RFdiffusion 領隊）。DL × Bio 首次進入 Nobel 敘事，被官方認可為「改變化學的方法」。</p><p data-lang="en">The Royal Swedish Academy awarded the 2024 Nobel in Chemistry to Hassabis (AlphaFold lead), Jumper (chief AlphaFold architect), and Baker (RFdiffusion / protein design). DL × Bio entered the Nobel narrative officially as a "method that changed chemistry".</p></div>
+<div class="workflow-step" data-step="2025"><h4>AI Virtual Cells · LLM agents</h4><p data-lang="zh">CZ Biohub、Stanford、Arc Institute 聯手啟動「AI Virtual Cell」計畫，目標：用 DL 建構可模擬擾動的細胞數位孿生。同時 Anthropic Claude、OpenAI GPT-5、Google Gemini Ultra 開始能自主寫 bash、跑 BLAST、解讀 IGV——LLM 變成「研究助理」。</p><p data-lang="en">CZ Biohub, Stanford, and Arc Institute launched the "AI Virtual Cell" initiative — DL-built digital twins simulating cell perturbations. Meanwhile Claude (Anthropic), GPT-5 (OpenAI), and Gemini Ultra (Google) began autonomously writing bash, running BLAST, reading IGV — LLMs as "research assistants".</p></div>
+</div>
+</section>
+
+
+<section class="section" id="cases"><div class="section-label" data-zh="案例" data-en="CASE STUDIES">案例</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="三個案例研究" data-en="Three Case Studies">三個案例研究</span></h2>
+
+<div class="case-study">
+<h4>1. AlphaFold 2 加速 COVID-19 蛋白質研究</h4>
+<div class="case-meta"><span data-zh="年份：2020–2021" data-en="Year: 2020–2021">2020–2021</span><span data-zh="領域：結構生物學" data-en="Field: Structural biology">結構生物學</span><span data-zh="影響：實驗成本減少 90%+" data-en="Impact: 90%+ experimental cost reduction">減少實驗 90%+</span></div>
+<p data-lang="zh"><strong>背景：</strong>2020 年 SARS-CoV-2 爆發後，全球急需了解病毒的 26 個蛋白結構。傳統 X 光晶體繞射或 Cryo-EM 一個蛋白要 6–18 個月、成本數十萬美金。DeepMind 在 2020 年 8 月就用 AlphaFold 2 預設權重，公開預測完所有 26 個 SARS-CoV-2 蛋白結構（含 ORF3a、ORF8 等過去無實驗結構的「孤兒蛋白」）。</p>
+<p data-lang="zh"><strong>方法：</strong>(1) AlphaFold 2 用 multi-sequence alignment + structure module + Evoformer + recycling，從序列直接預測 3D 結構；(2) 加上 SE(3)-equivariance 歸納偏置；(3) 在 PDB 17 萬條結構上訓練。</p>
+<p data-lang="zh"><strong>結果：</strong>26 個蛋白都有可信的結構預測（pLDDT &gt; 70 平均）。多個結構後來被實驗驗證準確（RMSD &lt; 2 Å）。藥物開發直接受益：Pfizer Paxlovid 的設計流程使用了 AF2 預測的 Mpro 結構。AF Database 已釋出 200M+ 結構，覆蓋 UniProt 99%。</p>
+<ul>
+<li data-lang="zh">取代了大量 X 光晶體實驗，節省全球估計 &gt; 1 億美金。</li>
+<li data-lang="zh">啟發了後續 RoseTTAFold、ESMFold、OmegaFold 等開源版本。</li>
+<li data-lang="zh">2024 Nobel Chemistry 因此頒給 Hassabis 與 Jumper。</li>
+</ul>
+<p data-lang="en"><strong>Context:</strong> When SARS-CoV-2 emerged in 2020, the world urgently needed structures of all 26 viral proteins. Traditional X-ray or Cryo-EM takes 6–18 months and $100k+ per protein. By Aug 2020 DeepMind used AlphaFold 2 to publicly predict all 26 SARS-CoV-2 protein structures (including orphan proteins like ORF3a, ORF8 that had no experimental structure).</p>
+<p data-lang="en"><strong>Method:</strong> (1) MSA + structure module + Evoformer + recycling, mapping sequence → 3D structure; (2) SE(3)-equivariance inductive bias; (3) trained on 170k PDB structures.</p>
+<p data-lang="en"><strong>Outcome:</strong> All 26 proteins had credible predictions (mean pLDDT &gt; 70). Many were later experimentally validated (RMSD &lt; 2 Å). Drug design directly benefited: Pfizer's Paxlovid pipeline used AF2-predicted Mpro structures. AF Database has released 200M+ structures, covering 99% of UniProt.</p>
+<ul>
+<li data-lang="en">Replaced massive X-ray campaigns, saving an estimated &gt; $100M globally.</li>
+<li data-lang="en">Inspired open-source successors: RoseTTAFold, ESMFold, OmegaFold.</li>
+<li data-lang="en">Earned Hassabis &amp; Jumper the 2024 Nobel in Chemistry.</li>
+</ul>
+</div>
+
+<div class="case-study">
+<h4>2. scGPT — 統一單細胞分析的 foundation model</h4>
+<div class="case-meta"><span data-zh="年份：2023" data-en="Year: 2023">2023</span><span data-zh="領域：單細胞生物學" data-en="Field: Single-cell biology">單細胞生物學</span><span data-zh="影響：5 個下游任務同時 SOTA" data-en="Impact: SOTA on 5 downstream tasks">5 任務同 SOTA</span></div>
+<p data-lang="zh"><strong>背景：</strong>單細胞 RNA-seq 過去十年累積了數千個資料集，但每個資料集都得獨立分析（標註、聚類、批次校正、軌跡推論、擾動預測）。每個任務都有自己的 SOTA 模型，研究者要學 5–10 個不同工具。</p>
+<p data-lang="zh"><strong>方法：</strong>(1) Cui et al. 2023 (Nat. Methods) 把 33M 細胞（CELLxGENE、HCA、TS 等）的基因表現用 next-gene-prediction 自監督訓練成 Transformer foundation model；(2) 細胞作為 token，gene 表現量作為 vocabulary；(3) 提供 5 個下游任務的微調介面。</p>
+<p data-lang="zh"><strong>結果：</strong>在以下 5 個任務皆達到 SOTA：(a) 細胞型態註解、(b) 多資料集整合（去除批次效應）、(c) 多 omics 整合（RNA+ATAC）、(d) 擾動響應預測（CRISPR knockout、藥物效應）、(e) 基因互動網路推論。Hugging Face 下載量 100k+，2024 年成為單細胞 DL 默認 baseline。</p>
+<ul>
+<li data-lang="zh">把「5 個模型 + 5 套程式碼」變成「1 個模型 + 5 種 prompt」。</li>
+<li data-lang="zh">微調只需 100k 細胞即可獲得新組織的最佳表現（transfer learning 顯效）。</li>
+<li data-lang="zh">推動了 Geneformer (Nature 2023)、UCE (bioRxiv 2024)、Universal Cell Embeddings 等競爭模型。</li>
+</ul>
+<p data-lang="en"><strong>Context:</strong> Single-cell RNA-seq accumulated thousands of datasets in the past decade, but each had to be analyzed independently (annotation, clustering, batch correction, trajectory, perturbation). Each task had its own SOTA model; researchers had to learn 5–10 different tools.</p>
+<p data-lang="en"><strong>Method:</strong> (1) Cui et al. 2023 (Nat. Methods) self-supervised a Transformer foundation model on 33M cells from CELLxGENE, HCA, TS via next-gene-prediction; (2) cells as tokens, gene expression as vocabulary; (3) provided fine-tuning APIs for 5 downstream tasks.</p>
+<p data-lang="en"><strong>Outcome:</strong> SOTA on five tasks: (a) cell-type annotation, (b) cross-dataset integration (batch removal), (c) multi-omics integration (RNA+ATAC), (d) perturbation response prediction (CRISPR KO, drug), (e) gene-interaction network inference. 100k+ Hugging Face downloads, default sc-DL baseline by 2024.</p>
+<ul>
+<li data-lang="en">Replaced "5 models + 5 code bases" with "1 model + 5 prompts".</li>
+<li data-lang="en">100k cells of fine-tuning suffice for new tissues (transfer learning works).</li>
+<li data-lang="en">Triggered competing models: Geneformer (Nature 2023), UCE (bioRxiv 2024), Universal Cell Embeddings.</li>
+</ul>
+</div>
+
+<div class="case-study">
+<h4>3. Isomorphic Labs — 從 AlphaFold 衍生新藥公司</h4>
+<div class="case-meta"><span data-zh="年份：2021–2026" data-en="Year: 2021–2026">2021–2026</span><span data-zh="領域：AI 製藥" data-en="Field: AI drug discovery">AI 製藥</span><span data-zh="影響：2026 已有 4 條 IND" data-en="Impact: 4 IND filings by 2026">4 IND</span></div>
+<p data-lang="zh"><strong>背景：</strong>2021 年 DeepMind 從 Alphabet 拆分成立 Isomorphic Labs，由 Demis Hassabis 任 CEO，宗旨：「用 AI 重塑藥物開發」。背景是傳統製藥 R&amp;D 每款新藥要 $2B 美金、12 年，且 90% 候選分子在臨床 II 期失敗。</p>
+<p data-lang="zh"><strong>方法：</strong>(1) 用 AlphaFold 2/3 + 內部 docking 模型預測 target-ligand 親和力；(2) 用 GNN-based generative model 設計新分子（類似 Pocket2Mol、PoseBuster）；(3) ADMET 屬性與毒性也用 DL 預測；(4) 2024 與 Eli Lilly、Novartis 達成 $3B 合作（重要里程碑驗證）。</p>
+<p data-lang="zh"><strong>結果（截至 2026）：</strong>(a) 自研管線中已有 4 個候選分子進入 IND 階段；(b) 內部 hit-to-lead 時間從業界平均 4 年壓縮到 18 個月；(c) AlphaFold 3 上線後，protein-ligand complex 設計準確度比業界平均高 50%。</p>
+<ul>
+<li data-lang="zh">證明了「AI 不只是研究工具，可成為製藥商業核心」。</li>
+<li data-lang="zh">啟發了類似公司：Recursion、Insitro、BenevolentAI、Exscientia。</li>
+<li data-lang="zh">DeepMind 「商業化的 AI for science」典範。</li>
+</ul>
+<p data-lang="en"><strong>Context:</strong> In 2021 DeepMind spun out Isomorphic Labs from Alphabet, with Hassabis as CEO and a mission to "reinvent drug discovery with AI". The backdrop: pharma R&amp;D costs ~$2B and 12 years per new drug, with 90% candidates failing in Phase II.</p>
+<p data-lang="en"><strong>Method:</strong> (1) AlphaFold 2/3 + internal docking for target-ligand affinity; (2) GNN-based generative models for molecule design (akin to Pocket2Mol, PoseBuster); (3) DL also for ADMET and toxicity; (4) 2024 saw $3B partnerships with Eli Lilly and Novartis — a key validation.</p>
+<p data-lang="en"><strong>Outcome (as of 2026):</strong> (a) 4 internal candidates have reached IND stage; (b) hit-to-lead time compressed from the industry average 4 years to 18 months; (c) since AlphaFold 3 launched, protein-ligand complex design accuracy is 50% above industry baseline.</p>
+<ul>
+<li data-lang="en">Demonstrated AI as not just research tool but commercial core of pharma.</li>
+<li data-lang="en">Inspired peers: Recursion, Insitro, BenevolentAI, Exscientia.</li>
+<li data-lang="en">A flagship of "commercialized AI for science" from DeepMind.</li>
+</ul>
+</div>
+</section>
+
+<section class="section" id="myths"><div class="section-label" data-zh="迷思" data-en="MYTHS">迷思</div><h2><span class="level-tag int" data-zh="進階" data-en="INT">進階</span><span data-zh="5 個常見迷思" data-en="5 Common Myths">5 個常見迷思</span></h2>
+
+<div class="pitfall-card"><h5 data-zh="迷思 1：「DL 永遠優於傳統 ML」" data-en="Myth 1: DL is always better">迷思 1：「DL 永遠優於傳統 ML」</h5>
+<p data-lang="zh">真相：對於小資料（&lt; 10⁴ 樣本）、表格資料、需要可解釋性的醫療場域，<strong>XGBoost / LightGBM / Random Forest 通常贏</strong>。Grinsztajn et al. 2022 (NeurIPS) 在 45 個表格 benchmark 上實證：tree-based 在 38 個贏過 DL。FDA 2024 年核准 AI 醫療器材 187 件，其中只有 23% 是 DL，77% 是 RF/SVM/Logistic。</p>
+<p data-lang="en">Reality: for small data (&lt; 10⁴ samples), tabular data, or high-stakes medical settings needing interpretability, <strong>XGBoost / LightGBM / Random Forest usually win</strong>. Grinsztajn et al. 2022 (NeurIPS): tree-based beat DL on 38 of 45 tabular benchmarks. Of 187 AI medical devices FDA-cleared in 2024, only 23% are DL — 77% are RF/SVM/Logistic.</p>
+<div class="fix" data-lang="zh">永遠先跑 XGBoost baseline；只有當資料量大或任務複雜（序列/影像/3D）才換 DL。</div>
+<div class="fix" data-lang="en">Always run an XGBoost baseline first. Only switch to DL when data is large or the task is non-tabular (sequences/images/3D).</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="迷思 2：「DL 是黑盒子，完全無法解釋」" data-en="Myth 2: DL is a total black box">迷思 2：「DL 是黑盒子，完全無法解釋」</h5>
+<p data-lang="zh">真相：2018 年後可解釋性工具大爆發。Integrated Gradients、SHAP、LIME、Grad-CAM、attention map、In-silico mutagenesis 都可給出 feature attribution。Enformer 的 attention 可定位 enhancer-promoter；AlphaFold 的 pLDDT 給出每殘基信心度。Rudin 2019 (Nat. Mach. Intell.) 提出「inherently interpretable models」設計思路。</p>
+<p data-lang="en">Reality: explanation tooling exploded after 2018. Integrated Gradients, SHAP, LIME, Grad-CAM, attention maps, in-silico mutagenesis all give feature attribution. Enformer attention localizes enhancer-promoter contacts; AlphaFold's pLDDT gives per-residue confidence. Rudin 2019 (Nat. Mach. Intell.) proposed "inherently interpretable" model design.</p>
+<div class="fix" data-lang="zh">用 SHAP/Captum 套件解釋 DL 預測；在臨床場域追加 inherently interpretable 模型或 GAM 形式。</div>
+<div class="fix" data-lang="en">Use SHAP/Captum to explain DL predictions; in clinical settings add an inherently interpretable layer or GAM.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="迷思 3：「大模型必勝」" data-en="Myth 3: Bigger model always wins">迷思 3：「大模型必勝」</h5>
+<p data-lang="zh">真相：Chinchilla (Hoffmann 2022) 證明 GPT-3 (175B/300B token) 是「過度參數化、資料不夠」。同預算下，Chinchilla 70B 用 1.4T token 反而打敗 GPT-3。Llama 3 用 15T token 訓練 70B 模型超越 GPT-3.5。<strong>正確的 N:D 比例 ≈ 1:20</strong>。</p>
+<p data-lang="en">Reality: Chinchilla (Hoffmann 2022) showed GPT-3 (175B / 300B tokens) was over-parameterized and under-trained. Under the same compute, Chinchilla 70B on 1.4T tokens beat GPT-3. Llama 3 trained a 70B model on 15T tokens and beat GPT-3.5. <strong>The correct N:D ratio is ≈ 1:20</strong>.</p>
+<div class="fix" data-lang="zh">先估你的算力預算 C，再決定 N 與 D：N* ∝ C^0.5，D* ∝ C^0.5。資料量永遠 ≈ 20·N。</div>
+<div class="fix" data-lang="en">Estimate compute budget C, then pick N and D: N* ∝ C^0.5, D* ∝ C^0.5. Always set D ≈ 20·N.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="迷思 4：「資料越多越好」" data-en="Myth 4: More data is always better">迷思 4：「資料越多越好」</h5>
+<p data-lang="zh">真相：垃圾資料 = 垃圾模型（GIGO）。Cosmopedia (HuggingFace 2024) 與 FineWeb-Edu 證明「高品質 1T token」勝過「混雜 15T token」。在 bio 領域：32 個未經 QC 的 scRNA-seq 資料合併不如 8 個高品質資料；多物種拼湊基因組會引入 batch effect。</p>
+<p data-lang="en">Reality: garbage in, garbage out. Cosmopedia (HuggingFace 2024) and FineWeb-Edu showed "1T high-quality tokens" beats "15T messy tokens". In biology: merging 32 un-QC'd scRNA-seq datasets is worse than 8 high-quality ones; multi-species concatenation introduces batch effects.</p>
+<div class="fix" data-lang="zh">QC &gt; quantity。資料增加之前先做 deduplication、batch correction、annotation QC。</div>
+<div class="fix" data-lang="en">QC &gt; quantity. Before adding data, do deduplication, batch correction, and annotation QC.</div>
+</div>
+
+<div class="pitfall-card"><h5 data-zh="迷思 5：「DL 不需要領域知識」" data-en="Myth 5: DL doesn't need domain knowledge">迷思 5：「DL 不需要領域知識」</h5>
+<p data-lang="zh">真相：所有成功的 bio DL 模型都<strong>大量內建領域知識</strong>。AlphaFold 內建 SE(3)-equivariance、triangle inequality、physical-plausibility loss；scVI 內建 negative binomial 分布、library size scaling；DeepVariant 把 BAM 編成生物學語意明確的 channel；Enformer 內建 enhancer-promoter 距離分布。<strong>領域知識 = 歸納偏置 = 資料效率</strong>。</p>
+<p data-lang="en">Reality: every successful bio-DL model <strong>encodes heavy domain knowledge</strong>. AlphaFold uses SE(3)-equivariance, triangle inequality, physical-plausibility loss; scVI uses negative binomial + library-size scaling; DeepVariant encodes BAM into biologically meaningful channels; Enformer encodes enhancer-promoter distance priors. <strong>Domain knowledge = inductive bias = data efficiency</strong>.</p>
+<div class="fix" data-lang="zh">先把問題的物理/生物學限制寫進架構或 loss，再讓資料訓練。例如等距 / 對稱性 / 守恆律 / 機率分布。</div>
+<div class="fix" data-lang="en">Bake physics/biology constraints into your architecture or loss first (e.g. equivariance, symmetry, conservation laws, probability distributions), then train.</div>
+</div>
+</section>
+
+<section class="section" id="discussion"><div class="section-label" data-zh="討論" data-en="DISCUSSION">討論</div><h2><span class="level-tag adv" data-zh="研究" data-en="ADV">研究</span><span data-zh="5 個值得思辨的討論點" data-en="5 Discussion Points">5 個值得思辨的討論點</span></h2>
+
+<div class="discussion-box">
+<h4 data-zh="開放性問題（適合 journal club / lab meeting）" data-en="Open questions (good for journal club)">開放性問題</h4>
+<ol>
+<li><span data-lang="zh"><strong>Scaling laws 會持續嗎？</strong> Chinchilla 預測 loss 隨 N、D 冪次衰減；但網際網路的高品質 token 估計只有 ~50T（Villalobos 2024），預計 2028 年耗盡。屆時是「資料牆」還是「演算法突破救援」？合成資料（如 Cosmopedia）能撐多久？</span><span data-lang="en"><strong>Will scaling laws keep holding?</strong> Chinchilla predicts power-law decay in N, D. But high-quality internet tokens are estimated at ~50T (Villalobos 2024), exhausted by ~2028. Will we hit a "data wall" or will algorithmic breakthroughs rescue us? How long can synthetic data (e.g. Cosmopedia) keep up?</span></li>
+<li><span data-lang="zh"><strong>湧現能力的本質是什麼？</strong> Wei 2022 主張「真湧現」，Schaeffer 2023 反駁說多半是評估方式的 artifact（連續 metric 反而是平滑進步）。從 bio 來看，AlphaFold 從 AF1 到 AF2 是真湧現還是漸進？scaling 是否能讓 sc foundation model 突然「學會」hallmark of cancer？</span><span data-lang="en"><strong>What is the nature of emergent abilities?</strong> Wei 2022 argued "true emergence", Schaeffer 2023 countered most are metric artifacts (continuous metrics show smooth progress). Bio analog: was AF1→AF2 a true jump or smooth scaling? Could scaling let a single-cell foundation model "suddenly learn" hallmarks of cancer?</span></li>
+<li><span data-lang="zh"><strong>AI safety 與 dual-use 顧慮</strong>：ESM-3 可生成新蛋白；萬一被用來設計新病原？2023 年 Soice et al. (RAND) 警告 LLM 可降低生物武器知識門檻。Anthropic、OpenAI 已開始建立「生物 dual-use 風險評估」。學界要不要自我審查？開源模型該不該設限？</span><span data-lang="en"><strong>AI safety and dual-use concerns:</strong> ESM-3 can generate new proteins — what if misused to design pathogens? Soice et al. 2023 (RAND) warned LLMs lower the knowledge barrier to bioweapons. Anthropic and OpenAI have started "bio dual-use risk evaluations". Should academia self-censor? Should open-source models be restricted?</span></li>
+<li><span data-lang="zh"><strong>可解釋性 vs. 準確度的取捨</strong>：FDA、EMA 的醫療審查要求可解釋；但 SHAP 提供的「事後解釋」不等於模型「真的這樣思考」。Rudin 2019 主張在高風險場域應該用 inherently interpretable model（如 EBM）。代價是準確度 -5～-10%。在臨床上你怎麼選？</span><span data-lang="en"><strong>Interpretability vs accuracy trade-off:</strong> FDA, EMA require explainability; but SHAP "post-hoc" explanations don't reflect how the model actually thinks. Rudin 2019 argued high-stakes settings should use inherently interpretable models (e.g. EBM). The cost: -5 to -10% accuracy. How would you choose in a clinical setting?</span></li>
+<li><span data-lang="zh"><strong>生物先驗 vs. 純資料驅動</strong>：AlphaFold 重視先驗（equivariance、triangle inequality）；ESM 較純資料驅動（只用 transformer attention）。後者用更多算力但更通用，前者更資料效率。未來的 bio foundation model 應該往哪邊走？「sequence is all you need」是否成立？</span><span data-lang="en"><strong>Biological priors vs pure data-driven:</strong> AlphaFold leans priors (equivariance, triangle inequality); ESM leans data-driven (just transformer attention). The latter uses more compute but generalizes more; the former is more data-efficient. Where should future bio foundation models go? Does "sequence is all you need" hold?</span></li>
+</ol>
+</div>
+</section>
+
+
+<section class="section" id="roadmap"><div class="section-label" data-zh="學習地圖" data-en="ROADMAP">學習地圖</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="4 條個人化學習路徑" data-en="4 Personalized Learning Paths">4 條個人化學習路徑</span></h2>
+<div data-lang="zh"><p>沒有「正確順序」，只有「適合你的順序」。下面是依照你既有的背景設計的 4 條路徑。</p></div>
+<div data-lang="en"><p>There's no "correct order", only "the order that suits you". Below are 4 paths by your existing background.</p></div>
+
+<div class="decision-tree"><h4>🌳 <span data-zh="個人化建議路徑" data-en="Personalized paths">個人化建議路徑</span></h4>
+<div data-lang="zh">
+<div class="dt-node"><span class="dt-q">A. 完全初學（沒寫過 Python 或 ML）：</span><div>先讀《Intro Bioinfo Programming》→《QDA》→《ML 機器學習》三套先修教學，再回到本教程 Ch.1 → Ch.2 → Ch.3 → Ch.4 → Ch.5。先打穩前向、反向、優化、正則化四大基礎，再選 1 個感興趣的應用章（Ch.11–14）做 capstone。預估時間：3–6 個月，每週 5–10 小時。</div></div>
+<div class="dt-node"><span class="dt-q">B. 有 ML 基礎（會 scikit-learn / XGBoost）：</span><div>跳過 Ch.1 細節，直接 Ch.2 → Ch.3 → Ch.4 → Ch.5（重點看 backprop、Adam、dropout/BN 怎麼運作），接著選兩個架構 Ch.6 (CNN) + Ch.8 (Transformer)，再進入應用 Ch.11–14 任選兩個。預估時間：2–3 個月。</div></div>
+<div class="dt-node"><span class="dt-q">C. 有 DL 基礎想學 bio：</span><div>快速瀏覽 Ch.2–Ch.10（複習熟悉的部分），重點放在 Ch.11–14。建議順序：Ch.12（蛋白模型，包含 AlphaFold）→ Ch.13（單細胞，scGPT/Geneformer）→ Ch.11（基因組，Enformer/DNABERT-2）→ Ch.14（藥物，diffusion + GNN）。同時讀 references/ 裡的 50+ 篇 bio DL 論文。預估時間：1.5–2 個月。</div></div>
+<div class="dt-node"><span class="dt-q">D. 有 bio 背景想學 DL：</span><div>從 Ch.1 開始按順序讀；Ch.2、Ch.3 仔細推導公式（這是最大的數學門檻）；Ch.6–10 邊看邊寫 PyTorch；Ch.11–14 對照自己研究領域的論文。建議搭配 fast.ai practical deep learning 課程 + 3Blue1Brown 的 backprop 影片。預估時間：4–6 個月。</div></div>
+</div>
+<div data-lang="en">
+<div class="dt-node"><span class="dt-q">A. Pure beginner (no Python/ML):</span><div>First read our <em>Intro Bioinfo Programming</em>, <em>QDA</em>, and <em>ML</em> tutorials as prerequisites. Then return here: Ch.1 → Ch.2 → Ch.3 → Ch.4 → Ch.5. Master forward, backward, optimization, regularization first. Then pick one application chapter (Ch.11–14) as a capstone. Estimated time: 3–6 months, 5–10 h/week.</div></div>
+<div class="dt-node"><span class="dt-q">B. ML background (scikit-learn / XGBoost):</span><div>Skim Ch.1, then dive into Ch.2 → Ch.3 → Ch.4 → Ch.5 (focus on backprop, Adam, dropout/BN). Pick two architectures: Ch.6 (CNN) + Ch.8 (Transformer). Finally pick any two of Ch.11–14 applications. Estimated: 2–3 months.</div></div>
+<div class="dt-node"><span class="dt-q">C. DL background, new to bio:</span><div>Skim Ch.2–Ch.10 (review what you know), focus on Ch.11–14. Suggested order: Ch.12 (proteins, incl. AlphaFold) → Ch.13 (single-cell, scGPT/Geneformer) → Ch.11 (genomics, Enformer/DNABERT-2) → Ch.14 (drugs, diffusion + GNN). Read the 50+ bio DL papers in references/ in parallel. Estimated: 1.5–2 months.</div></div>
+<div class="dt-node"><span class="dt-q">D. Bio background, new to DL:</span><div>Start Ch.1 in order. Derive equations carefully in Ch.2, Ch.3 (the biggest math hurdle). Code along in PyTorch from Ch.6 onward. Use Ch.11–14 with your domain papers. Combine with fast.ai's "Practical Deep Learning" course + 3Blue1Brown's backprop videos. Estimated: 4–6 months.</div></div>
+</div></div>
+
+<div class="callout tip"><span class="callout-icon">💡</span><div data-lang="zh">不管哪條路徑，前 5 章（NN → Backprop → Optim → Regular）是<strong>絕對不能跳</strong>的「核心力學」。它們等於物理裡的牛頓三大定律——後續的 CNN/RNN/Transformer 都只是「套用」這 5 章。</div><div data-lang="en">Whichever path you take, the first 5 chapters (NN → Backprop → Optim → Regular) are the <strong>non-skippable core mechanics</strong>. They're the Newton's laws of DL — CNNs / RNNs / Transformers are all "applications" of these 5 chapters.</div></div>
+</section>
+
+<section class="section" id="faq"><div class="section-label" data-zh="FAQ" data-en="FAQ">FAQ</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="新手最常問的 10 題" data-en="10 FAQs from Newcomers">新手最常問的 10 題</span></h2>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="我需要多少數學基礎？" data-en="How much math do I need?">我需要多少數學基礎？</span></button><div class="faq-a"><p data-lang="zh">最低門檻：高中數學 + 大一微積分（偏導、鏈式法則）+ 線性代數（矩陣乘法、特徵分解）+ 機率（期望值、Bayes、KL divergence）。本教程已內建必要推導。若想做研究級工作，再補實分析、最佳化理論、資訊論。</p><p data-lang="en">Minimum: high-school math + first-year calculus (partial derivatives, chain rule) + linear algebra (matrix multiplication, eigendecomposition) + probability (expectation, Bayes, KL divergence). This tutorial includes the needed derivations. For research-level work, add real analysis, optimization theory, information theory.</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="一定要有 GPU 嗎？" data-en="Do I need a GPU?">一定要有 GPU 嗎？</span></button><div class="faq-a"><p data-lang="zh">學習階段：免費的 Google Colab（T4 GPU、每天 12 小時）或 Kaggle（T4×2、每週 30 小時）足夠跑完本教程所有實驗。研究/生產：建議 RTX 4090（24 GB）或 A100/H100（40–80 GB）。Apple M3 Max 對小模型也夠用（PyTorch MPS backend）。</p><p data-lang="en">Learning: free Google Colab (T4, 12h/day) or Kaggle (T4×2, 30h/week) suffice for all tutorial experiments. Research/production: RTX 4090 (24 GB) or A100/H100 (40–80 GB). Apple M3 Max works for small models too (PyTorch MPS backend).</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="PyTorch vs TensorFlow vs JAX，學哪個？" data-en="PyTorch vs TensorFlow vs JAX — which?">PyTorch vs TensorFlow vs JAX，學哪個？</span></button><div class="faq-a"><p data-lang="zh">2026 年：PyTorch 是研究界與工業界事實標準（~80% 新論文）；JAX 在 Google 與 DeepMind 內部主流（AlphaFold、Gemini 用 JAX）；TensorFlow 在 production deployment 仍多。建議：先學 PyTorch；若進 Google/DeepMind 再補 JAX。</p><p data-lang="en">In 2026: PyTorch is the de facto standard in research and industry (~80% of new papers); JAX is mainstream inside Google/DeepMind (AlphaFold, Gemini); TensorFlow still common in production deployment. Recommendation: learn PyTorch first; add JAX if you join Google/DeepMind.</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="我的資料只有 1,000 筆，能用 DL 嗎？" data-en="My dataset has 1,000 samples — can I use DL?">我的資料只有 1,000 筆，能用 DL 嗎？</span></button><div class="faq-a"><p data-lang="zh">能，但要用對方法：(1) 強烈倚賴 transfer learning——從 ESM-2/AlphaFold/CLIP 等預訓練模型 fine-tune；(2) 資料增強（augmentation）；(3) 強正則化（dropout 0.3+, weight decay 0.01+）；(4) 跑 5-fold CV 確認穩定。或乾脆先試 XGBoost 看看（常常贏）。</p><p data-lang="en">Yes, but carefully: (1) lean hard on transfer learning — fine-tune from ESM-2 / AlphaFold / CLIP; (2) heavy data augmentation; (3) strong regularization (dropout ≥ 0.3, weight decay ≥ 0.01); (4) 5-fold CV to check stability. Or simply try XGBoost first (often wins).</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="該從零訓練還是用 pretrained？" data-en="Train from scratch or use pretrained?">該從零訓練還是用 pretrained？</span></button><div class="faq-a"><p data-lang="zh">2026 年預設答案：<strong>幾乎永遠用 pretrained</strong>。除非你的任務有獨特的歸納偏置（如新蛋白語言）或資料量極大（&gt; 10⁹）。fine-tune 一個 ESM-2 比 from-scratch 訓練省 99% 時間，且效果更好。LoRA、QLoRA 讓 fine-tune 70B 模型只需單張 24 GB GPU。</p><p data-lang="en">Default answer in 2026: <strong>almost always pretrained</strong>. Exceptions: very unique inductive bias (e.g. a new protein language) or huge data (&gt; 10⁹). Fine-tuning ESM-2 saves 99% time vs from-scratch with better results. LoRA / QLoRA enable fine-tuning 70B models on a single 24 GB GPU.</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="Google Colab 免費版夠嗎？" data-en="Is free Colab enough?">Google Colab 免費版夠嗎？</span></button><div class="faq-a"><p data-lang="zh">學習階段絕對夠。本教程所有實驗都在 Colab T4（16 GB VRAM）跑得起來。要 fine-tune 7B 模型可升級 Colab Pro+（A100, $50/月）。研究級需求建議買 RTX 4090 或租 Lambda Cloud / RunPod。</p><p data-lang="en">For learning: absolutely. All tutorial experiments run on Colab T4 (16 GB VRAM). Fine-tuning 7B models: upgrade to Colab Pro+ (A100, $50/month). Research-grade: buy an RTX 4090, or rent on Lambda Cloud / RunPod.</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="DL 論文怎麼讀？" data-en="How do I read DL papers?">DL 論文怎麼讀？</span></button><div class="faq-a"><p data-lang="zh">分 3 遍（Keshav 2007）：第 1 遍 5 分鐘看 abstract+intro+figures，問「他解什麼問題？」；第 2 遍 30 分鐘看 method+results，問「他怎麼解？」；第 3 遍 1–3 小時逐行讀公式 + 看 code repo，問「我能複現嗎？」。建議用 Notion/Obsidian 寫 1 頁 summary。Lil'Log、distill.pub、The Gradient 是優質次級閱讀。</p><p data-lang="en">3-pass method (Keshav 2007): pass 1 (5 min) abstract + intro + figures, "what problem?"; pass 2 (30 min) method + results, "how solved?"; pass 3 (1–3 h) read every equation + code repo, "can I reproduce?". Keep a 1-page Notion/Obsidian summary. Lil'Log, distill.pub, The Gradient are great secondary reads.</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="跑出 NaN 怎麼辦？" data-en="My loss became NaN, what now?">跑出 NaN 怎麼辦？</span></button><div class="faq-a"><p data-lang="zh">常見 5 個原因：(1) learning rate 太大 → 降 10×；(2) 沒做 gradient clipping → 加 <code>clip_grad_norm_(model.parameters(), 1.0)</code>；(3) log(0) 或 sqrt(0) → 加 <code>eps=1e-8</code>；(4) 資料含 NaN/Inf → np.nan_to_num + 檢查；(5) 不穩定的混合精度 → 用 <code>torch.cuda.amp</code> + <code>GradScaler</code>。</p><p data-lang="en">Top 5 causes: (1) LR too high → divide by 10; (2) no gradient clipping → add <code>clip_grad_norm_(model.parameters(), 1.0)</code>; (3) log(0) or sqrt(0) → add <code>eps=1e-8</code>; (4) NaN/Inf in data → np.nan_to_num + inspect; (5) unstable mixed precision → use <code>torch.cuda.amp</code> + <code>GradScaler</code>.</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="該選哪個研究方向？" data-en="Which DL × bio direction should I pick?">該選哪個研究方向？</span></button><div class="faq-a"><p data-lang="zh">看你的問題類型：(a) 結構 → 蛋白模型 / 分子動力學 / SE(3) GNN；(b) 序列 → genomic LM、enhancer prediction、splice prediction；(c) 影像 → 醫療影像（MONAI）、病理（HistoTransformer）、空間轉錄組；(d) 多 omics → scGPT、UCE、多模態 foundation model；(e) 生成式 → 蛋白設計（RFdiffusion）、分子設計（Pocket2Mol）、CRISPR guide design。建議從你已有的 wet-lab 資料開始，不要從零選方向。</p><p data-lang="en">By problem type: (a) structures → protein models / MD / SE(3) GNN; (b) sequences → genomic LM, enhancer prediction, splice prediction; (c) images → medical imaging (MONAI), pathology (HistoTransformer), spatial transcriptomics; (d) multi-omics → scGPT, UCE, multi-modal foundation models; (e) generative → protein design (RFdiffusion), molecule design (Pocket2Mol), CRISPR guide design. Start from data you already have, don't pick blind.</p></div></div>
+
+<div class="faq-item"><button class="faq-q"><span data-zh="DL 進化這麼快，如何避免被淘汰？" data-en="DL evolves so fast — how to stay relevant?">DL 進化這麼快，如何避免被淘汰？</span></button><div class="faq-a"><p data-lang="zh">三個層級：(1) <strong>基礎不變</strong>：backprop、SGD、attention 自 2014–2017 就沒大變，學深一點受用一輩子；(2) <strong>工具會變</strong>：PyTorch → JAX → 下一代框架，學「設計原理」而非「API」；(3) <strong>應用層快</strong>：每月用 1 小時掃 arxiv-sanity、Hugging Face Papers、AK 推特，每季度讀 1 篇旗艦論文（AF, ESM, scGPT 等）。心法：「了解原理 + 跟著 SOTA 跑 + 一次只做精一個應用」。</p><p data-lang="en">Three layers: (1) <strong>fundamentals don't change</strong>: backprop, SGD, attention have barely changed since 2014–2017 — invest deeply, return for life; (2) <strong>tools change</strong>: PyTorch → JAX → next framework, learn "design principles" not "APIs"; (3) <strong>applications evolve fast</strong>: scan arxiv-sanity / Hugging Face Papers / AK on Twitter weekly, read 1 flagship paper per quarter (AF, ESM, scGPT, etc.). Mantra: "Master principles + track SOTA + master one application at a time."</p></div></div>
+</section>
+
+<section class="section" id="further"><div class="section-label" data-zh="延伸資源" data-en="FURTHER">延伸資源</div><h2><span class="level-tag beg" data-zh="初級" data-en="BEG">初級</span><span data-zh="延伸資源" data-en="Further Resources">延伸資源</span></h2>
+
+<div class="card-grid cols-2">
+<div class="card"><div class="card-icon">📚</div><h4 data-zh="教科書" data-en="Textbooks">教科書</h4><p data-lang="zh"><strong>Goodfellow, Bengio, Courville</strong>《Deep Learning》（2016，MIT Press，免費 PDF）——經典聖經。<strong>Bishop &amp; Bishop</strong>《Deep Learning: Foundations and Concepts》（2024）——最新繁體中文版有售。<strong>D2L.ai</strong>《Dive into Deep Learning》——Aston Zhang 等，互動式 + PyTorch/TF/JAX 三版同步。<strong>Murphy</strong>《Probabilistic ML》（2022/2023 兩冊）——數學最完整。</p><p data-lang="en"><strong>Goodfellow, Bengio, Courville</strong> <em>Deep Learning</em> (2016, MIT Press, free PDF) — the classic bible. <strong>Bishop &amp; Bishop</strong> <em>Deep Learning: Foundations &amp; Concepts</em> (2024) — newest comprehensive textbook. <strong>D2L.ai</strong> <em>Dive into Deep Learning</em> — Aston Zhang et al., interactive + PyTorch/TF/JAX. <strong>Murphy</strong> <em>Probabilistic ML</em> (2022/2023 vols) — most rigorous.</p></div>
+
+<div class="card"><div class="card-icon">🎓</div><h4 data-zh="線上課程" data-en="Online Courses">線上課程</h4><p data-lang="zh"><strong>Stanford CS231n</strong>（Karpathy 主講 → Fei-Fei Li 接手）——CNN 與電腦視覺；<strong>Stanford CS224n</strong>（Manning）——NLP；<strong>Stanford CS25</strong>（Transformer 大師班）；<strong>NYU DLSP21</strong>（LeCun &amp; Canziani，免費 YouTube）；<strong>fast.ai Practical Deep Learning</strong>（Jeremy Howard，top-down 教學）；<strong>MIT 6.S191</strong>（短而精，每年更新）。</p><p data-lang="en"><strong>Stanford CS231n</strong> (Karpathy → Fei-Fei Li) — CNN &amp; computer vision; <strong>Stanford CS224n</strong> (Manning) — NLP; <strong>Stanford CS25</strong> — Transformers; <strong>NYU DLSP21</strong> (LeCun &amp; Canziani, free YouTube); <strong>fast.ai Practical Deep Learning</strong> (Jeremy Howard, top-down); <strong>MIT 6.S191</strong> (short, refreshed yearly).</p></div>
+
+<div class="card"><div class="card-icon">✍️</div><h4 data-zh="部落格與長文" data-en="Blogs &amp; Essays">部落格與長文</h4><p data-lang="zh"><strong>Karpathy 的「Yes, you should understand backprop」與「The Unreasonable Effectiveness of RNNs」</strong>；<strong>Lil'Log</strong>（Lilian Weng on attention, diffusion, RLHF）；<strong>distill.pub</strong>（互動式可視化，雖然 2021 暫停但內容永恆）；<strong>The Gradient</strong>；<strong>Sebastian Raschka 的 Ahead of AI</strong>；<strong>Jay Alammar 的「Illustrated Transformer/GPT」</strong>。</p><p data-lang="en"><strong>Karpathy's "Yes, you should understand backprop" and "Unreasonable Effectiveness of RNNs"</strong>; <strong>Lil'Log</strong> (Lilian Weng on attention, diffusion, RLHF); <strong>distill.pub</strong> (interactive visualizations, paused since 2021 but timeless); <strong>The Gradient</strong>; <strong>Sebastian Raschka's Ahead of AI</strong>; <strong>Jay Alammar's "Illustrated Transformer/GPT"</strong>.</p></div>
+
+<div class="card"><div class="card-icon">🎬</div><h4 data-zh="影片頻道" data-en="Video Channels">影片頻道</h4><p data-lang="zh"><strong>3Blue1Brown</strong> 神經網路系列（4 集，視覺化最美）；<strong>Andrej Karpathy</strong>「Neural Networks: Zero to Hero」（7+ 小時手刻 GPT）；<strong>StatQuest</strong>（Josh Starmer，輕鬆解釋）；<strong>Yannic Kilcher</strong>（每週論文解讀）；<strong>Two Minute Papers</strong>（最新研究摘要）。</p><p data-lang="en"><strong>3Blue1Brown</strong> Neural Networks series (4 episodes, most beautiful viz); <strong>Andrej Karpathy</strong> "Neural Networks: Zero to Hero" (7+ hours, hand-code GPT); <strong>StatQuest</strong> (Josh Starmer, friendly explanations); <strong>Yannic Kilcher</strong> (weekly paper walkthroughs); <strong>Two Minute Papers</strong> (latest research digests).</p></div>
+</div>
+</section>
+
+<section class="quiz-section" id="quiz"><h3>📝 <span data-zh="自我檢測" data-en="Self-Check">自我檢測</span></h3>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">[初級] 深度學習與傳統 ML 最關鍵的差別在於？</p><p data-lang="en">[BEG] The most critical difference between DL and classical ML is?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. DL 永遠比傳統 ML 準確</span><span data-lang="en">A. DL is always more accurate</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. DL 自動學習表示，免去特徵工程</span><span data-lang="en">B. DL learns representations automatically, replacing feature engineering</span></div>
@@ -73,13 +431,53 @@
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. DL 只能處理影像</span><span data-lang="en">D. DL only handles images</span></div>
 </div><div class="quiz-feedback" id="fb1"></div></div>
 
-<div class="quiz-q" data-answer="2"><p data-lang="zh">下列何者「不是」深度學習的核心要素？</p><p data-lang="en">Which is NOT a core element of deep learning?</p>
+<div class="quiz-q" data-answer="2"><p data-lang="zh">[初級] 下列何者「不是」深度學習的核心要素？</p><p data-lang="en">[BEG] Which is NOT a core element of deep learning?</p>
 <div class="quiz-options">
 <div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 多層非線性轉換</span><span data-lang="en">A. Multi-layer nonlinear transforms</span></div>
 <div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 可微分計算圖</span><span data-lang="en">B. Differentiable computational graph</span></div>
 <div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 人工手刻特徵</span><span data-lang="en">C. Handcrafted features</span></div>
 <div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 梯度下降優化</span><span data-lang="en">D. Gradient-based optimization</span></div>
 </div><div class="quiz-feedback" id="fb2"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">[進階] Chinchilla scaling laws (Hoffmann 2022) 建議 N (參數) 與 D (token) 的最佳比例約為？</p><p data-lang="en">[INT] Chinchilla scaling laws (Hoffmann 2022) recommend the optimal N (params) : D (tokens) ratio of approximately?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 1:1（同量）</span><span data-lang="en">A. 1:1 (equal)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 1:5</span><span data-lang="en">B. 1:5</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 1:20</span><span data-lang="en">C. 1:20</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 1:100</span><span data-lang="en">D. 1:100</span></div>
+</div><div class="quiz-feedback" id="fb3"></div></div>
+
+<div class="quiz-q" data-answer="3"><p data-lang="zh">[進階] 2021 年 AlphaFold 2 的關鍵架構創新「不」包括下列何者？</p><p data-lang="en">[INT] AlphaFold 2's key architectural innovations do NOT include which of the following?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Evoformer（MSA + pair representation 互相更新）</span><span data-lang="en">A. Evoformer (MSA + pair representation co-evolving)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. SE(3)-equivariant structure module</span><span data-lang="en">B. SE(3)-equivariant structure module</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. Recycling（多輪 refinement）</span><span data-lang="en">C. Recycling (multi-pass refinement)</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. Diffusion model 直接生成原子座標</span><span data-lang="en">D. Diffusion model generating atomic coordinates directly</span></div>
+</div><div class="quiz-feedback" id="fb4"></div></div>
+
+<div class="quiz-q" data-answer="1"><p data-lang="zh">[初級] 下列何者是「transfer learning」的典型例子？</p><p data-lang="en">[BEG] Which is a typical example of "transfer learning"?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 用 random forest 訓練癌症分類器</span><span data-lang="en">A. Train a cancer classifier with random forest</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 拿預訓練好的 ESM-2 微調做酶活性預測</span><span data-lang="en">B. Fine-tune pretrained ESM-2 for enzyme activity prediction</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 用 PCA 把高維資料降到 2 維</span><span data-lang="en">C. Reduce high-dim data to 2D using PCA</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 用 k-means 對基因表現聚類</span><span data-lang="en">D. Cluster gene expression with k-means</span></div>
+</div><div class="quiz-feedback" id="fb5"></div></div>
+
+<div class="quiz-q" data-answer="0"><p data-lang="zh">[研究] 關於「emergent abilities」的爭議，下列敘述何者最為準確？</p><p data-lang="en">[ADV] Regarding the controversy over "emergent abilities", which is most accurate?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. Schaeffer 2023 認為許多「湧現」其實是評估 metric 不連續造成的 artifact</span><span data-lang="en">A. Schaeffer 2023 argued many "emergence" cases are artifacts of discontinuous metrics</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 湧現只在 trillion-parameter 模型才出現</span><span data-lang="en">B. Emergence appears only in trillion-parameter models</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 湧現是 GPT-3 之後完全消失的現象</span><span data-lang="en">C. Emergence vanished after GPT-3</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 湧現可以用 scaling laws 精準預測</span><span data-lang="en">D. Emergence can be precisely predicted by scaling laws</span></div>
+</div><div class="quiz-feedback" id="fb6"></div></div>
+
+<div class="quiz-q" data-answer="2"><p data-lang="zh">[初級] 如果你的訓練資料只有 1,000 個樣本，最不建議的策略是？</p><p data-lang="en">[BEG] With only 1,000 training samples, which strategy is LEAST recommended?</p>
+<div class="quiz-options">
+<div class="quiz-opt" data-idx="0"><span data-lang="zh">A. 使用 transfer learning（fine-tune pretrained model）</span><span data-lang="en">A. Use transfer learning (fine-tune a pretrained model)</span></div>
+<div class="quiz-opt" data-idx="1"><span data-lang="zh">B. 先試 XGBoost baseline</span><span data-lang="en">B. Try an XGBoost baseline first</span></div>
+<div class="quiz-opt" data-idx="2"><span data-lang="zh">C. 從零訓練 1B 參數 Transformer</span><span data-lang="en">C. Train a 1B-parameter Transformer from scratch</span></div>
+<div class="quiz-opt" data-idx="3"><span data-lang="zh">D. 加強資料增強 + dropout</span><span data-lang="en">D. Heavy data augmentation + dropout</span></div>
+</div><div class="quiz-feedback" id="fb7"></div></div>
 </section>
 
 <nav class="page-nav"><a href="index.html"><span class="nav-dir" data-zh="← 回首頁" data-en="← Home">← 回首頁</span><span class="nav-title" data-zh="教程總覽" data-en="Tutorial Hub">教程總覽</span></a><a href="neural-networks.html"><span class="nav-dir" data-zh="下一章 →" data-en="Next →">下一章 →</span><span class="nav-title" data-zh="Ch.2 神經網路基礎" data-en="Ch.2 Neural Networks">Ch.2 神經網路基礎</span></a></nav>
@@ -89,15 +487,43 @@
 <script>
 window.addEventListener("scroll",()=>{const h=document.documentElement;document.getElementById("progressBar").style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight))*100+"%";});
 
-// Scaling chart
+// FAQ accordion
+document.querySelectorAll('.faq-q').forEach(b=>b.addEventListener('click',()=>{b.classList.toggle('open');b.nextElementSibling.classList.toggle('open');}));
+
+// Scaling chart (Interactive 1)
 const xs=[];for(let i=2;i<=9;i+=0.5)xs.push(i);
 const mlPerf=xs.map(x=>0.55+0.18*(1-Math.exp(-(x-2)/2)));
 const dlPerf=xs.map(x=>Math.max(0.35,0.35+0.55*(1-Math.exp(-(x-3.5)/2.5))));
-const scaleChart=new Chart(document.getElementById('scaleChart'),{type:'line',data:{labels:xs.map(x=>'10^'+x),datasets:[{label:'Classical ML',data:mlPerf,borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.3,fill:false},{label:'Deep Learning',data:dlPerf,borderColor:'#1a6b5a',backgroundColor:'rgba(26,107,90,0.1)',tension:0.3,fill:false}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'N samples (log scale)'}},y:{min:0.3,max:1,title:{display:true,text:'Accuracy'}}}}});
-function upScale(){const n=+document.getElementById('sliderN').value;document.getElementById('valN').textContent=n;const idx=xs.findIndex(x=>x>=n);const ml=mlPerf[idx],dl=dlPerf[idx];const L=I18n.get();const winner=dl>ml?(L==='zh'?'DL 領先 +':'DL ahead +'):(L==='zh'?'傳統 ML 領先 +':'Classical ML ahead +');document.getElementById('dataDesc').innerHTML=(L==='zh'?'資料量 ~10^'+n+'：':'N≈10^'+n+': ')+'<strong>ML='+(ml*100).toFixed(1)+'%, DL='+(dl*100).toFixed(1)+'%</strong> &nbsp;'+winner+Math.abs(dl-ml).toFixed(3);}
+const scaleChart=new Chart(document.getElementById('scaleChart'),{type:'line',data:{labels:xs.map(x=>'10^'+x),datasets:[{label:'Classical ML',data:mlPerf,borderColor:'#c0392b',backgroundColor:'rgba(192,57,43,0.1)',tension:0.3,fill:false},{label:'Deep Learning',data:dlPerf,borderColor:'#1A237E',backgroundColor:'rgba(26,35,126,0.1)',tension:0.3,fill:false}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'N samples (log scale)'}},y:{min:0.3,max:1,title:{display:true,text:'Accuracy'}}}}});
+function upScale(){const n=+document.getElementById('sliderN').value;document.getElementById('valN').textContent=n;const idx=xs.findIndex(x=>x>=n);const ml=mlPerf[idx],dl=dlPerf[idx];const L=I18n.get();const winner=dl>ml?(L==='zh'?'DL 領先 +':'DL ahead +'):(L==='zh'?'傳統 ML 領先 +':'Classical ML ahead +');document.getElementById('dataDesc').innerHTML=(L==='zh'?'資料量 ~10^'+n+'：':'N≈10^'+n+': ')+'<strong>ML='+(ml*100).toFixed(1)+'%, DL='+(dl*100).toFixed(1)+'%</strong> &nbsp;'+winner+Math.abs(dl-ml).toFixed(3);document.getElementById('kpML').textContent=(ml*100).toFixed(1)+'%';document.getElementById('kpDL').textContent=(dl*100).toFixed(1)+'%';document.getElementById('kpGap').textContent=((dl-ml)*100).toFixed(1)+'%';}
 document.getElementById('sliderN').addEventListener('input',upScale);document.addEventListener('langchange',upScale);upScale();
 
-// Quiz
-window._QF={zh:{q1_y:'正確！DL 透過多層非線性轉換自動學習特徵。',q1_n:'答案是 B。自動表示學習是 DL 最關鍵的優勢。',q2_y:'正確！DL 的目標就是取代手刻特徵。',q2_n:'答案是 C。手刻特徵是「傳統 ML」的標記。'},en:{q1_y:'Correct! DL learns features via multi-layer nonlinear transforms.',q1_n:'Answer: B. Automatic representation learning is the hallmark of DL.',q2_y:'Correct! DL is designed to replace handcrafted features.',q2_n:'Answer: C. Handcrafted features belong to classical ML.'}};
+// Scaling law chart (Interactive 2) — Chinchilla L(N,D) = A/N^a + B/D^b + Linf
+const A=406.4,a=0.34,B=410.7,b=0.28,Linf=1.69;
+function predLoss(N,D){return A/Math.pow(N,a)+B/Math.pow(D,b)+Linf;}
+const lossLabels=[];const lossN=[];for(let i=6;i<=12;i+=0.5){lossLabels.push('10^'+i);lossN.push(i);}
+function scaleLawSeries(D){return lossN.map(n=>predLoss(Math.pow(10,n),Math.pow(10,D)));}
+const scaleLawChart=new Chart(document.getElementById('scaleLawChart'),{type:'line',data:{labels:lossLabels,datasets:[{label:'D=10^8',data:scaleLawSeries(8),borderColor:'#fbbf24',tension:0.2,fill:false,borderDash:[4,3]},{label:'D=10^10',data:scaleLawSeries(10),borderColor:'#1A237E',tension:0.2,fill:false},{label:'D=10^12',data:scaleLawSeries(12),borderColor:'#059669',tension:0.2,fill:false,borderDash:[2,2]}]},options:{responsive:true,maintainAspectRatio:false,animation:false,scales:{x:{title:{display:true,text:'Params N (log scale)'}},y:{min:1.5,max:8,title:{display:true,text:'Predicted Loss'}}}}});
+function upScaleLaw(){const Nlog=+document.getElementById('slN').value;const Dlog=+document.getElementById('slD').value;document.getElementById('valSN').textContent=Nlog;document.getElementById('valSD').textContent=Dlog;const N=Math.pow(10,Nlog),D=Math.pow(10,Dlog);const L=predLoss(N,D);const C=6*N*D;document.getElementById('kpLoss').textContent=L.toFixed(2);document.getElementById('kpFLOPs').textContent='10^'+Math.log10(C).toFixed(1);document.getElementById('kpRatio').textContent=(D/N).toFixed(1);const lang=I18n.get();const advice=(D/N<5)?(lang==='zh'?'⚠️ D/N 太小，過度參數化（GPT-3 的錯誤）':'⚠️ D/N too small, over-parameterized (GPT-3 mistake)'):(D/N>50)?(lang==='zh'?'⚠️ D/N 太大，模型不足以吸收資料':'⚠️ D/N too large, model too small for data'):(lang==='zh'?'✓ D/N 接近 Chinchilla 最佳比例 (~20)':'✓ D/N near Chinchilla optimum (~20)');document.getElementById('lossDesc').innerHTML='<strong>L='+L.toFixed(2)+'</strong>, C≈10^'+Math.log10(C).toFixed(1)+' FLOPs. '+advice;}
+document.getElementById('slN').addEventListener('input',upScaleLaw);document.getElementById('slD').addEventListener('input',upScaleLaw);document.addEventListener('langchange',upScaleLaw);upScaleLaw();
+
+// Quiz feedback
+window._QF={zh:{
+q1_y:'正確！DL 透過多層非線性轉換自動學習特徵。',q1_n:'答案是 B。自動表示學習是 DL 最關鍵的優勢。',
+q2_y:'正確！DL 的目標就是取代手刻特徵。',q2_n:'答案是 C。手刻特徵是「傳統 ML」的標記。',
+q3_y:'正確！Chinchilla (Hoffmann 2022) 推導出 N:D ≈ 1:20 是固定算力下的最佳配置。',q3_n:'答案是 C。N:D ≈ 1:20 是 Chinchilla 的關鍵結論；GPT-3 用 1:1.7 是太「胖」。',
+q4_y:'正確！AlphaFold 2 用 MSA + Evoformer + structure module + recycling，並未用 diffusion。Diffusion 是 AlphaFold 3 (2024) 才引入的。',q4_n:'答案是 D。AF2 用 SE(3)-equivariant 結構模組，不是 diffusion；diffusion 是 AF3 才引入。',
+q5_y:'正確！Fine-tune pretrained model 是 transfer learning 最典型的應用。',q5_n:'答案是 B。Random forest、PCA、k-means 都是傳統 ML，無「源任務 → 目標任務」的知識遷移。',
+q6_y:'正確！Schaeffer 2023 在 NeurIPS Best Paper 中論證湧現是 metric artifact——用連續 metric 量度往往看不到「突然跳躍」。',q6_n:'答案是 A。Schaeffer 2023 指出許多「湧現」其實是評估 metric（如 exact-match accuracy）造成的不連續，平滑進步本來就存在。',
+q7_y:'正確！1,000 樣本訓練 1B 參數模型必嚴重過擬合，幾乎無法泛化。',q7_n:'答案是 C。Transfer learning、baseline、增強都是合理；唯獨從零訓練 1B 模型完全不可行。'
+},en:{
+q1_y:'Correct! DL learns features via multi-layer nonlinear transforms.',q1_n:'Answer: B. Automatic representation learning is the hallmark of DL.',
+q2_y:'Correct! DL is designed to replace handcrafted features.',q2_n:'Answer: C. Handcrafted features belong to classical ML.',
+q3_y:'Correct! Chinchilla (Hoffmann 2022) derived N:D ≈ 1:20 as compute-optimal.',q3_n:'Answer: C. N:D ≈ 1:20 is the key Chinchilla result; GPT-3 used 1:1.7 — over-parameterized.',
+q4_y:'Correct! AF2 used MSA + Evoformer + structure module + recycling, NOT diffusion. Diffusion came in AlphaFold 3 (2024).',q4_n:'Answer: D. AF2 uses an SE(3)-equivariant structure module, not diffusion; diffusion is in AF3.',
+q5_y:'Correct! Fine-tuning a pretrained model is the textbook example of transfer learning.',q5_n:'Answer: B. Random forest, PCA, k-means are classical ML with no source→target knowledge transfer.',
+q6_y:'Correct! Schaeffer 2023 (NeurIPS Best Paper) argued emergence is often a metric artifact — continuous metrics reveal smooth progress.',q6_n:'Answer: A. Schaeffer 2023 pointed out "emergence" often comes from discontinuous metrics (e.g. exact-match accuracy); smooth progress was there all along.',
+q7_y:'Correct! Training a 1B model on 1,000 samples leads to severe overfitting; generalization fails.',q7_n:'Answer: C. Transfer learning, baselines, augmentation are sound; only training a 1B model from scratch is infeasible.'
+}};
 const QF=window._QF||{};document.querySelectorAll(".quiz-q").forEach((q,qi)=>{const ans=+q.dataset.answer;q.querySelectorAll(".quiz-opt").forEach(o=>{o.addEventListener("click",()=>{if(q.classList.contains("answered"))return;q.classList.add("answered");const fb=document.getElementById("fb"+(qi+1));const ok=+o.dataset.idx===ans;o.classList.add(ok?"correct":"wrong");if(!ok)q.querySelectorAll(".quiz-opt")[ans].classList.add("correct");const L=I18n.get();fb.className="quiz-feedback show "+(ok?"correct-fb":"wrong-fb");fb.textContent=(ok?"✅ ":"❌ ")+(QF[L]&&QF[L]["q"+(qi+1)+"_"+(ok?"y":"n")]||"");});});});
 </script></body></html>
